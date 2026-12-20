@@ -41,20 +41,27 @@
 .wt-note { color: var(--soft); font-size: 0.9rem; margin: 0.25rem 0.25rem 0.5rem; }
 
 /* Narrow screens: the drawing keeps a legible size and scrolls sideways in its
-   card. Its right edge fades while there is more to see; where the browser has
-   scroll-driven animations, the fade goes away at the end of the scroll. */
+   card (workflow-tree.mjs opens it at participant_record). An edge fades while
+   there is more to see that way; where the browser has scroll-driven
+   animations, each fade goes away at its end of the scroll. Elsewhere only the
+   right edge fades. */
 @property --wt-fade { syntax: "<length>"; inherits: false; initial-value: 3rem; }
+@property --wt-fade-l { syntax: "<length>"; inherits: false; initial-value: 0rem; }
 @media (max-width: 60rem) {
   .wt-svg { min-width: 56rem; }
   .wt-scroll {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--wt-fade)), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - var(--wt-fade)), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--wt-fade-l), #000 calc(100% - var(--wt-fade)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--wt-fade-l), #000 calc(100% - var(--wt-fade)), transparent);
   }
   @supports (animation-timeline: scroll()) {
     .wt-scroll { animation: wt-fade-out linear both; animation-timeline: scroll(self inline); }
   }
 }
-@keyframes wt-fade-out { 0%, 88% { --wt-fade: 3rem; } 100% { --wt-fade: 0rem; } }
+@keyframes wt-fade-out {
+  0% { --wt-fade-l: 0rem; --wt-fade: 3rem; }
+  8%, 88% { --wt-fade-l: 2rem; --wt-fade: 3rem; }
+  100% { --wt-fade-l: 2rem; --wt-fade: 0rem; }
+}
 
 .wt-svg text { font-family: var(--sans); fill: var(--wt-fg); }
 /* The card is the drawing's background. */
@@ -74,9 +81,10 @@
 .wt-svg .wt-t-muted, .wt-svg .wt-t-count { fill: var(--wt-muted); }
 .wt-t-muted { font-size: 20px; }
 .wt-t-count { font-size: 20px; }
-/* On the homepage the counts are the hero's stats row, filled from the same
-   layout; the drawing's own count line is left out there. */
-.home .wt-svg .wt-t-count { display: none; }
+/* On the homepage the notes and counts inside the drawing are set in ink,
+   not the soft grey: at laptop size they are about 12px, and grey made them
+   the hardest text on the page to read. */
+.home .wt-svg .wt-t-muted, .home .wt-svg .wt-t-count { fill: var(--ink); }
 .wt-t-card { font-family: var(--serif); font-size: 24px; font-weight: 400; }
 
 .wt-run { fill: none; stroke-linejoin: round; }

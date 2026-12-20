@@ -56,6 +56,13 @@
   --band-op: 0.5;
   --max: 46rem;
   --wide: 64rem;
+  /* One width for the header and footer on every page, so nothing moves
+     between Home, Demo and Design. It is the homepage's width: as wide as the
+     window allows, up to 87.5rem, but no wider than lets the whole workflow
+     tree (1.6 wide per 1 high) fit on the first screen. 13.2rem is everything
+     on that first screen that is not the drawing: the header, the title row,
+     the card's edges and caption, and the strip that opens the next section. */
+  --cap: clamp(46rem, calc((100svh - 13.2rem) * 1.6 + 1.3rem), 87.5rem);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --accent-fg: #14161a; --band-op: 0.2; }
@@ -116,7 +123,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   mask-repeat: repeat, no-repeat;
 }
 .site-header .inner {
-  max-width: var(--wide);
+  max-width: calc(var(--cap) + 2.5rem);
   margin: 0 auto;
   padding: 0.4rem 1.25rem;
   display: flex;
@@ -135,7 +142,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   white-space: nowrap;
 }
 .brand:hover { color: var(--ink); }
-.brand img { width: 1.4rem; height: 1.4rem; border-radius: 0.3rem; }
+.brand img { width: 1.4rem; height: 1.4rem; }
 .site-nav ul {
   list-style: none;
   margin: 0;
@@ -143,6 +150,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   display: flex;
   gap: 0.1rem;
 }
+/* The homepage also loads rainbow-hex.css, whose list items have a margin;
+   without this its header would be 3px taller than the other pages'. */
+.site-nav li { margin: 0; }
 .site-nav a {
   display: block;
   padding: 0.3rem 0.7rem;
@@ -228,7 +238,7 @@ ul.plain li { margin: 0.35rem 0; }
   -webkit-mask: var(--hex) repeat-x left top / auto 9px;
   mask: var(--hex) repeat-x left top / auto 9px;
 }
-.site-footer .inner { max-width: var(--wide); margin: 0 auto; padding: 1rem 1.25rem 1.5rem; }
+.site-footer .inner { max-width: calc(var(--cap) + 2.5rem); margin: 0 auto; padding: 1rem 1.25rem 1.5rem; }
 
 /* Phones: brand, nav and the GitHub icon stay on one row. */
 @media (max-width: 34rem) {

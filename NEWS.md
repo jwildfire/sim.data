@@ -10,10 +10,15 @@
   Sans, Instrument Serif and IBM Plex Mono (served from `site/vendor/fonts/`),
   and a faded honeycomb band in the shared header. Light and dark follow the
   system.
-- The homepage opens on the workflow tree: a short title row with the counts
-  and the ways in, then the whole tree on the first screen of a laptop or
-  desktop, sized to the window. On a phone the tree scrolls sideways. Below
-  it, "How it works" is six cards, then "Try it in R" and "Status".
+- The homepage opens on the workflow tree: one short title row (what
+  sim.data makes, in one sentence, and the two ways in), then the whole tree
+  on the first screen of a laptop or desktop, sized to the window. On a phone
+  the tree scrolls sideways and opens at `participant_record`. Below it, "How
+  it works" is six cards, then "Try it in R" and "Status".
+- The rainbow hex mark is the site's logo and tab icon on every page, the
+  header has one width on every page, and the link-share image
+  (`site/assets/share.png`, made by `tools/make-share.sh`) shows the new look
+  and the tree.
 
 # sim.data 0.2.0
 

@@ -51,13 +51,14 @@ Both wasm files are under GitHub's 100 MB per-file limit. A visitor's browser lo
 - Name: rainbow-hex, the site's style sheet: paper and graphite, plum links, three typefaces and a seven-hue spectrum seen through hexes.
 - Source: the rainbow-hex repository of the same owner as sim.data, version 1.1. Its address is in `rainbow-hex/SOURCE.md`.
 - License: MIT, in `rainbow-hex/LICENSE`.
-- Files copied unchanged: `rainbow-hex.css` (the sheet, linked by the homepage) and `rainbow-hex-tokens.css` (colours and type only, imported by `assets/site.css` on every page).
+- Files copied unchanged: `rainbow-hex.css` (the sheet, linked by the homepage), `rainbow-hex-tokens.css` (colours and type only, imported by `assets/site.css` on every page) and `hex-mark.svg` (the rainbow hex: the site's mark in the header and its tab icon, on every page).
 - The upstream sheet loads its typefaces from Google Fonts. This site does not: the fonts are in `fonts/`, declared in `assets/site.css`.
 
 | File | Bytes | sha256 |
 |---|---|---|
 | rainbow-hex/rainbow-hex.css | 14473 | 18173f52ca5ed339bd4475b8967cb0520ea557b9b246b2544c9c858b8f1764e0 |
 | rainbow-hex/rainbow-hex-tokens.css | 3302 | ca967274761259b2d6df3da6b2e126430dc559971d746e7cb43f4e2fae5cec93 |
+| rainbow-hex/hex-mark.svg | 761 | 3d9fa6f5fd8f87dea81d19a99a7fa8cefcaa3e6ef3318f2df4f5728e79ed7cdf |
 | rainbow-hex/LICENSE | 1072 | 7c5a3e1a9f814e6b9bd0aca297efe90d692e2e855df5aa9b8b406cc054f0dd95 |
 
 ## Fonts (in `fonts/`)

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>sim.data: simulated clinical trial raw data</title>
 <meta name="description" content="Clinical trial raw data from composable YAML workflows with SQL steps. Runs in R and in the browser. All data is simulated.">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="vendor/rainbow-hex/hex-mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/rainbow-hex/rainbow-hex.css">
 <link rel="stylesheet" href="assets/site.css">
 <link rel="stylesheet" href="home/home.css">
@@ -29,7 +29,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
 <div class="inner">
-<a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="24" height="24">sim.data</a>
+<a class="brand" href="./"><img src="vendor/rainbow-hex/hex-mark.svg" alt="" width="24" height="24">sim.data</a>
 <nav class="site-nav" aria-label="Main">
 <ul>
 <li><a href="./" aria-current="page">Home</a></li>
@@ -42,27 +42,15 @@
 </header>
 <main id="main" class="home-main">
 <section class="hero" aria-labelledby="hero-title">
-<div class="hero-head">
-<p class="kicker"><span class="hexmark" aria-hidden="true"></span>Simulated clinical trial data<span class="kicker-more"> &middot; R package</span></p>
-<h1 id="hero-title">sim.data <span class="badge">v0.2</span></h1>
-<p class="lede">The 23 raw tables of a made&#8209;up clinical trial, built by YAML workflows of SQL steps that run in R and in your browser.</p>
-</div>
-<div class="hero-side">
-<div class="stats" id="workflow-tree-stats" hidden>
-<div class="stat"><span class="label">Workflows</span><span class="figure" id="wt-count-workflows"></span></div>
-<div class="stat"><span class="label">Calls</span><span class="figure" id="wt-count-calls"></span></div>
-<div class="stat"><span class="label">Raw tables</span><span class="figure" id="wt-count-tables"></span></div>
-</div>
+<p class="kicker"><span class="kicker-more">R package &middot; </span>v0.2 &middot; all data simulated</p>
+<h1 id="hero-title">The raw tables of a made&#8209;up clinical trial, from YAML workflows of SQL steps</h1>
 <div class="actions">
 <a class="button primary" href="demo/">Try the demo</a>
 <a class="button" href="design/">Read the design</a>
-<a class="button" href="https://github.com/jwildfire/sim.data">GitHub</a>
-</div>
-<p class="hero-note">All data is simulated. No real study, site or person is involved.</p>
 </div>
 <figure class="wt card spec-edge" id="workflow-tree">
 <div class="wt-head">
-<span class="chip wt-swipe" id="workflow-tree-swipe" hidden>Scroll sideways &rarr;</span>
+<span class="chip wt-swipe" id="workflow-tree-swipe" hidden>&larr; Scroll to see all the tables &rarr;</span>
 </div>
 <p class="wt-note" id="workflow-tree-status" hidden>Loading the workflow tree...</p>
 <div class="wt-scroll" id="workflow-tree-box" tabindex="0" role="region" aria-label="Workflow tree (scrolls sideways on narrow screens)" hidden>
@@ -77,12 +65,12 @@
 <div class="wrap">
 <h2 id="how-title">How it works</h2>
 <ul class="how-grid">
-<li class="card"><h3>Every row comes from an event</h3><p>A participant enrolls, has a visit, reports an adverse event. Each is an event, and each leaves rows behind.</p></li>
-<li class="card"><h3>YAML files with SQL steps</h3><p>A step is a SQL statement or a call to another workflow. Nothing is hidden in code you cannot read.</p></li>
-<li class="card"><h3>Two kinds of workflow</h3><p>A leaf workflow appends rows to one table. An event workflow calls leaf workflows and other event workflows, and passes shared values down to them.</p></li>
-<li class="card"><h3>One timeline, any day</h3><p>All rows land on a single timeline. A snapshot is a view of it by entry date: the data as it stood on any day.</p></li>
-<li class="card"><h3>Same files, two places</h3><p>In R, the workr package drives DuckDB. In the browser, DuckDB-Wasm runs the same SQL.</p></li>
-<li class="card"><h3>Repeatable</h3><p>Randomness is seeded and deterministic. The same seed gives the same data.</p></li>
+<li class="card plain"><h3>Every row comes from an event</h3><p>A participant enrolls, has a visit, reports an adverse event. Each is an event, and each leaves rows behind.</p></li>
+<li class="card plain"><h3>YAML files with SQL steps</h3><p>A step is a SQL statement or a call to another workflow. Nothing is hidden in code you cannot read.</p></li>
+<li class="card plain"><h3>Two kinds of workflow</h3><p>A leaf workflow appends rows to one table. An event workflow calls leaf workflows and other event workflows, and passes shared values down to them.</p></li>
+<li class="card plain"><h3>One timeline, any day</h3><p>All rows land on a single timeline. A snapshot is a view of it by entry date: the data as it stood on any day.</p></li>
+<li class="card plain"><h3>Same files, two places</h3><p>In R, the workr package drives DuckDB. In the browser, DuckDB-Wasm runs the same SQL.</p></li>
+<li class="card plain"><h3>Repeatable</h3><p>Randomness is seeded and deterministic. The same seed gives the same data.</p></li>
 </ul>
 </div>
 </section>
@@ -98,9 +86,9 @@ snap &lt;- ds_snapshot(run, as.Date("2024-12-31"))</code></pre>
 <p class="soft">Install from GitHub, run one study with a seed, look at one table, then take every table as it stood on a date. A run holds all 23 raw tables: subjects, visits, adverse events, labs, deviations, queries, study completion and more.</p>
 </section>
 
-<section class="card now" aria-labelledby="status-title">
+<section class="card plain now" aria-labelledby="status-title">
 <h2 id="status-title">Status</h2>
-<p>This is v0.2: the workflow format, the R engine and a browser demo, with the workflows run by a JavaScript engine on DuckDB-Wasm. A TypeScript engine is planned for a later release. sim.data was released as datasim 0.1.0.</p>
+<p>v0.2: the workflow format, the R engine, and a browser demo that runs the same SQL on DuckDB&#8209;Wasm. Next: a TypeScript engine. Formerly datasim (0.1.0).</p>
 <p class="soft">The <a href="demo/">Demo</a> runs the workflows in your browser. The <a href="design/">Design</a> page shows how the pieces fit. The <a href="https://github.com/jwildfire/sim.data">GitHub repository</a> has the source.</p>
 </section>
 </div>

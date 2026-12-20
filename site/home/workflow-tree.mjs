@@ -55,16 +55,15 @@ function draw(svgEl, L) {
   }
 }
 
-// The homepage's stats row: the counts the drawing was made from, set with
-// textContent. The row stays hidden (its space kept) until they are known.
-function showCounts(counts) {
-  const stats = document.getElementById("workflow-tree-stats");
-  if (!stats || !counts) return;
-  const put = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = String(v); };
-  put("wt-count-workflows", counts.workflows);
-  put("wt-count-calls", counts.calls);
-  put("wt-count-tables", counts.rawTables);
-  stats.hidden = false;
+// On a narrow screen the drawing scrolls sideways. Open it at the hub,
+// participant_record, so the first view is the spine (participant, events,
+// raw tables) rather than the notes on the left. Plain DOM: scrollLeft only.
+function openAtHub(box, svgEl, L) {
+  if (box.scrollWidth <= box.clientWidth + 1) return;
+  const hub = L.boxes.find((b) => b.hub);
+  const w = svgEl.getBoundingClientRect().width;
+  if (!hub || !w) return;
+  box.scrollLeft = Math.max(0, Math.round(hub.x * (w / L.width)) - 12);
 }
 
 async function main() {
@@ -75,13 +74,13 @@ async function main() {
   if (!svgEl || !box) return;
   // Shown only when this script runs; without it the <noscript> line speaks.
   if (status) status.hidden = false;
+  let L;
   try {
     const res = await fetch(new URL("../data/graph.json", import.meta.url), { credentials: "same-origin" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const graph = await res.json();
-    const L = layoutWorkflowTree(graph);
+    L = layoutWorkflowTree(graph);
     draw(svgEl, L);
-    showCounts(L.counts);
     if (L.problems.length) console.error("workflow tree:", L.problems);
   } catch (err) {
     box.hidden = true;
@@ -90,8 +89,12 @@ async function main() {
     return;
   }
   box.hidden = false;
-  if (swipe) swipe.hidden = false;
   if (status) status.hidden = true;
+  if (swipe) {
+    if (L.counts && L.counts.rawTables) swipe.textContent = `\u2190 Scroll to see all ${L.counts.rawTables} tables \u2192`;
+    swipe.hidden = false;
+  }
+  openAtHub(box, svgEl, L);
 }
 
 main();
