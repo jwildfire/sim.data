@@ -16,7 +16,7 @@ body.home { font-size: 16px; }
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "kicker actions" "title title" "tree tree";
+  grid-template-areas: "kicker actions" "title title" "lede lede" "tree tree";
   align-items: center;
   column-gap: 1.5rem;
   padding-top: 0.55rem;
@@ -29,6 +29,7 @@ body.home { font-size: 16px; }
   margin: 0.15rem 0 0;
   text-wrap: balance;
 }
+.hero .lede { grid-area: lede; margin: 0.2rem 0 0; font-size: 0.95rem; line-height: 1.4; color: var(--soft); }
 .hero .actions { grid-area: actions; margin: 0; justify-content: flex-end; gap: 0.4rem; }
 .hero .button { padding: 0.4rem 0.8rem; font-size: 0.76rem; }
 
@@ -123,7 +124,7 @@ body.home { font-size: 16px; }
   .home .wrap, .hero { width: min(100% - 2rem, var(--cap)); }
   .hero {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "kicker" "title" "actions" "tree";
+    grid-template-areas: "kicker" "title" "lede" "actions" "tree";
     padding-top: 0.75rem;
   }
   .hero .kicker { font-size: 11px; }
