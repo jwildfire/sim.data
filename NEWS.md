@@ -1,3 +1,11 @@
+# sim.data (development version)
+
+- The homepage shows the workflow tree: every workflow, call and raw table
+  of one study, drawn in the browser from the package's own workflow graph
+  (`site/data/graph.json`), so it stays current with the workflow files. A
+  new check, `node tools/check-workflow-tree.mjs`, runs in CI and fails if
+  the drawing misses or doubles a workflow, call or raw table.
+
 # sim.data 0.2.0
 
 - Renamed from datasim to sim.data: the package (`library(sim.data)`,

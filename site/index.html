@@ -8,6 +8,7 @@
 <meta name="description" content="Clinical trial raw data from composable YAML workflows with SQL steps. Runs in R and in the browser. All data is simulated.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="home/workflow-tree.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="sim.data">
 <meta property="og:title" content="sim.data: simulated clinical trial raw data">
@@ -59,6 +60,19 @@
 <li><strong>Repeatable.</strong> Randomness is seeded and deterministic. The same seed gives the same data.</li>
 </ul>
 
+<section id="workflow-tree">
+<h2>The workflow tree</h2>
+<p>One study, as the tree of workflows that builds it: each box is a workflow, each line a call, and each green chip a raw table that a leaf workflow appends. It is drawn when the page loads from the package's own workflow graph, so it always matches the workflow files. The <a href="design/#map">Design page</a> has an interactive version.</p>
+<figure class="wt">
+<p class="wt-note" id="workflow-tree-status">Loading the workflow tree...</p>
+<div class="wt-scroll" id="workflow-tree-box" hidden>
+<svg class="wt-svg" id="workflow-tree-svg" role="img" aria-labelledby="workflow-tree-title" aria-describedby="workflow-tree-desc" viewBox="0 0 1600 1000"><title id="workflow-tree-title">sim.data: one study as a tree of workflows</title><desc id="workflow-tree-desc">The workflows of sim.data and the calls between them.</desc></svg>
+</div>
+<figcaption class="wt-note wt-swipe">On a narrow screen, scroll the picture sideways to see all of it.</figcaption>
+</figure>
+<noscript><p>The tree needs JavaScript. The <a href="design/#map">Design page</a> lists every workflow and call.</p></noscript>
+</section>
+
 <h2>Try it in R</h2>
 <pre><code>pak::pak("jwildfire/sim.data")
 library(sim.data)
@@ -69,6 +83,7 @@ snap &lt;- ds_snapshot(run, as.Date("2024-12-31"))</code></pre>
 <p>This is v0.2: the workflow format, the R engine and a browser demo, with the workflows run by a JavaScript engine on DuckDB-Wasm. A TypeScript engine is planned for a later release. sim.data was released as datasim 0.1.0.</p>
 <p>See the <a href="demo/">Demo</a> to run workflows in your browser, the <a href="design/">Design</a> page for how the pieces fit together, and the <a href="https://github.com/jwildfire/sim.data">GitHub repository</a> for the source.</p>
 </main>
+<script type="module" src="home/workflow-tree.mjs"></script>
 <footer class="site-footer">
 <div class="inner">sim.data v0.2. All data shown is simulated. <a href="https://github.com/jwildfire/sim.data">Source on GitHub</a>.</div>
 </footer>
