@@ -54,6 +54,11 @@ jobs:
           Rscript tools/build-site-data.R --no-prebuilt
           git diff --exit-code site/data/engine.json site/data/graph.json
 
+      # The homepage workflow tree must draw every workflow, call and raw
+      # table of that graph exactly once. Node comes with the runner.
+      - name: Check the homepage workflow tree
+        run: node tools/check-workflow-tree.mjs
+
   site-check:
     name: site-check
     runs-on: ubuntu-latest
