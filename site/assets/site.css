@@ -1,38 +1,82 @@
+/* sim.data site styles, on rainbow-hex 1.1 (vendor/rainbow-hex/, MIT).
+   Every page: the rainbow-hex colours and type, the three typefaces served
+   from vendor/fonts/, and the shared header and footer. The homepage also
+   links the full rainbow-hex sheet for its components (see home/home.css).
+   sim.data's own colour (--dept) is teal, spec-3: the colour of the site's
+   mark, and of the participant, around whom every row is built. Links and
+   the main button are rainbow-hex plum. Light and dark follow the system. */
+@import url("../vendor/rainbow-hex/rainbow-hex-tokens.css");
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url("../vendor/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2-variations"),
+       url("../vendor/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("../vendor/fonts/instrument-serif-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("../vendor/fonts/instrument-serif-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("../vendor/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("../vendor/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
+/* The names the Demo and Design pages use, mapped onto rainbow-hex. */
 :root {
   color-scheme: light dark;
-  --bg: #fbfbf9;
-  --fg: #1d2326;
-  --muted: #566267;
-  --line: #d9dedc;
-  --accent: #0b6e69;
+  --dept: var(--spec-3);
+  --fg: var(--ink);
+  --muted: var(--soft);
+  --line: var(--rule);
   --accent-fg: #ffffff;
-  --code-bg: #eef2f0;
+  --code-bg: var(--rail);
+  --band-op: 0.5;
   --max: 46rem;
+  --wide: 64rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14191b;
-    --fg: #e6eaea;
-    --muted: #a3afb2;
-    --line: #2d3639;
-    --accent: #4fc3bb;
-    --accent-fg: #0d1213;
-    --code-bg: #1d2528;
-  }
+  :root:not([data-theme="light"]) { --accent-fg: #14161a; --band-op: 0.2; }
 }
+:root[data-theme="dark"] { --accent-fg: #14161a; --band-op: 0.2; }
+
 * { box-sizing: border-box; }
 html { font-size: 100%; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--sans);
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
-a { color: var(--accent); text-underline-offset: 0.15em; }
+a { color: var(--accent); text-underline-offset: 0.18em; }
+a:hover { color: var(--accent-deep); }
 a:focus-visible, button:focus-visible, summary:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
   border-radius: 2px;
 }
 .skip {
@@ -45,115 +89,160 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   z-index: 10;
 }
 .skip:focus { left: 0; }
+
+/* Shared header: the rainbow-hex top bar, over the page's one band of
+   honeycomb (a faded .hexband, 56px, as on the rainbow-hex sample page). */
 .site-header {
-  border-bottom: 1px solid var(--line);
+  position: relative;
+  isolation: isolate;
+  border-bottom: 1px solid var(--rule);
+}
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 56px;
+  z-index: -1;
+  opacity: var(--band-op);
+  pointer-events: none;
+  background: var(--spec);
+  -webkit-mask-image: var(--hexfield), linear-gradient(#000, transparent);
+  mask-image: var(--hexfield), linear-gradient(#000, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-size: 13.856px 24px, 100% 100%;
+  mask-size: 13.856px 24px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  mask-repeat: repeat, no-repeat;
 }
 .site-header .inner {
-  max-width: 64rem;
+  max-width: var(--wide);
   margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  padding: 0.4rem 1.25rem;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
+  gap: 0.5rem 1rem;
 }
 .brand {
-  font-weight: 700;
-  font-size: 1.25rem;
-  color: var(--fg);
+  font: 400 1.45rem/1 var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--ink);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  margin-right: auto;
+  white-space: nowrap;
 }
-.brand img { width: 1.5rem; height: 1.5rem; }
-.site-nav { margin-left: auto; }
-.repo-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.4rem;
-  border-radius: 0.4rem;
-  color: var(--fg);
-  line-height: 0;
-}
-.repo-link:hover { background: var(--code-bg); color: var(--accent); }
-.repo-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.brand:hover { color: var(--ink); }
+.brand img { width: 1.4rem; height: 1.4rem; border-radius: 0.3rem; }
 .site-nav ul {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
-  gap: 0.25rem;
+  gap: 0.1rem;
 }
 .site-nav a {
   display: block;
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.4rem;
-  color: var(--fg);
+  padding: 0.3rem 0.7rem;
+  border-radius: 99px;
+  font: 500 0.8rem/1.6 var(--mono);
+  color: var(--soft);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
 }
-.site-nav a:hover { background: var(--code-bg); }
-.site-nav a[aria-current="page"] {
-  font-weight: 600;
-  border-bottom-color: var(--accent);
-  color: var(--accent);
+.site-nav a:hover { color: var(--accent); }
+.site-nav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem;
+  border-radius: 99px;
+  color: var(--soft);
+  line-height: 0;
 }
+.repo-link:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* Page body */
 main {
   max-width: var(--max);
   margin: 0 auto;
   padding: 2rem 1.25rem 3rem;
 }
-main.wide { max-width: 64rem; }
-h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 0.5rem; }
-h2 { font-size: 1.4rem; margin: 2.25rem 0 0.5rem; }
-.lede { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+main.wide { max-width: var(--wide); }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -0.01em; }
+h1 { font-size: 2.6rem; line-height: 1.08; margin: 0 0 0.5rem; }
+h2 { font-size: 1.6rem; line-height: 1.15; margin: 2.25rem 0 0.5rem; }
+h3 { font-size: 1.2rem; line-height: 1.2; }
+.lede { font-size: 1.15rem; color: var(--soft); margin-top: 0; }
 .badge {
   display: inline-block;
-  font-size: 0.8rem;
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  border-radius: 999px;
+  font: 500 0.75rem/1 var(--mono);
+  letter-spacing: 0.04em;
+  padding: 0.3rem 0.55rem;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--ink);
   vertical-align: middle;
 }
-code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+code, pre { font-family: var(--mono); font-size: 0.9em; }
 code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 0.25rem; }
 pre {
   background: var(--code-bg);
   border: 1px solid var(--line);
-  padding: 1rem;
-  border-radius: 0.5rem;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
   overflow-x: auto;
 }
 pre code { background: none; padding: 0; }
 ul.plain { padding-left: 1.25rem; }
 ul.plain li { margin: 0.35rem 0; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.5rem 0; }
 .button {
   display: inline-block;
-  padding: 0.6rem 1.1rem;
-  border-radius: 0.45rem;
-  border: 1px solid var(--accent);
-  color: var(--accent);
+  padding: 0.5rem 1rem;
+  border-radius: 99px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
   text-decoration: none;
-  font-weight: 600;
+  font: 500 0.82rem/1.2 var(--mono);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
-.button.primary { background: var(--accent); color: var(--accent-fg); }
-.button:hover { filter: brightness(1.08); }
+.button:hover { border-color: var(--accent); color: var(--accent); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.button.primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); color: var(--accent-fg); }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .status { color: var(--muted); font-style: italic; }
 .mount { min-height: 6rem; }
-.site-footer {
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.9rem;
+
+/* Shared footer: one hex strip on top, the only spectrum on the Demo and Design pages besides the band. */
+.site-footer { color: var(--soft); font: 400 0.8rem/1.5 var(--mono); }
+.site-footer::before {
+  content: "";
+  display: block;
+  height: 9px;
+  background: var(--spec);
+  -webkit-mask: var(--hex) repeat-x left top / auto 9px;
+  mask: var(--hex) repeat-x left top / auto 9px;
 }
-.site-footer .inner { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem; }
+.site-footer .inner { max-width: var(--wide); margin: 0 auto; padding: 1rem 1.25rem 1.5rem; }
+
+/* Phones: brand, nav and the GitHub icon stay on one row. */
 @media (max-width: 34rem) {
-  h1 { font-size: 1.7rem; }
-  .site-header .inner { flex-direction: column; align-items: flex-start; position: relative; }
-  .site-nav { margin-left: 0; }
-  .repo-link { position: absolute; top: 0.5rem; right: 1.25rem; }
+  h1 { font-size: 2.1rem; }
+  .site-header .inner { padding: 0.5rem 1rem; gap: 0.25rem 0.4rem; }
+  .brand { font-size: 1.3rem; gap: 0.4rem; }
+  .brand img { width: 1.25rem; height: 1.25rem; }
+  .site-nav a { padding: 0.25rem 0.5rem; font-size: 0.78rem; }
+  .repo-link { padding: 0.3rem; }
+  .site-footer .inner { padding: 1rem; }
+}
+@media (max-width: 21rem) {
+  .site-header .inner { padding: 0.5rem 0.75rem; gap: 0.25rem 0.2rem; }
+  .brand { font-size: 1.15rem; }
+  .brand img { display: none; }
+  .site-nav a { padding: 0.25rem 0.4rem; }
 }
