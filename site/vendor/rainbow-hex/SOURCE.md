@@ -1,0 +1,7 @@
+# rainbow-hex 1.1
+
+- Source: https://github.com/jwildfire/rainbow-hex, version 1.1 (the version named at the top of `rainbow-hex.css`).
+- License: MIT, in `LICENSE` beside this file.
+- Files copied unchanged: `rainbow-hex.css`, `rainbow-hex-tokens.css`, `LICENSE`.
+- Not copied: the Google Fonts link the upstream README suggests. The site's content security policy allows fonts from the site itself only, so the three typefaces are served from `../fonts/` (see `../README.md`).
+- Used by: `assets/site.css` imports `rainbow-hex-tokens.css` on every page (colours and type only); the homepage also links `rainbow-hex.css` for its components (`.hexband`, `.card`, `.stats`, `.spec-edge`, `.hexmark`, `.hexlist`).

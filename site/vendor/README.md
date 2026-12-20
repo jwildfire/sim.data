@@ -45,3 +45,34 @@ Both wasm files are under GitHub's 100 MB per-file limit. A visitor's browser lo
 |---|---|---|
 | study-builder/study.viewer.js | 38243 | ab70c7c485b1cd422fba0150dda076a18a2bfea894a3409200400c1421d33e97 |
 | study-builder/LICENSE | 11357 | c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4 |
+
+## rainbow-hex 1.1 (in `rainbow-hex/`)
+
+- Name: rainbow-hex, the site's style sheet: paper and graphite, plum links, three typefaces and a seven-hue spectrum seen through hexes.
+- Source: the rainbow-hex repository of the same owner as sim.data, version 1.1. Its address is in `rainbow-hex/SOURCE.md`.
+- License: MIT, in `rainbow-hex/LICENSE`.
+- Files copied unchanged: `rainbow-hex.css` (the sheet, linked by the homepage) and `rainbow-hex-tokens.css` (colours and type only, imported by `assets/site.css` on every page).
+- The upstream sheet loads its typefaces from Google Fonts. This site does not: the fonts are in `fonts/`, declared in `assets/site.css`.
+
+| File | Bytes | sha256 |
+|---|---|---|
+| rainbow-hex/rainbow-hex.css | 14473 | 18173f52ca5ed339bd4475b8967cb0520ea557b9b246b2544c9c858b8f1764e0 |
+| rainbow-hex/rainbow-hex-tokens.css | 3302 | ca967274761259b2d6df3da6b2e126430dc559971d746e7cb43f4e2fae5cec93 |
+| rainbow-hex/LICENSE | 1072 | 7c5a3e1a9f814e6b9bd0aca297efe90d692e2e855df5aa9b8b406cc054f0dd95 |
+
+## Fonts (in `fonts/`)
+
+- Instrument Sans (variable, weight 400 to 700), Instrument Serif (regular and italic) and IBM Plex Mono (400 and 500), Latin subsets.
+- Source: the Fontsource npm packages `@fontsource-variable/instrument-sans`, `@fontsource/instrument-serif` and `@fontsource/ibm-plex-mono`, version 5.3.0 each. Files copied unchanged; see `fonts/SOURCE.md`.
+- License: SIL Open Font License 1.1, one text per typeface in `fonts/LICENSE-*.txt`.
+
+| File | Bytes | sha256 |
+|---|---|---|
+| fonts/instrument-sans-latin-wght-normal.woff2 | 30092 | 2ee17598a98d8a59e4df8152d015bec9ab8e4d5672cc0ab42bef806b568e3971 |
+| fonts/instrument-serif-latin-400-normal.woff2 | 21032 | 5eb09b5ac0e28b67c2f041c8ba6d244604ca0c0980d65912ab2d47fed84ddc31 |
+| fonts/instrument-serif-latin-400-italic.woff2 | 22128 | 5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7 |
+| fonts/ibm-plex-mono-latin-400-normal.woff2 | 14708 | 08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7 |
+| fonts/ibm-plex-mono-latin-500-normal.woff2 | 14888 | 01d285447409c8a588692162439a038b8cbd7871309ee20267b0d2d91c6e8e22 |
+| fonts/LICENSE-instrument-sans.txt | 4538 | c27a3c53c3beed7f5c26853afa15991478ff7145d3754a36b0382f84e10c0d03 |
+| fonts/LICENSE-instrument-serif.txt | 4532 | b6106a757902d2d412e09d94dc4a226fe3da80485208a98003969f1b8b6b1d74 |
+| fonts/LICENSE-ibm-plex-mono.txt | 5299 | 23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f |
