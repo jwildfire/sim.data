@@ -13,6 +13,14 @@
 //    passes through a box or chip that is not its own caller or callee;
 //  - no text overlaps a box, a chip or another text, and no two identical
 //    texts sit at the same point;
+//  - every call leaves its caller from the right, the top or the bottom (a line
+//    on a box's left means "this box is called"), never from a point where
+//    another call ends;
+//  - no two calls from different callers end at the same point;
+//  - no line passes through a text (a label, a note, the key), or through the
+//    snapshot card unless the call starts or ends in the card;
+//  - no self-call loop is crossed by a line, overlaps a text other than its own
+//    label, or overlaps another loop;
 //  - everything is inside the drawing's size;
 //  - the layout reports no problems.
 // It then runs the same checks on altered copies of the graph that hold
@@ -141,6 +149,46 @@ function check(name, g) {
     }
   });
 
+  // where calls leave and arrive
+  const seg = (a, b) => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]) || 0.01, h: Math.abs(b[1] - a[1]) || 0.01 });
+  const same = (p, q) => Math.abs(p[0] - q[0]) < 0.6 && Math.abs(p[1] - q[1]) < 0.6;
+  for (const r of L.routes) {
+    const f = byId.get(r.from);
+    if (!f) continue;
+    const [x, y] = r.pts[0];
+    if (Math.abs(x - f.x) < 0.6 && y > f.y + 0.6 && y < f.y + f.h - 0.6) fail(`the call ${r.from} -> ${r.to} leaves ${r.from} from its left side`);
+    for (const q of L.routes) if (q !== r && same(r.pts[0], q.pts[q.pts.length - 1])) fail(`the call ${r.from} -> ${r.to} leaves from the point where ${q.from} -> ${q.to} arrives`);
+  }
+  const arrivals = new Map();
+  for (const r of L.routes) {
+    const k = r.to + "@" + r.pts[r.pts.length - 1].map((v) => Math.round(v * 2) / 2).join(",");
+    if (!arrivals.has(k)) arrivals.set(k, new Set());
+    arrivals.get(k).add(r.from);
+  }
+  for (const [k, from] of arrivals) if (from.size > 1) fail(`the calls from ${[...from].join(" and ")} arrive at one point on ${k.split("@")[0]}`);
+
+  // lines clear of texts, of the card, and of loops that are not theirs
+  const runName = (run) => run.ids.map((i) => (g.edges[i] ? g.edges[i].from + " -> " + g.edges[i].to : i)).join(", ");
+  const cardIds = new Set(g.nodes.filter((n) => n.level === "snapshot").map((n) => n.id));
+  for (const run of L.runs) {
+    const touchesCard = run.ids.some((i) => g.edges[i] && (cardIds.has(g.edges[i].from) || cardIds.has(g.edges[i].to)));
+    let hitText = null, hitCard = false;
+    const hitLoops = new Set();
+    for (let k = 1; k < run.pts.length; k++) {
+      const sr = seg(run.pts[k - 1], run.pts[k]);
+      L.texts.forEach((t, a) => { if (!hitText && rectsMeet(sr, inset(tbs[a], 2))) hitText = t.text; });
+      if (L.card && !touchesCard && rectsMeet(sr, inset(L.card, 1))) hitCard = true;
+      for (const l of L.loops) if (!run.ids.includes(l.i) && rectsMeet(sr, inset(l.box, 2))) hitLoops.add(l.from);
+    }
+    if (hitText) fail(`the line of ${runName(run)} passes through the text "${hitText}"`);
+    if (hitCard) fail(`the line of ${runName(run)} passes through the snapshot card`);
+    for (const id of hitLoops) fail(`the line of ${runName(run)} crosses the self-call loop on ${id}`);
+  }
+  for (const l of L.loops) {
+    L.texts.forEach((t, a) => { if (t.text !== l.label && rectsMeet(inset(l.box, 1), tbs[a])) fail(`the loop on ${l.from} overlaps the text "${t.text}"`); });
+    for (const l2 of L.loops) if (l2.i > l.i && rectsMeet(l.box, l2.box)) fail(`the loop on ${l.from} overlaps the loop on ${l2.from}`);
+  }
+
   // inside the drawing
   const inside = (r, what) => { if (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H) fail(`${what} is outside the ${W} x ${H} drawing`); };
   for (const b of L.boxes) inside(b, `box ${b.id}`);
@@ -179,7 +227,7 @@ g2.edges.push(edge("participant_record", "participant_extra", "extra_record", nu
 g2.edges.push(edge("participant_extra", "raw_subj", "extra_subj", null));
 g2.edges.push(edge("snapshot", "snapshot_extra", "extra_view", null));
 
-// 3. cases found in review (14 altered graphs), each on its own copy of the graph
+// 3. cases found in review, each on its own copy of the graph
 const cases = [];
 const variant = (name, change) => { const g = clone(graph); change(g); cases.push([name, g]); };
 const leafNode = (id, table) => node(id, "leaf", { appends: [table || id], table: { name: table || id } });
@@ -211,6 +259,85 @@ variant("L: six new events under participant_record", (g) => {
 });
 variant("M: lab_panel -> data_entry", (g) => g.edges.push(edge("lab_panel", "data_entry", "lab_entry", "entry")));
 variant("N: a chain one column deeper", (g) => { g.nodes.push(node("lab_sub", "event")); g.edges.push(edge("lab_panel", "lab_sub", "sub", "sub"), edge("lab_sub", "raw_lb", "r", null)); });
+
+// 4. cases from the third review: upward calls, cycles, self-calls everywhere
+//    (in the card, on a chip), many callers of one leaf, new roots, long names,
+//    empty and minimal graphs, and many cross calls at once
+const long40 = "a_really_long_event_workflow_name_for_xx";
+variant("R01: four upward calls", (g) => g.edges.push(
+  edge("death", "enrollment", "u1", null), edge("lab_panel", "visit_schedule", "u2", null),
+  edge("data_query", "participant_record", "u3", null), edge("treatment_end", "screening", "u4", null)));
+variant("R02: a cycle of three new events", (g) => {
+  g.nodes.push(node("ev_a", "event"), node("ev_b", "event"), node("ev_c", "event"));
+  g.edges.push(edge("visit", "ev_a", "a", null), edge("ev_a", "ev_b", "b", null), edge("ev_b", "ev_c", "c", null), edge("ev_c", "ev_a", "d", null));
+});
+variant("R03: a cycle visit -> lab_panel -> data_entry -> visit", (g) => g.edges.push(edge("lab_panel", "data_entry", "x", "entry"), edge("data_entry", "visit", "y", null)));
+variant("R04: self-calls on study, participant_record and snapshot_ae", (g) => g.edges.push(
+  edge("study", "study", "again", null), edge("participant_record", "participant_record", "rerecord", null), edge("snapshot_ae", "snapshot_ae", "refresh", null)));
+variant("R05: a self-call on the snapshot root", (g) => g.edges.push(edge("snapshot", "snapshot", "rerun", null)));
+variant("R06: three repeated pairs from visit", (g) => g.edges.push(edge("visit", "raw_vs", "vs2", null), edge("visit", "raw_pk", "pk2", "pk"), edge("visit", "lab_panel", "lab2", null)));
+variant("R07: a new leaf with four callers in different rows", (g) => {
+  g.nodes.push(leafNode("raw_multi"));
+  g.edges.push(edge("screening", "raw_multi", "m1", null), edge("visit", "raw_multi", "m2", null), edge("adverse_event", "raw_multi", "m3", null), edge("study_end", "raw_multi", "m4", null));
+});
+variant("R08: raw_ae with four more callers", (g) => g.edges.push(
+  edge("site", "raw_ae", "m1", null), edge("screening", "raw_ae", "m2", null), edge("data_query", "raw_ae", "m3", null), edge("lab_panel", "raw_ae", "m4", null)));
+variant("R09: a new site-level root nobody calls", (g) => {
+  g.nodes.push(node("monitoring", "site"), node("monitor_visit", "event"), leafNode("raw_monitor"));
+  g.edges.push(edge("monitoring", "monitor_visit", "mv", null), edge("monitor_visit", "raw_monitor", "r", null), edge("monitoring", "raw_site", "s", null));
+});
+variant("R10: a new participant-level root nobody calls", (g) => {
+  g.nodes.push(node("screen_fail", "participant"), leafNode("raw_sf"));
+  g.edges.push(edge("screen_fail", "raw_sf", "r", null), edge("screen_fail", "screening", "s", null));
+});
+variant("R11: ten more event workflows", (g) => {
+  const callers = ["participant_record", "participant_record", "participant_record", "participant_record", "participant_record", "visit", "visit", "visit", "adverse_event", "adverse_event"];
+  callers.forEach((c, i) => { g.nodes.push(node("xev" + i, "event"), leafNode("raw_xev" + i)); g.edges.push(edge(c, "xev" + i, "s" + i, null), edge("xev" + i, "raw_xev" + i, "r" + i, null)); });
+});
+variant("R12: an event with a 40-character id", (g) => {
+  g.nodes.push(node(long40, "event"), leafNode("raw_long40"));
+  g.edges.push(edge("participant_record", long40, "l", null), edge(long40, "raw_long40", "r", null), edge(long40, "raw_ae", "r2", null));
+});
+variant("R13: a 40-character id under visit that calls itself", (g) => {
+  g.nodes.push(node(long40, "event"));
+  g.edges.push(edge("visit", long40, "l", null), edge(long40, long40, "again", null), edge(long40, "raw_vs", "r", null));
+});
+variant("R14: no calls at all", (g) => { g.edges = []; });
+variant("R15: no snapshot workflows", (g) => {
+  const snap = new Set(g.nodes.filter((n) => n.level === "snapshot").map((n) => n.id));
+  g.nodes = g.nodes.filter((n) => !snap.has(n.id)); g.edges = g.edges.filter((e) => !snap.has(e.from) && !snap.has(e.to));
+});
+variant("R16: study alone", (g) => { g.nodes = g.nodes.filter((n) => n.id === "study"); g.edges = []; });
+variant("R17: a leaf calls a leaf, and a leaf calls itself", (g) => g.edges.push(edge("raw_ae", "raw_conmeds", "c", null), edge("raw_vs", "raw_vs", "again", null)));
+variant("R18: snapshot_ae -> raw_ae and visit -> snapshot_query", (g) => g.edges.push(edge("snapshot_ae", "raw_ae", "x", null), edge("visit", "snapshot_query", "y", null)));
+variant("R19: an upward call made twice", (g) => g.edges.push(edge("data_query", "participant_record", "u1", null), edge("data_query", "participant_record", "u2", null)));
+const everything = (g) => {
+  g.edges.push(edge("death", "enrollment", "u1", null), edge("lab_panel", "visit_schedule", "u2", null), edge("data_query", "participant_record", "u3", null));
+  g.nodes.push(node("ev_a", "event"), node("ev_b", "event"), node("ev_c", "event"));
+  g.edges.push(edge("visit", "ev_a", "a", null), edge("ev_a", "ev_b", "b", null), edge("ev_b", "ev_c", "c", null), edge("ev_c", "ev_a", "d", null));
+  g.edges.push(edge("study", "study", "again", null), edge("participant_record", "participant_record", "rerecord", null), edge("snapshot_ae", "snapshot_ae", "refresh", null));
+  g.edges.push(edge("visit", "raw_vs", "vs2", null), edge("visit", "raw_pk", "pk2", "pk"), edge("visit", "lab_panel", "lab2", null));
+  g.nodes.push(leafNode("raw_multi"));
+  g.edges.push(edge("screening", "raw_multi", "m1", null), edge("visit", "raw_multi", "m2", null), edge("adverse_event", "raw_multi", "m3", null), edge("study_end", "raw_multi", "m4", null));
+  g.nodes.push(node("monitoring", "site"), node("monitor_visit", "event"), leafNode("raw_monitor"));
+  g.edges.push(edge("monitoring", "monitor_visit", "mv", null), edge("monitor_visit", "raw_monitor", "r", null));
+  for (let i = 0; i < 10; i++) { g.nodes.push(node("xev" + i, "event"), leafNode("raw_xev" + i)); g.edges.push(edge(i < 5 ? "participant_record" : "visit", "xev" + i, "s" + i, null), edge("xev" + i, "raw_xev" + i, "r" + i, null)); }
+  g.nodes.push(node(long40, "event")); g.edges.push(edge("participant_record", long40, "l", null), edge(long40, "raw_ae", "r2", null));
+};
+variant("R20: everything at once", everything);
+variant("R21: ten self-calls on events", (g) => { for (const id of ["screening", "enrollment", "deviations", "visit_schedule", "visit", "lab_panel", "adverse_events", "adverse_event", "treatment_end", "study_end"]) g.edges.push(edge(id, id, "again", null)); });
+variant("R22: participant_record calls every leaf", (g) => { for (const n of graph.nodes) if (n.level === "leaf" && n.id !== "raw_subj") g.edges.push(edge("participant_record", n.id, "d_" + n.id, null)); });
+variant("X1: study calls itself", (g) => g.edges.push(edge("study", "study", "again", null)));
+variant("X2: enrollment calls itself", (g) => g.edges.push(edge("enrollment", "enrollment", "again", null)));
+variant("X3: snapshot_ae calls itself", (g) => g.edges.push(edge("snapshot_ae", "snapshot_ae", "refresh", null)));
+variant("X4: raw_vs calls itself", (g) => g.edges.push(edge("raw_vs", "raw_vs", "again", null)));
+// R20 plus n calls between its event workflows, many of them upward, some repeated
+const crossCalls = (n) => (g) => {
+  everything(g);
+  const ev = g.nodes.filter((x) => x.level === "event").map((x) => x.id);
+  for (let i = 0; i < n; i++) { const a = ev[(i * 7 + 3) % ev.length], b = ev[(i * 3 + 1) % ev.length]; if (a !== b) g.edges.push(edge(a, b, "up" + i, null)); }
+};
+for (const n of [10, 20, 30, 40]) variant(`S${n}: everything at once plus ${n} cross calls`, crossCalls(n));
 
 const all = [
   ...check("site/data/graph.json", graph),
