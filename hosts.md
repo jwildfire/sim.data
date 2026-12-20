@@ -23,6 +23,10 @@ Copied into `site/vendor/` at exact versions, and served from the site itself:
 | flatbuffers, inlined in the DuckDB-Wasm bundle (a dependency of apache-arrow) | 24.12.23 | Apache-2.0 | npm registry |
 | tslib, inlined in the DuckDB-Wasm bundle (a dependency of apache-arrow) | 2.9.1 | 0BSD | npm registry |
 | Study Builder table viewer (`study.viewer.js`) | 0.9.0 | Apache-2.0 | https://github.com/jwildfire/study.builder, release v0.9.0 |
+| rainbow-hex style sheet, tokens and hex mark | 1.1 (commit c68361e) | MIT | https://github.com/jwildfire/rainbow-hex; see `site/vendor/rainbow-hex/SOURCE.md` |
+| Instrument Sans (`@fontsource-variable/instrument-sans`) | 5.3.0 | OFL-1.1 | npm registry; see `site/vendor/fonts/SOURCE.md` |
+| Instrument Serif (`@fontsource/instrument-serif`) | 5.3.0 | OFL-1.1 | npm registry; see `site/vendor/fonts/SOURCE.md` |
+| IBM Plex Mono (`@fontsource/ibm-plex-mono`) | 5.3.0 | OFL-1.1 | npm registry; see `site/vendor/fonts/SOURCE.md` |
 
 ## R package and CI
 

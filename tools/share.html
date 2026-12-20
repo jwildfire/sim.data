@@ -19,7 +19,7 @@ body { position: relative; font-family: var(--sans); color: var(--ink); }
 .name { display: flex; align-items: center; gap: 14px; font: 400 60px/1 var(--serif); letter-spacing: -0.01em; }
 .name img { width: 46px; height: 46px; }
 .kicker { margin: 22px 0 0; font-size: 15px; }
-.line { margin: 14px 0 0; font: 400 35px/1.14 var(--serif); letter-spacing: -0.01em; }
+.line { margin: 14px 0 0; font: 400 35px/1.14 var(--serif); letter-spacing: -0.01em; text-wrap: balance; }
 .foot { margin-top: auto; }
 .foot .hexline { margin: 0 0 14px; }
 .foot p { margin: 0; font: 500 17px/1 var(--mono); color: var(--soft); }
@@ -34,7 +34,7 @@ body { position: relative; font-family: var(--sans); color: var(--ink); }
 <div class="text">
 <div class="name"><img src="../site/vendor/rainbow-hex/hex-mark.svg" alt="">sim.data</div>
 <p class="kicker">R package &middot; all data simulated</p>
-<p class="line">The raw tables of a made&#8209;up clinical trial, from YAML workflows of SQL steps</p>
+<p class="line">A composable pipeline for simulating raw clinical trial data</p>
 <div class="foot"><div class="hexline"></div><p>jwildfire.github.io/sim.data</p></div>
 </div>
 <figure class="wt card spec-edge" id="workflow-tree">
