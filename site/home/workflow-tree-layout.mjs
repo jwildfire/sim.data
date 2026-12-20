@@ -124,6 +124,120 @@ function clean(pts) {
   return out;
 }
 
+// ---------- boxes and lines meeting ----------
+export function rectsMeet(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+export function segRect(a, b) {
+  return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]) || 0.01, h: Math.abs(b[1] - a[1]) || 0.01 };
+}
+// Does a polyline pass through a box (inset by 1) other than the ones named in skip?
+export function crossesBox(pts, boxes, skip) {
+  for (let k = 1; k < pts.length; k++) {
+    const s = segRect(pts[k - 1], pts[k]);
+    for (const b of boxes) if (!skip.includes(b.id) && rectsMeet(s, { x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 })) return true;
+  }
+  return false;
+}
+
+// Orthogonal route from box f to the point end (on a target's left side, entered
+// from the left) that never enters an obstacle. A shortest path on a grid built
+// from the obstacles' edges; bends and running along other lines cost extra.
+// Returns null when there is no way through.
+function orthoRoute(f, end, obstacles, otherLines, bounds) {
+  const inside = (x, y) => obstacles.some((o) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h);
+  const segFree = (x1, y1, x2, y2) => !obstacles.some((o) => rectsMeet(segRect([x1, y1], [x2, y2]), o));
+  const ports = [
+    { p: [f.x + f.w, f.cy], s: [f.x + f.w + 9, f.cy], dir: 0, cost: 0 },
+    { p: [f.x + f.w / 2, f.y + f.h], s: [f.x + f.w / 2, f.y + f.h + 8], dir: 1, cost: 15 },
+    { p: [f.x + f.w / 2, f.y], s: [f.x + f.w / 2, f.y - 8], dir: 3, cost: 15 },
+    { p: [f.x, f.cy], s: [f.x - 9, f.cy], dir: 2, cost: 30 },
+  ];
+  const endS = [end[0] - 9, end[1]];
+  const X = new Set([bounds.x0, endS[0]]), Y = new Set([endS[1]]);
+  const addX = (x) => { if (x >= bounds.x0 && x <= bounds.x1) X.add(rnd(x)); };
+  const addY = (y) => { if (y >= bounds.y0 && y <= bounds.y1) Y.add(rnd(y)); };
+  for (const o of obstacles) { addX(o.x - 5); addX(o.x + o.w + 5); addY(o.y - 4); addY(o.y + o.h + 4); }
+  for (const q of ports) { addX(q.s[0]); addY(q.s[1]); }
+  const xs = [...X].sort((a, b) => a - b), ys = [...Y].sort((a, b) => a - b);
+  const xi = new Map(xs.map((x, i) => [x, i])), yi = new Map(ys.map((y, i) => [y, i]));
+  // other lines, for a penalty on running along them
+  const hLines = [], vLines = [];
+  for (const p of otherLines) for (let k = 1; k < p.length; k++) {
+    const [a, b] = [p[k - 1], p[k]];
+    if (a[1] === b[1]) hLines.push([a[1], Math.min(a[0], b[0]), Math.max(a[0], b[0])]);
+    else vLines.push([a[0], Math.min(a[1], b[1]), Math.max(a[1], b[1])]);
+  }
+  const along = (x1, y1, x2, y2) => {
+    let s = 0;
+    if (y1 === y2) for (const [y, a, b] of hLines) { if (Math.abs(y - y1) < 4) s += Math.max(0, Math.min(b, Math.max(x1, x2)) - Math.max(a, Math.min(x1, x2))); }
+    else for (const [x, a, b] of vLines) { if (Math.abs(x - x1) < 4) s += Math.max(0, Math.min(b, Math.max(y1, y2)) - Math.max(a, Math.min(y1, y2))); }
+    return s;
+  };
+  const NX = xs.length, NY = ys.length;
+  const key = (i, j, d) => (j * NX + i) * 4 + d;
+  const dist = new Map(), prev = new Map();
+  const heap = [];
+  const push = (c, k) => {
+    heap.push([c, k]);
+    let n = heap.length - 1;
+    while (n > 0) { const m = (n - 1) >> 1; if (heap[m][0] <= heap[n][0]) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let n = 0;
+      for (;;) {
+        const l = 2 * n + 1, r = l + 1;
+        let m = n;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === n) break;
+        [heap[m], heap[n]] = [heap[n], heap[m]]; n = m;
+      }
+    }
+    return top;
+  };
+  for (const q of ports) {
+    const i = xi.get(rnd(q.s[0])), j = yi.get(rnd(q.s[1]));
+    if (i === undefined || j === undefined || inside(q.s[0], q.s[1]) ) continue;
+    const k = key(i, j, q.dir);
+    if (!dist.has(k) || q.cost < dist.get(k)) { dist.set(k, q.cost); prev.set(k, { port: q }); push(q.cost, k); }
+  }
+  const ei = xi.get(rnd(endS[0])), ej = yi.get(rnd(endS[1]));
+  if (ei === undefined || ej === undefined || inside(endS[0], endS[1])) return null;
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+  let goal = null;
+  while (heap.length) {
+    const [c, k] = pop();
+    if (c > dist.get(k)) continue;
+    const d = k % 4, cell = (k - d) / 4, i = cell % NX, j = (cell - i) / NX;
+    if (i === ei && j === ej) { goal = k; break; }
+    for (let nd = 0; nd < 4; nd++) {
+      if (nd === (d + 2) % 4) continue;
+      const ni = i + DX[nd], nj = j + DY[nd];
+      if (ni < 0 || nj < 0 || ni >= NX || nj >= NY) continue;
+      const x1 = xs[i], y1 = ys[j], x2 = xs[ni], y2 = ys[nj];
+      if (inside(x2, y2) || !segFree(x1, y1, x2, y2)) continue;
+      const len = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+      let nc = c + len + (nd !== d ? 40 : 0) + 3 * along(x1, y1, x2, y2);
+      if (ni === ei && nj === ej && nd !== 0) nc += 40; // must end heading right, into the target
+      const nk = key(ni, nj, nd);
+      if (!dist.has(nk) || nc < dist.get(nk)) { dist.set(nk, nc); prev.set(nk, { k }); push(nc, nk); }
+    }
+  }
+  if (goal === null) return null;
+  const pts = [end, endS];
+  let k = goal;
+  for (;;) {
+    const pr = prev.get(k);
+    const d = k % 4, cell = (k - d) / 4, i = cell % NX, j = (cell - i) / NX;
+    pts.push([xs[i], ys[j]]);
+    if (pr.port) { pts.push(pr.port.p); break; }
+    k = pr.k;
+  }
+  return clean(pts.reverse());
+}
+
 // Split routes into runs that share the same set of edges, so a shared trunk is drawn once.
 function decompose(list, problems) {
   const H = new Map(), V = new Map();
@@ -367,7 +481,7 @@ export function layoutWorkflowTree(graph) {
     list.forEach((s, i) => laneOf.set(s, colRight(c) + 18 + 12 * (list.length - 1 - i)));
   }
   let gutters = 0;
-  const gutterX = (f, t) => Math.max(4, Math.min(f.x, t.x) - 14 - 8 * gutters++);
+  const gutterX = (f, t) => Math.max(4, Math.min(f.x, t.x) - 14 - 8 * gutters++); // first guess only; see reroute below
   for (const src of laneSrc) {
     const lx = laneOf.get(src);
     for (const p of tbdBySrc.get(src)) {
@@ -378,9 +492,21 @@ export function layoutWorkflowTree(graph) {
       else { p.shape = "gutter"; p.vx = gutterX(p.f, p.t); }
     }
   }
-  // lanes into chips from another row; one per source
+  // lanes into chips from another row; one per source, shifted until it runs clear of boxes
   const leafLaneOf = new Map();
-  for (const p of plans) if (p.shape === "leafLane" && !leafLaneOf.has(p.f.id)) leafLaneOf.set(p.f.id, chipsX - 74 - 12 * leafLaneOf.size);
+  const leafLaneClear = (lx, list) => list.every((p) => {
+    const skip = [p.f.id, p.t.id];
+    return lx > p.f.x + p.f.w + 4 && !blockedH(p.f.cy, p.f.x + p.f.w, lx, skip) && !blockedV(lx, p.f.cy, p.t.cy, skip) && !blockedH(p.t.cy, lx, p.t.x, skip);
+  });
+  for (const p of plans) {
+    if (p.shape !== "leafLane" || leafLaneOf.has(p.f.id)) continue;
+    const list = plans.filter((q) => q.shape === "leafLane" && q.f.id === p.f.id);
+    const base = chipsX - 74 - 12 * leafLaneOf.size, taken = [...leafLaneOf.values()];
+    const cands = [base];
+    for (let k = 1; k <= 40; k++) cands.push(base + 6 * k, base - 6 * k);
+    const ok = cands.find((lx) => lx < xS - 8 && lx > XL && !taken.some((t) => Math.abs(t - lx) < 6) && leafLaneClear(lx, list));
+    leafLaneOf.set(p.f.id, ok ?? base);
+  }
   for (const p of plans) if (p.shape === "leafLane") p.vx = leafLaneOf.get(p.f.id);
 
   // ----- where each call arrives: spread the arrivals on a box's left side -----
@@ -424,7 +550,9 @@ export function layoutWorkflowTree(graph) {
       case "bottom": pts = [[p.vx, f.y + f.h], [p.vx, t.cy + dy], [t.x, t.cy + dy]]; break;
       default: pts = [Lt(f), [p.vx, f.cy], [p.vx, t.cy + dy], [t.x, t.cy + dy]];
     }
-    routes.push({ i: e.i, from: e.from, to: e.to, shape: p.shape, pts: clean(pts) });
+    const r = { i: e.i, from: e.from, to: e.to, shape: p.shape, pts: clean(pts), dy };
+    if (p.shape === "gutter" || crossesBox(r.pts, treeBoxes, [f.id, t.id])) r.reroute = true;
+    routes.push(r);
   }
 
   // ----- the left block: notes, then the snapshot card -----
@@ -433,7 +561,7 @@ export function layoutWorkflowTree(graph) {
   let notesTop = leftBoxesBottom + 62;
   const lowerXs = [];
   for (const b of treeBoxes) if (b.y + b.h > notesTop - 40) lowerXs.push(b.x);
-  for (const r of routes) for (let k = 1; k < r.pts.length; k++) {
+  for (const r of routes) if (!r.reroute) for (let k = 1; k < r.pts.length; k++) {
     const [x1, y1] = r.pts[k - 1], [x2, y2] = r.pts[k];
     if (x1 === x2 && Math.max(y1, y2) > notesTop - 40) lowerXs.push(x1);
   }
@@ -488,10 +616,24 @@ export function layoutWorkflowTree(graph) {
     if (!f || !t) { problems.push(`call not placed: ${e.from} -> ${e.to}`); continue; }
     if (e.from === e.to) { loops.push(e); continue; }
     const g = groups.find((x) => x.root === e.from);
-    let pts;
-    if (g && g.kids.includes(e.to)) pts = [[f.x + 26, f.y + f.h], [f.x + 26, t.cy], [t.x, t.cy]];
-    else { const gx = gutterX(f, t); pts = [Lt(f), [gx, f.cy], [gx, t.cy], [t.x, t.cy]]; }
-    routes.push({ i: e.i, from: e.from, to: e.to, shape: g ? "card" : "gutter", pts: clean(pts) });
+    if (g && g.kids.includes(e.to)) routes.push({ i: e.i, from: e.from, to: e.to, shape: "card", pts: clean([[f.x + 26, f.y + f.h], [f.x + 26, t.cy], [t.x, t.cy]]) });
+    else { const gx = gutterX(f, t); routes.push({ i: e.i, from: e.from, to: e.to, shape: "gutter", pts: clean([Lt(f), [gx, f.cy], [gx, t.cy], [t.x, t.cy]]), dy: 0, reroute: true }); }
+  }
+
+  // ----- calls whose first route crosses a box: route them around every box -----
+  const allBoxes = [...P.values()];
+  for (const r of routes) {
+    if (!r.reroute) continue;
+    const f = P.get(r.from), t = P.get(r.to);
+    const touchesCard = f.col === "card" || t.col === "card";
+    const obstacles = allBoxes.map((b) => ({ x: b.x - 3, y: b.y - 3, w: b.w + 6, h: b.h + 6 }));
+    // keep clear of the notes and of the card, unless the call starts or ends in the card
+    if (!touchesCard) obstacles.push({ x: -50, y: notesTop - 30, w: bx1 + 58, h: 1e5 });
+    const segs = routes.filter((q) => q !== r && !q.reroute).map((q) => q.pts);
+    const pts = orthoRoute(f, [t.x, t.cy + (r.dy || 0)], obstacles, segs, { x0: 6, x1: W - 6, y0: Y0 - 8, y1: Math.max(H, treeBottom + 40) - 6 });
+    if (pts) { r.pts = pts; r.shape = "around"; }
+    else problems.push(`no route clear of the boxes for the call ${r.from} -> ${r.to}`);
+    delete r.reroute;
   }
 
   // ----- lines: shared stretches drawn once -----
@@ -503,25 +645,6 @@ export function layoutWorkflowTree(graph) {
     const tp = trim(run.pts, 8, 8);
     return { ids: run.ids, kind, pts: run.pts, d: roundPath(run.pts, 10), knock: tp ? roundPath(tp, 10) : null, vert };
   }).sort((a, b) => (b.vert > 30) - (a.vert > 30));
-  const loopOut = [];
-  for (const e of loops) {
-    const f = P.get(e.from);
-    const d = `M${rnd(f.x)},${rnd(f.cy - 6)} C${rnd(f.x - 46)},${rnd(f.cy - 30)} ${rnd(f.x - 46)},${rnd(f.cy + 30)} ${rnd(f.x)},${rnd(f.cy + 6)}`;
-    loopOut.push({ i: e.i, from: e.from, to: e.to, dashed: e.dashed, d, box: { x: f.x - 36, y: f.cy - 24, w: 36, h: 48 } });
-    const label = e.step === "requery" ? "re-query" : String(e.step || "calls itself").replace(/_/g, " ");
-    text(f.x - 46, f.cy + 7, label, "wt-t-muted", 20, 400, "end");
-  }
-  // label a call made more than once between the same two workflows
-  const pairCount = {};
-  for (const e of drawable) if (e.from !== e.to) pairCount[e.from + ">" + e.to] = (pairCount[e.from + ">" + e.to] || 0) + 1;
-  for (const [k, c] of Object.entries(pairCount)) {
-    if (c < 2) continue;
-    const f = P.get(k.split(">")[0]);
-    if (!f) continue;
-    const lx = f.col[0] === "e" || f.col[0] === "c" ? Math.max(f.x + f.w + 20, (colX[lastCol] ?? f.x) + 30) : f.x + f.w + 20;
-    text(lx, f.cy - 9, `×${c} calls`, "wt-t-muted", 20);
-  }
-
   // ----- title band: title, level key, line key, counts -----
   text(XL, 50, TREE_TITLE, "wt-t-title", 34, 650);
   const swatches = [];
@@ -538,7 +661,7 @@ export function layoutWorkflowTree(graph) {
   const ky = 88;
   let kx = XL;
   const kinds = new Set(runs.map((r) => r.kind));
-  for (const l of loopOut) kinds.add(l.dashed ? "dashed" : "solid");
+  for (const e of loops) kinds.add(e.dashed ? "dashed" : "solid");
   for (const [kind, label] of [["solid", "call that makes new events"], ["dashed", "call that runs on the same events"], ["rail", "trunk shared by both kinds"]]) {
     if (!kinds.has(kind)) continue;
     keyLines.push({ kind, x1: kx, y1: ky - 6, x2: kx + 40, y2: ky - 6 });
@@ -546,6 +669,105 @@ export function layoutWorkflowTree(graph) {
     kx += 50 + sansWidth(label, 21) + 44;
   }
   text(XR, ky, `${counts.workflows} workflows · ${counts.calls} calls · ${counts.rawTables} raw tables`, "wt-t-count", 21, 400, "end");
+
+
+  // ----- self-calls: a loop on the side of the box that is free -----
+  const placedBoxes = [...P.values()];
+  const routeSegs = [];
+  for (const r of routes) for (let k = 1; k < r.pts.length; k++) routeSegs.push([r.pts[k - 1], r.pts[k]]);
+  const segHits = (rect) => routeSegs.filter(([a, b]) => rectsMeet(segRect(a, b), rect)).length;
+  const boxHit = (rect, skip) => placedBoxes.some((b) => b.id !== skip && rectsMeet(rect, { x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }));
+  const textHit = (rect) => texts.some((t) => rectsMeet(rect, textBox(t)));
+  const inBounds = (rect) => rect.x >= 0 && rect.y >= Y0 - 12 && rect.x + rect.w <= W && rect.y + rect.h <= H;
+  const loopOut = [];
+  const loopBoxes = [];
+  for (const e of loops) {
+    const f = P.get(e.from);
+    const label = e.step === "requery" ? "re-query" : String(e.step || "calls itself").replace(/_/g, " ");
+    const lw = sansWidth(label, 20);
+    const x2 = f.x + f.w, top = f.y, bot = f.y + f.h, cy = f.cy;
+    const cands = [
+      { d: `M${rnd(f.x)},${rnd(cy - 6)} C${rnd(f.x - 46)},${rnd(cy - 30)} ${rnd(f.x - 46)},${rnd(cy + 30)} ${rnd(f.x)},${rnd(cy + 6)}`, box: { x: f.x - 36, y: cy - 24, w: 36, h: 48 }, tx: f.x - 46, ty: cy + 7, anchor: "end" },
+      { d: `M${rnd(x2)},${rnd(cy - 6)} C${rnd(x2 + 46)},${rnd(cy - 30)} ${rnd(x2 + 46)},${rnd(cy + 30)} ${rnd(x2)},${rnd(cy + 6)}`, box: { x: x2, y: cy - 24, w: 36, h: 48 }, tx: x2 + 46, ty: cy + 7, anchor: "start" },
+    ];
+    for (const ax of [x2 - 30, f.x + f.w / 2, f.x + 30]) {
+      cands.push({ d: `M${rnd(ax - 6)},${rnd(top)} C${rnd(ax - 30)},${rnd(top - 46)} ${rnd(ax + 30)},${rnd(top - 46)} ${rnd(ax + 6)},${rnd(top)}`, box: { x: ax - 24, y: top - 36, w: 48, h: 36 }, tx: ax + 30, ty: top - 12, anchor: "start" });
+      cands.push({ d: `M${rnd(ax - 6)},${rnd(bot)} C${rnd(ax - 30)},${rnd(bot + 46)} ${rnd(ax + 30)},${rnd(bot + 46)} ${rnd(ax + 6)},${rnd(bot)}`, box: { x: ax - 24, y: bot, w: 48, h: 36 }, tx: ax + 30, ty: bot + 26, anchor: "start" });
+    }
+    let best = null;
+    cands.forEach((c, k) => {
+      const t = { x: c.tx, y: c.ty, text: label, fs: 20, weight: 400, anchor: c.anchor };
+      const tb = textBox(t);
+      if (boxHit(c.box, f.id) || boxHit(tb, null) || textHit(c.box) || textHit(tb) || loopBoxes.some((lb) => rectsMeet(lb, c.box) || rectsMeet(lb, tb))) return;
+      if (!inBounds(c.box) || !inBounds(tb)) return;
+      const score = (segHits(c.box) + segHits(tb)) * 10 + k;
+      if (!best || score < best.score) best = { ...c, score };
+    });
+    if (!best) { problems.push(`no free place for the loop on ${e.from}`); best = cands[0]; }
+    loopOut.push({ i: e.i, from: e.from, to: e.to, dashed: e.dashed, d: best.d, box: { x: rnd(best.box.x), y: rnd(best.box.y), w: best.box.w, h: best.box.h } });
+    loopBoxes.push(best.box);
+    text(best.tx, best.ty, label, "wt-t-muted", 20, 400, best.anchor);
+  }
+
+  // ----- a call made more than once between the same two workflows: "×N calls" on its own line -----
+  const pairs = new Map();
+  for (const e of drawable) if (e.from !== e.to) { const k = e.from + ">" + e.to; if (!pairs.has(k)) pairs.set(k, []); pairs.get(k).push(e.i); }
+  const dupBySrc = new Map();
+  for (const [k, list] of pairs) if (list.length > 1) { const src = k.split(">")[0]; if (!dupBySrc.has(src)) dupBySrc.set(src, []); dupBySrc.get(src).push({ k, list }); }
+  const routeOf = new Map(routes.map((r) => [r.i, r]));
+  // A stretch of line is the pair's own when no other call runs along it.
+  const sharedH = (y, xa, xb, own) => routes.some((q) => !own.includes(q) && q.pts.some((c, j) => {
+    const d = q.pts[j + 1];
+    return d && c[1] === d[1] && Math.abs(c[1] - y) < 1 && Math.min(c[0], d[0]) < xb - 1 && Math.max(c[0], d[0]) > xa + 1;
+  }));
+  const placeLabel = (label, pairList, f, ownOnly) => {
+    const lw = sansWidth(label, 20);
+    const want = Math.max(f.x + f.w + 20, (colX[lastCol] ?? f.x) + 30);
+    const own = pairList.flatMap((pr) => pr.list.map((i) => routeOf.get(i)).filter(Boolean));
+    let best = null;
+    for (const r of own) for (let k = 1; k < r.pts.length; k++) {
+      const [a, b] = [r.pts[k - 1], r.pts[k]];
+      if (a[1] !== b[1]) continue;
+      const xa = Math.min(a[0], b[0]), xb = Math.max(a[0], b[0]);
+      if (xb - xa < lw + 30) continue;
+      if (ownOnly && sharedH(a[1], xa, xb, own)) continue;
+      // the topmost of this pair's lines along this stretch
+      let topY = a[1];
+      for (const q of own) for (let j = 1; j < q.pts.length; j++) {
+        const [c, d] = [q.pts[j - 1], q.pts[j]];
+        if (c[1] === d[1] && Math.abs(c[1] - a[1]) <= 6 && Math.min(c[0], d[0]) < xb && Math.max(c[0], d[0]) > xa) topY = Math.min(topY, c[1]);
+      }
+      const xs = [Math.min(Math.max(want, xa + 20), xb - 10 - lw)];
+      for (let x = xa + 20; x <= xb - 10 - lw; x += 20) xs.push(x);
+      for (const x of xs) {
+        const t = { x, y: topY - 6, text: label, fs: 20, weight: 400, anchor: "start" };
+        const tb = textBox(t);
+        if (boxHit(tb, null) || textHit(tb) || loopBoxes.some((lb) => rectsMeet(lb, tb)) || !inBounds(tb)) continue;
+        const score = segHits(tb) * 1000 + Math.abs(x - want);
+        if (!best || score < best.score) best = { x, y: topY - 6, score };
+      }
+    }
+    return best;
+  };
+  for (const [src, list] of dupBySrc) {
+    const f = P.get(src);
+    const spots = [];
+    let clash = false;
+    for (const pr of list) {
+      const label = `\u00d7${pr.list.length} calls`;
+      const spot = placeLabel(label, [pr], f, true);
+      if (!spot) { clash = true; break; }
+      text(spot.x, spot.y, label, "wt-t-muted", 20);
+      spots.push(texts.length - 1);
+    }
+    if (!clash) continue;
+    // they would collide: one label for all of this workflow's repeated calls
+    for (const k of spots.reverse()) texts.splice(k, 1);
+    const label = list.map((pr) => `${chipLabel.get(pr.k.split(">")[1]) || pr.k.split(">")[1]} \u00d7${pr.list.length}`).join(", ");
+    const spot = placeLabel(label, list, f, false);
+    if (spot) text(spot.x, spot.y, label, "wt-t-muted", 20);
+    else problems.push(`no free place for the label of the repeated calls from ${src}`);
+  }
 
   // ----- boxes and chips, one per workflow -----
   const boxes = [];

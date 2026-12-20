@@ -59,21 +59,26 @@ async function main() {
   const svgEl = document.getElementById("workflow-tree-svg");
   const box = document.getElementById("workflow-tree-box");
   const status = document.getElementById("workflow-tree-status");
+  const swipe = document.getElementById("workflow-tree-swipe");
   if (!svgEl || !box) return;
-  let graph;
+  // Shown only when this script runs; without it the <noscript> line speaks.
+  if (status) status.hidden = false;
   try {
     const res = await fetch(new URL("../data/graph.json", import.meta.url), { credentials: "same-origin" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    graph = await res.json();
+    const graph = await res.json();
+    const L = layoutWorkflowTree(graph);
+    draw(svgEl, L);
+    if (L.problems.length) console.error("workflow tree:", L.problems);
   } catch (err) {
-    if (status) status.textContent = `Could not load the workflow graph (${err.message}).`;
+    box.hidden = true;
+    if (swipe) swipe.hidden = true;
+    if (status) status.textContent = `Could not draw the workflow tree (${err && err.message ? err.message : err}). The Design page lists every workflow and call.`;
     return;
   }
-  const L = layoutWorkflowTree(graph);
-  draw(svgEl, L);
   box.hidden = false;
+  if (swipe) swipe.hidden = false;
   if (status) status.hidden = true;
-  if (L.problems.length) console.error("workflow tree:", L.problems);
 }
 
 main();

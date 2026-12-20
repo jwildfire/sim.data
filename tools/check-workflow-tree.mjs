@@ -9,16 +9,21 @@
 //  - every raw table a leaf appends is shown on a chip;
 //  - the counts in the picture equal the graph's;
 //  - no two boxes or chips overlap, and the snapshot card holds only its own;
+//  - no line (a call's route, a drawn stretch of line, or a self-call loop)
+//    passes through a box or chip that is not its own caller or callee;
+//  - no text overlaps a box, a chip or another text, and no two identical
+//    texts sit at the same point;
 //  - everything is inside the drawing's size;
 //  - the layout reports no problems.
 // It then runs the same checks on altered copies of the graph that hold
-// workflows, calls and raw tables the layout's row order does not know, to
-// prove they are placed rather than dropped.
+// workflows, calls and raw tables the layout's row order does not know
+// (new rows and columns, upward calls, cycles, self-calls, repeated calls),
+// to prove they are placed, clear of each other, rather than dropped.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { layoutWorkflowTree, textBox } from "../site/home/workflow-tree-layout.mjs";
+import { layoutWorkflowTree, textBox, crossesBox, rectsMeet } from "../site/home/workflow-tree-layout.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const graph = JSON.parse(readFileSync(join(ROOT, "site/data/graph.json"), "utf8"));
@@ -116,6 +121,26 @@ function check(name, g) {
     }
   }
 
+  // no line through a box that is not its own end
+  for (const r of L.routes) if (crossesBox(r.pts, L.boxes, [r.from, r.to])) fail(`the line of ${r.from} -> ${r.to} passes through a box`);
+  for (const run of L.runs) {
+    const ends = uniq(run.ids.flatMap((i) => (g.edges[i] ? [g.edges[i].from, g.edges[i].to] : [])));
+    if (crossesBox(run.pts, L.boxes, ends)) fail(`a drawn line of ${run.ids.map((i) => g.edges[i] ? g.edges[i].from + " -> " + g.edges[i].to : i).join(", ")} passes through a box`);
+  }
+  for (const l of L.loops) for (const b of L.boxes) if (b.id !== l.from && rectsMeet(l.box, b)) fail(`the loop on ${l.from} overlaps ${b.id}`);
+
+  // texts: clear of boxes and of each other, never two identical ones on one spot
+  const inset = (r, m) => ({ x: r.x + m, y: r.y + m, w: r.w - 2 * m, h: r.h - 2 * m });
+  const tbs = L.texts.map(textBox);
+  L.texts.forEach((t, a) => {
+    for (const b of L.boxes) if (rectsMeet(inset(tbs[a], 1), b)) fail(`text "${t.text}" overlaps ${b.id}`);
+    for (let c = a + 1; c < L.texts.length; c++) {
+      const u = L.texts[c];
+      if (t.text === u.text && Math.abs(t.x - u.x) < 1 && Math.abs(t.y - u.y) < 1) fail(`two texts "${t.text}" sit at the same point`);
+      else if (rectsMeet(inset(tbs[a], 1), inset(tbs[c], 1))) fail(`text "${t.text}" overlaps text "${u.text}"`);
+    }
+  });
+
   // inside the drawing
   const inside = (r, what) => { if (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H) fail(`${what} is outside the ${W} x ${H} drawing`); };
   for (const b of L.boxes) inside(b, `box ${b.id}`);
@@ -154,10 +179,44 @@ g2.edges.push(edge("participant_record", "participant_extra", "extra_record", nu
 g2.edges.push(edge("participant_extra", "raw_subj", "extra_subj", null));
 g2.edges.push(edge("snapshot", "snapshot_extra", "extra_view", null));
 
+// 3. cases found in review (14 altered graphs), each on its own copy of the graph
+const cases = [];
+const variant = (name, change) => { const g = clone(graph); change(g); cases.push([name, g]); };
+const leafNode = (id, table) => node(id, "leaf", { appends: [table || id], table: { name: table || id } });
+variant("A: visit calls raw_vs twice and raw_pk twice", (g) => g.edges.push(edge("visit", "raw_vs", "vs2", null), edge("visit", "raw_pk", "pk2", "pk")));
+variant("B: visit calls itself", (g) => g.edges.push(edge("visit", "visit", "revisit", "visit")));
+variant("C: upward call visit -> participant_record", (g) => g.edges.push(edge("visit", "participant_record", "back", null)));
+variant("D: a cycle between two new events", (g) => {
+  g.nodes.push(node("ev_a", "event"), node("ev_b", "event"));
+  g.edges.push(edge("visit", "ev_a", "a", "a"), edge("ev_a", "ev_b", "b", "b"), edge("ev_b", "ev_a", "c", "a"));
+});
+variant("E: a cycle of new events nobody calls", (g) => {
+  g.nodes.push(node("ev_a", "event"), node("ev_b", "event"));
+  g.edges.push(edge("ev_a", "ev_b", "b", "b"), edge("ev_b", "ev_a", "c", "a"));
+});
+variant("F: a new leaf with callers in two rows", (g) => {
+  g.nodes.push(leafNode("raw_x"));
+  g.edges.push(edge("screening", "raw_x", "x1", null), edge("study_end", "raw_x", "x2", null));
+});
+variant("G: a leaf appending two tables of other names", (g) => { const n = g.nodes.find((x) => x.id === "raw_vs"); n.appends = ["vitals", "vitals_extra"]; n.table = { name: "vitals" }; });
+variant("H: a leaf with a long table name", (g) => { g.nodes.push(leafNode("raw_long", "raw_concomitant_procedures_long")); g.edges.push(edge("adverse_event", "raw_long", "p", null)); });
+variant("I: a tree workflow calling a snapshot workflow", (g) => g.edges.push(edge("study_end", "snapshot_ae", "snap", null)));
+variant("J: upward call death -> enrollment", (g) => g.edges.push(edge("death", "enrollment", "x", null)));
+variant("K: site calls itself", (g) => g.edges.push(edge("site", "site", "more", "site")));
+variant("L: six new events under participant_record", (g) => {
+  for (let i = 0; i < 6; i++) {
+    g.nodes.push(node("new_ev" + i, "event"), leafNode("raw_new" + i));
+    g.edges.push(edge("participant_record", "new_ev" + i, "s" + i, null), edge("new_ev" + i, "raw_new" + i, "r" + i, null));
+  }
+});
+variant("M: lab_panel -> data_entry", (g) => g.edges.push(edge("lab_panel", "data_entry", "lab_entry", "entry")));
+variant("N: a chain one column deeper", (g) => { g.nodes.push(node("lab_sub", "event")); g.edges.push(edge("lab_panel", "lab_sub", "sub", "sub"), edge("lab_sub", "raw_lb", "r", null)); });
+
 const all = [
   ...check("site/data/graph.json", graph),
   ...check("graph + one new event, leaf and raw table", g1),
   ...check("graph + new chain, participant workflow, orphan leaf, snapshot view", g2),
+  ...cases.flatMap(([name, g]) => check(name, g)),
 ];
 if (all.length) {
   for (const f of all) console.log("FAIL: " + f);
@@ -165,4 +224,4 @@ if (all.length) {
   process.exit(1);
 }
 const L = layoutWorkflowTree(graph);
-console.log(`workflow tree check: ok (${L.counts.workflows} workflows, ${L.counts.calls} calls, ${L.counts.rawTables} raw tables; ${L.width} x ${L.height}; and 2 altered graphs)`);
+console.log(`workflow tree check: ok (${L.counts.workflows} workflows, ${L.counts.calls} calls, ${L.counts.rawTables} raw tables; ${L.width} x ${L.height}; and ${2 + cases.length} altered graphs)`);

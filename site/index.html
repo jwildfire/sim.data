@@ -64,11 +64,11 @@
 <h2>The workflow tree</h2>
 <p>One study, as the tree of workflows that builds it: each box is a workflow, each line a call, and each green chip a raw table that a leaf workflow appends. It is drawn when the page loads from the package's own workflow graph, so it always matches the workflow files. The <a href="design/#map">Design page</a> has an interactive version.</p>
 <figure class="wt">
-<p class="wt-note" id="workflow-tree-status">Loading the workflow tree...</p>
-<div class="wt-scroll" id="workflow-tree-box" hidden>
+<p class="wt-note" id="workflow-tree-status" hidden>Loading the workflow tree...</p>
+<div class="wt-scroll" id="workflow-tree-box" tabindex="0" role="region" aria-label="The workflow tree (scrolls sideways on narrow screens)" hidden>
 <svg class="wt-svg" id="workflow-tree-svg" role="img" aria-labelledby="workflow-tree-title" aria-describedby="workflow-tree-desc" viewBox="0 0 1600 1000"><title id="workflow-tree-title">sim.data: one study as a tree of workflows</title><desc id="workflow-tree-desc">The workflows of sim.data and the calls between them.</desc></svg>
 </div>
-<figcaption class="wt-note wt-swipe">On a narrow screen, scroll the picture sideways to see all of it.</figcaption>
+<figcaption class="wt-note wt-swipe" id="workflow-tree-swipe" hidden>On a narrow screen, scroll the picture sideways to see all of it.</figcaption>
 </figure>
 <noscript><p>The tree needs JavaScript. The <a href="design/#map">Design page</a> lists every workflow and call.</p></noscript>
 </section>
