@@ -1,0 +1,148 @@
+/* Homepage: the workflow tree is the hero. One short title row (a mono
+   kicker and the two ways in, then the one-sentence headline) sits over the
+   tree, which is on a raised rainbow-hex card sized so that the whole
+   drawing, and the strip that opens the next section, are on the first
+   screen of a laptop or desktop. Below: "How it works" as six cards on a grey
+   band, then "Try it in R" and "Status". The width, --cap, is set in
+   assets/site.css, because the header and footer of every page follow it.
+   Components come from vendor/rainbow-hex/rainbow-hex.css. */
+
+body.home { font-size: 16px; }
+.home .wrap, .hero { width: min(100% - 2.5rem, var(--cap)); margin-left: auto; margin-right: auto; }
+
+.home-main { max-width: none; padding: 0 0 3rem; }
+
+/* ---- Hero ---- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "kicker actions" "title title" "tree tree";
+  align-items: center;
+  column-gap: 1.5rem;
+  padding-top: 0.55rem;
+}
+.hero .kicker { grid-area: kicker; margin: 0; }
+.hero h1 {
+  grid-area: title;
+  font-size: clamp(1.55rem, 2.45vw, 1.95rem);
+  line-height: 1.12;
+  margin: 0.15rem 0 0;
+  text-wrap: balance;
+}
+.hero .actions { grid-area: actions; margin: 0; justify-content: flex-end; gap: 0.4rem; }
+.hero .button { padding: 0.4rem 0.8rem; font-size: 0.76rem; }
+
+/* The raised card that holds the tree. */
+.hero .wt {
+  grid-area: tree;
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.6rem 0.3rem;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px var(--shadow), 0 14px 36px -14px var(--shadow);
+}
+/* In the dark the shadow is lost on the page, so a lighter edge lifts the card. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero .wt {
+    border-color: #363c45;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -16px rgba(0, 0, 0, 0.7);
+  }
+}
+:root[data-theme="dark"] .hero .wt {
+  border-color: #363c45;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -16px rgba(0, 0, 0, 0.7);
+}
+/* A head row (the sideways hint) only on narrow screens. */
+.wt-head { display: none; }
+.wt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.1rem 1.25rem;
+  margin: 0.2rem 0 0;
+  padding: 0.3rem 0.15rem 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--soft);
+}
+.wt-foot a { white-space: nowrap; font-weight: 500; }
+
+/* ---- Below the hero ---- */
+/* "How it works": the strip opens it (and peeks in at the bottom of the
+   first screen), then six cards on the grey band. */
+.band.how { margin-top: 0.6rem; padding: 0 0 2.25rem; background: var(--rail); }
+.band.how::before {
+  content: "";
+  display: block;
+  height: 9px;
+  background: var(--spec);
+  -webkit-mask: var(--hex) repeat-x left top / auto 9px;
+  mask: var(--hex) repeat-x left top / auto 9px;
+}
+.home h2 { font-size: 1.65rem; margin: 1.6rem 0 0.8rem; }
+.how-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+/* A plain card: a 1px rule all round. Only "Try it in R" keeps the page's teal edge. */
+.home .card.plain { border-left: 1px solid var(--rule); }
+.how-grid > .card { margin: 0; padding: 0.85rem 1rem 0.9rem; }
+.how-grid > .card + .card { margin-top: 0; }
+.how-grid h3 { font-size: 1.2rem; margin: 0 0 0.3rem; }
+.how-grid p { margin: 0; font-size: 0.95rem; line-height: 1.5; }
+
+.home-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.9rem;
+  margin-top: 2rem;
+  align-items: stretch;
+}
+.home-pair > .card { margin: 0; padding: 0.9rem 1.2rem 1rem; }
+.home-pair > .card + .card { margin-top: 0; }
+.home-pair h2 { margin: 0 0 0.5rem; }
+.home-pair pre { margin: 0.2rem 0 0.6rem; font-size: 0.85rem; white-space: pre; word-break: normal; }
+.home-pair p { font-size: 0.95rem; }
+
+@media (max-width: 60rem) {
+  .how-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 52rem) {
+  .home-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Phone and narrow tablet ----
+   Order: the kicker, the headline (what it is), the two buttons, then the
+   tree, which scrolls sideways and opens at participant_record. */
+@media (max-width: 48rem) {
+  .home .wrap, .hero { width: min(100% - 2rem, var(--cap)); }
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "kicker" "title" "actions" "tree";
+    padding-top: 0.75rem;
+  }
+  .hero .kicker { font-size: 11px; }
+  .hero h1 { font-size: 1.5rem; line-height: 1.15; margin-top: 0.25rem; }
+  .hero .actions { justify-content: flex-start; margin-top: 0.7rem; }
+  .hero .wt { margin-top: 0.75rem; padding: 0.25rem 0 0.3rem; }
+  .wt-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0.3rem 0.6rem 0.2rem;
+  }
+  .wt-foot { margin: 0.2rem 0.75rem 0; padding-left: 0; padding-right: 0; }
+  .how-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* The R lines wrap rather than run off a phone's screen. */
+@media (max-width: 34rem) {
+  .home-pair pre { white-space: pre-wrap; word-break: break-word; }
+}
+@media (max-width: 22rem) {
+  .hero .kicker-more { display: none; }
+}

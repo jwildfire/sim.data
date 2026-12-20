@@ -1,68 +1,94 @@
-/* Homepage workflow tree (drawn by home/workflow-tree.mjs). Light by default, dark under prefers-color-scheme. */
+/* Homepage workflow tree (drawn by home/workflow-tree.mjs), in rainbow-hex colours.
+   The six levels take six spectrum hues, in the order a participant's data is built:
+   study violet (spec-5), site blue (spec-4), participant teal (spec-3, the page's own),
+   event amber (spec-1), leaf / raw table green (spec-2), snapshot pink (spec-6).
+   Red (spec-0) is left out: it means "bad". A box is a light wash of its hue edged in
+   the deeper mark hue (in the dark, mark and spectrum are the same); labels stay
+   graphite, so every name reads at full contrast. In the key a workflow level is a
+   small hex, so the spectrum is seen through hexes; the raw table is a chip, as in
+   the tree. Light and dark follow the rainbow-hex tokens. */
 .wt {
-  --wt-fg: #17202b;
-  --wt-muted: #525e6b;
-  --wt-line: #6c7886;
-  --wt-rail-op: 0.6;
-  --wt-card: #f3f1ec;
-  --wt-card-line: #dcd8cf;
-  --wt-study: #6a45b8; --wt-study-fill: #eae5f1; --wt-study-key: #dfd8ed;
-  --wt-site: #1f62b0; --wt-site-fill: #e1e9f0; --wt-site-key: #d1deeb;
-  --wt-participant: #047569; --wt-participant-fill: #ddebe8; --wt-participant-key: #cce1dd;
-  --wt-event: #a65800; --wt-event-fill: #f1e7db; --wt-event-key: #ebdcc9;
-  --wt-leaf: #4a7a12; --wt-leaf-fill: #e6ecdd; --wt-leaf-key: #d9e2cd;
-  --wt-snapshot: #b1325f; --wt-snapshot-fill: #f2e3e7; --wt-snapshot-key: #edd4db;
-  --wt-other: #6c7886; --wt-other-fill: #eaebeb; --wt-other-key: #e0e2e3;
+  --wt-bg: var(--card);
+  --wt-fg: var(--ink);
+  --wt-muted: var(--soft);
+  --wt-line: var(--soft);
+  --wt-rail-op: 0.55;
+  --wt-wash: 15%;
+  --wt-key-wash: 30%;
+  --wt-card: var(--rail);
+  --wt-card-line: var(--rule);
+  --wt-study-h: var(--spec-5); --wt-study: var(--mark-5);
+  --wt-site-h: var(--spec-4); --wt-site: var(--mark-4);
+  --wt-participant-h: var(--spec-3); --wt-participant: var(--mark-3);
+  --wt-event-h: var(--spec-1); --wt-event: var(--mark-1);
+  --wt-leaf-h: var(--spec-2); --wt-leaf: var(--mark-2);
+  --wt-snapshot-h: var(--spec-6); --wt-snapshot: var(--mark-6);
+  --wt-other-h: var(--faint); --wt-other: var(--soft);
 }
 @media (prefers-color-scheme: dark) {
-  .wt {
-    --wt-fg: #e8edf3;
-    --wt-muted: #a3aebb;
-    --wt-line: #8f9bab;
-    --wt-rail-op: 0.45;
-    --wt-card: #1a2024;
-    --wt-card-line: #2c3440;
-    --wt-study: #b59df2; --wt-study-fill: #2f2f40; --wt-study-key: #403d55;
-    --wt-site: #7fb2f2; --wt-site-fill: #263340; --wt-site-key: #314355;
-    --wt-participant: #4fd1c4; --wt-participant-fill: #1e3838; --wt-participant-key: #244b49;
-    --wt-event: #f3b25f; --wt-event-fill: #3a3327; --wt-event-key: #51432d;
-    --wt-leaf: #a9d073; --wt-leaf-fill: #2d382a; --wt-leaf-key: #3d4b33;
-    --wt-snapshot: #ef91b5; --wt-snapshot-fill: #392d35; --wt-snapshot-key: #503a45;
-    --wt-other: #8f9bab; --wt-other-fill: #292f33; --wt-other-key: #353c42;
-  }
+  :root:not([data-theme="light"]) .wt { --wt-wash: 20%; --wt-key-wash: 34%; --wt-rail-op: 0.5; --wt-line: var(--faint); }
 }
+:root[data-theme="dark"] .wt { --wt-wash: 20%; --wt-key-wash: 34%; --wt-rail-op: 0.5; --wt-line: var(--faint); }
 
-/* The figure is wider than the text column on wide screens (up to 61.5rem),
-   centred on it, and never wider than the window. On narrow screens it keeps
-   a legible size and scrolls sideways inside its own box. */
-.wt {
-  width: max(100%, min(61.5rem, 100vw - 4.5rem));
-  margin: 1.25rem 0 0.5rem calc((100% - max(100%, min(61.5rem, 100vw - 4.5rem))) / 2);
-}
 .wt-scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
-.wt-svg { display: block; width: 100%; height: auto; min-width: 56rem; }
-.wt-scroll[hidden], .wt-note[hidden] { display: none; }
-.wt-scroll:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-.wt-note { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0; }
-.wt-swipe { display: none; }
-@media (max-width: 60rem) { .wt-swipe { display: block; } }
+.wt-svg { display: block; width: 100%; height: auto; }
+.wt-scroll[hidden], .wt-note[hidden], .wt-swipe[hidden] { display: none; }
+.wt-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.wt-note { color: var(--soft); font-size: 0.9rem; margin: 0.25rem 0.25rem 0.5rem; }
 
-.wt-svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: var(--wt-fg); }
-.wt-svg .wt-bg { fill: var(--bg); }
-.wt-t-title { font-size: 34px; font-weight: 650; letter-spacing: -0.2px; }
-.wt-t-key { font-size: 21px; }
+/* Narrow screens: the drawing keeps a legible size and scrolls sideways in its
+   card (workflow-tree.mjs opens it at participant_record). An edge fades while
+   there is more to see that way; where the browser has scroll-driven
+   animations, each fade goes away at its end of the scroll. Elsewhere only the
+   right edge fades. */
+@property --wt-fade { syntax: "<length>"; inherits: false; initial-value: 3rem; }
+@property --wt-fade-l { syntax: "<length>"; inherits: false; initial-value: 0rem; }
+@media (max-width: 60rem) {
+  .wt-svg { min-width: 56rem; }
+  .wt-scroll {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--wt-fade-l), #000 calc(100% - var(--wt-fade)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--wt-fade-l), #000 calc(100% - var(--wt-fade)), transparent);
+  }
+  @supports (animation-timeline: scroll()) {
+    .wt-scroll { animation: wt-fade-out linear both; animation-timeline: scroll(self inline); }
+  }
+}
+@keyframes wt-fade-out {
+  0% { --wt-fade-l: 0rem; --wt-fade: 3rem; }
+  8%, 88% { --wt-fade-l: 2rem; --wt-fade: 3rem; }
+  100% { --wt-fade-l: 2rem; --wt-fade: 0rem; }
+}
+
+.wt-svg text { font-family: var(--sans); fill: var(--wt-fg); }
+/* The card is the drawing's background. */
+.wt-svg .wt-bg { fill: transparent; }
+/* The drawing's own title reads as a figure label, so it does not repeat the
+   page's headline at the same weight. */
+.wt-svg .wt-t-title {
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  fill: var(--wt-muted);
+}
+.wt-t-key { font-size: 20px; }
 .wt-t-note { font-size: 21px; }
 .wt-svg .wt-t-muted, .wt-svg .wt-t-count { fill: var(--wt-muted); }
 .wt-t-muted { font-size: 20px; }
-.wt-t-count { font-size: 21px; }
-.wt-t-card { font-size: 21px; font-weight: 650; }
+.wt-t-count { font-size: 20px; }
+/* On the homepage the notes and counts inside the drawing are set in ink,
+   not the soft grey: at laptop size they are about 12px, and grey made them
+   the hardest text on the page to read. */
+.home .wt-svg .wt-t-muted, .home .wt-svg .wt-t-count { fill: var(--ink); }
+.wt-t-card { font-family: var(--serif); font-size: 24px; font-weight: 400; }
 
 .wt-run { fill: none; stroke-linejoin: round; }
-.wt-knock { stroke: var(--bg); stroke-width: 9; stroke-linecap: butt; }
+.wt-knock { stroke: var(--wt-bg); stroke-width: 9; stroke-linecap: butt; }
 .wt-line { stroke: var(--wt-line); stroke-width: 2.2; }
 .wt-line.wt-dashed { stroke-dasharray: 6 5; }
 .wt-line.wt-rail { stroke-width: 5; stroke-opacity: var(--wt-rail-op); }
@@ -71,25 +97,20 @@
 .wt-key-line.wt-rail { stroke-width: 5; stroke-opacity: var(--wt-rail-op); }
 .wt-card { fill: var(--wt-card); stroke: var(--wt-card-line); stroke-width: 1.5; }
 
-.wt-node { stroke-width: 1.8; fill: var(--wt-other-fill); stroke: var(--wt-other); }
-.wt-node.wt-hub { stroke-width: 2.8; }
-.wt-swatch { stroke-width: 2; fill: var(--wt-other-key); stroke: var(--wt-other); }
-.wt-svg .wt-label {
-  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
-  font-size: 22px;
-  font-weight: 450;
-}
-.wt-svg .wt-label.wt-hub { font-weight: 650; }
+/* Boxes and chips: a wash of the level's hue, edged in its deeper mark. */
+.wt-node, .wt-swatch { --h: var(--wt-other-h); --m: var(--wt-other); stroke: var(--m); }
+.wt-node { stroke-width: 1.8; fill: color-mix(in srgb, var(--h) var(--wt-wash), var(--wt-bg)); }
+.wt-node.wt-hub { stroke-width: 3; }
+/* Key: a workflow level is a small hex in its hue; the raw table is a chip like the tree's. */
+.wt-swatch { stroke: none; fill: color-mix(in srgb, var(--h) 78%, var(--wt-bg)); }
+.wt-swatch:not(.wt-lv-leaf) { clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+.wt-swatch.wt-lv-leaf { fill: color-mix(in srgb, var(--h) var(--wt-key-wash), var(--wt-bg)); stroke: var(--m); stroke-width: 2; }
+.wt-svg .wt-label { font-family: var(--mono); font-size: 22px; font-weight: 400; }
+.wt-svg .wt-label.wt-hub { font-weight: 500; }
 
-.wt-lv-study { fill: var(--wt-study-fill); stroke: var(--wt-study); }
-.wt-lv-site { fill: var(--wt-site-fill); stroke: var(--wt-site); }
-.wt-lv-participant { fill: var(--wt-participant-fill); stroke: var(--wt-participant); }
-.wt-lv-event { fill: var(--wt-event-fill); stroke: var(--wt-event); }
-.wt-lv-leaf { fill: var(--wt-leaf-fill); stroke: var(--wt-leaf); }
-.wt-lv-snapshot { fill: var(--wt-snapshot-fill); stroke: var(--wt-snapshot); }
-.wt-swatch.wt-lv-study { fill: var(--wt-study-key); }
-.wt-swatch.wt-lv-site { fill: var(--wt-site-key); }
-.wt-swatch.wt-lv-participant { fill: var(--wt-participant-key); }
-.wt-swatch.wt-lv-event { fill: var(--wt-event-key); }
-.wt-swatch.wt-lv-leaf { fill: var(--wt-leaf-key); }
-.wt-swatch.wt-lv-snapshot { fill: var(--wt-snapshot-key); }
+.wt-lv-study { --h: var(--wt-study-h); --m: var(--wt-study); }
+.wt-lv-site { --h: var(--wt-site-h); --m: var(--wt-site); }
+.wt-lv-participant { --h: var(--wt-participant-h); --m: var(--wt-participant); }
+.wt-lv-event { --h: var(--wt-event-h); --m: var(--wt-event); }
+.wt-lv-leaf { --h: var(--wt-leaf-h); --m: var(--wt-leaf); }
+.wt-lv-snapshot { --h: var(--wt-snapshot-h); --m: var(--wt-snapshot); }

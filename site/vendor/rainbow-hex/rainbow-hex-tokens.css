@@ -1,0 +1,89 @@
+/* rainbow-hex-tokens.css: the colours and type of rainbow-hex.css 1.1, and nothing else.
+   For a project that keeps its own styles. */
+:root {
+  --bg:#fafaf8;
+  --rail:#f3f4f1;
+  --card:#ffffff;
+  --ink:#1f2328;
+  --soft:#5b6470;
+  --faint:#98a0aa;
+  --rule:#e4e6e3;
+  --accent:#6c3270;
+  --accent-deep:#522456;
+  --accent-soft:rgba(108,50,112,.12);
+  --good:#4f7f37;
+  --warn:#a36a1c;
+  --bad:#b0473f;
+  --shadow:rgba(31,35,40,.12);
+  --spec-0:#d87972;
+  --spec-1:#c78a3b;
+  --spec-2:#77a95b;
+  --spec-3:#00afa9;
+  --spec-4:#519fdd;
+  --spec-5:#988bdd;
+  --spec-6:#c67bb6;
+  --mark-0:#b15651;
+  --mark-1:#9f6401;
+  --mark-2:#4e7e31;
+  --mark-3:#007f7a;
+  --mark-4:#2577b2;
+  --mark-5:#7567b5;
+  --mark-6:#a15992;
+  --spec:linear-gradient(90deg,var(--spec-0),var(--spec-1),var(--spec-2),var(--spec-3),var(--spec-4),var(--spec-5),var(--spec-6));
+  --hex:url("data:image/svg+xml;utf8,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width%3D'6.928' height%3D'9.000' viewBox%3D'0 0 6.928 9.000'%3E%3Cg fill%3D'none' stroke%3D'%23000' stroke-width%3D'0.9'%3E%3Cpolygon points%3D'3.464%2C0.50 6.928%2C2.50 6.928%2C6.50 3.464%2C8.50 0.000%2C6.50 0.000%2C2.50'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --hexfield:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'6.928'%20height%3D'12'%20viewBox%3D'0%200%206.928%2012'%3E%3Cg%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'0.7'%3E%3Cpolygon%20points%3D'3.464%2C-2.00%206.928%2C0.00%206.928%2C4.00%203.464%2C6.00%200.000%2C4.00%200.000%2C0.00'%2F%3E%3Cpolygon%20points%3D'3.464%2C10.00%206.928%2C12.00%206.928%2C16.00%203.464%2C18.00%200.000%2C16.00%200.000%2C12.00'%2F%3E%3Cpolygon%20points%3D'0.000%2C4.00%203.464%2C6.00%203.464%2C10.00%200.000%2C12.00%20-3.464%2C10.00%20-3.464%2C6.00'%2F%3E%3Cpolygon%20points%3D'6.928%2C4.00%2010.392%2C6.00%2010.392%2C10.00%206.928%2C12.00%203.464%2C10.00%203.464%2C6.00'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --hexclip:polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  --sans:"Instrument Sans",system-ui,sans-serif;
+  --serif:"Instrument Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --dept:var(--spec-1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) {
+  --bg:#14161a;
+  --rail:#1a1d22;
+  --card:#1d2026;
+  --ink:#e7e9ec;
+  --soft:#a9b1bb;
+  --faint:#737c87;
+  --rule:#2e333a;
+  --accent:#d6a5d9;
+  --accent-deep:#edcbef;
+  --accent-soft:rgba(214,165,217,.14);
+  --good:#9cc97f;
+  --warn:#e0b469;
+  --bad:#e59b94;
+  --shadow:rgba(0,0,0,.45);
+  --mark-0:var(--spec-0);
+  --mark-1:var(--spec-1);
+  --mark-2:var(--spec-2);
+  --mark-3:var(--spec-3);
+  --mark-4:var(--spec-4);
+  --mark-5:var(--spec-5);
+  --mark-6:var(--spec-6);
+  color-scheme:dark;
+} }
+:root[data-theme="dark"] {
+  --bg:#14161a;
+  --rail:#1a1d22;
+  --card:#1d2026;
+  --ink:#e7e9ec;
+  --soft:#a9b1bb;
+  --faint:#737c87;
+  --rule:#2e333a;
+  --accent:#d6a5d9;
+  --accent-deep:#edcbef;
+  --accent-soft:rgba(214,165,217,.14);
+  --good:#9cc97f;
+  --warn:#e0b469;
+  --bad:#e59b94;
+  --shadow:rgba(0,0,0,.45);
+  --mark-0:var(--spec-0);
+  --mark-1:var(--spec-1);
+  --mark-2:var(--spec-2);
+  --mark-3:var(--spec-3);
+  --mark-4:var(--spec-4);
+  --mark-5:var(--spec-5);
+  --mark-6:var(--spec-6);
+  color-scheme:dark;
+}

@@ -55,6 +55,17 @@ function draw(svgEl, L) {
   }
 }
 
+// On a narrow screen the drawing scrolls sideways. Open it at the hub,
+// participant_record, so the first view is the spine (participant, events,
+// raw tables) rather than the notes on the left. Plain DOM: scrollLeft only.
+function openAtHub(box, svgEl, L) {
+  if (box.scrollWidth <= box.clientWidth + 1) return;
+  const hub = L.boxes.find((b) => b.hub);
+  const w = svgEl.getBoundingClientRect().width;
+  if (!hub || !w) return;
+  box.scrollLeft = Math.max(0, Math.round(hub.x * (w / L.width)) - 12);
+}
+
 async function main() {
   const svgEl = document.getElementById("workflow-tree-svg");
   const box = document.getElementById("workflow-tree-box");
@@ -63,11 +74,12 @@ async function main() {
   if (!svgEl || !box) return;
   // Shown only when this script runs; without it the <noscript> line speaks.
   if (status) status.hidden = false;
+  let L;
   try {
     const res = await fetch(new URL("../data/graph.json", import.meta.url), { credentials: "same-origin" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const graph = await res.json();
-    const L = layoutWorkflowTree(graph);
+    L = layoutWorkflowTree(graph);
     draw(svgEl, L);
     if (L.problems.length) console.error("workflow tree:", L.problems);
   } catch (err) {
@@ -77,8 +89,12 @@ async function main() {
     return;
   }
   box.hidden = false;
-  if (swipe) swipe.hidden = false;
   if (status) status.hidden = true;
+  if (swipe) {
+    if (L.counts && L.counts.rawTables) swipe.textContent = `\u2190 Scroll to see all ${L.counts.rawTables} tables \u2192`;
+    swipe.hidden = false;
+  }
+  openAtHub(box, svgEl, L);
 }
 
 main();
