@@ -7,7 +7,9 @@
 <title>sim.data: simulated clinical trial raw data</title>
 <meta name="description" content="Clinical trial raw data from composable YAML workflows with SQL steps. Runs in R and in the browser. All data is simulated.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/rainbow-hex/rainbow-hex.css">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="home/home.css">
 <link rel="stylesheet" href="home/workflow-tree.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="sim.data">
@@ -23,7 +25,7 @@
 <meta name="twitter:description" content="Clinical trial raw data from composable YAML workflows with SQL steps. Runs in R and in the browser. All data is simulated.">
 <meta name="twitter:image" content="https://jwildfire.github.io/sim.data/assets/share.png">
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
 <div class="inner">
@@ -38,50 +40,70 @@
 <a class="repo-link" href="https://github.com/jwildfire/sim.data" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
-<main id="main">
-<h1>sim.data <span class="badge">v0.2</span></h1>
-<p class="lede">Simulate clinical trial raw data from workflow files you can read, change and re-run.</p>
+<main id="main" class="home-main">
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-head">
+<p class="kicker"><span class="hexmark" aria-hidden="true"></span>Simulated clinical trial data<span class="kicker-more"> &middot; R package</span></p>
+<h1 id="hero-title">sim.data <span class="badge">v0.2</span></h1>
+<p class="lede">The 23 raw tables of a made&#8209;up clinical trial, built by YAML workflows of SQL steps that run in R and in your browser.</p>
+</div>
+<div class="hero-side">
+<div class="stats" id="workflow-tree-stats" hidden>
+<div class="stat"><span class="label">Workflows</span><span class="figure" id="wt-count-workflows"></span></div>
+<div class="stat"><span class="label">Calls</span><span class="figure" id="wt-count-calls"></span></div>
+<div class="stat"><span class="label">Raw tables</span><span class="figure" id="wt-count-tables"></span></div>
+</div>
 <div class="actions">
 <a class="button primary" href="demo/">Try the demo</a>
 <a class="button" href="design/">Read the design</a>
-<a class="button" href="https://github.com/jwildfire/sim.data">GitHub repository</a>
+<a class="button" href="https://github.com/jwildfire/sim.data">GitHub</a>
 </div>
-
-<h2>What it is</h2>
-<p>sim.data builds 23 raw data tables of a simulated trial, such as subjects, visits, adverse events, labs, deviations, queries and study completion. No real study, site or person is involved. Every value is made up by the workflows.</p>
-
-<h2>How it works</h2>
-<ul class="plain">
-<li><strong>Every row comes from an event.</strong> A participant enrolls, has a visit, reports an adverse event. Each of those is an event, and each leaves rows behind.</li>
-<li><strong>Workflows are YAML files with SQL steps.</strong> A step is a SQL statement. Nothing is hidden in code you cannot read.</li>
-<li><strong>Two kinds of workflow.</strong> A leaf workflow appends rows to one table. An event workflow calls leaf workflows and other event workflows, and passes shared values down to them.</li>
-<li><strong>One timeline.</strong> All rows land on a single timeline. A snapshot is a view of that timeline by entry date, so you can see the data as it stood on any day.</li>
-<li><strong>Same files, two places.</strong> In R, the workr package drives DuckDB. In the browser, DuckDB-Wasm runs the same SQL.</li>
-<li><strong>Repeatable.</strong> Randomness is seeded and deterministic. The same seed gives the same data.</li>
-</ul>
-
-<section id="workflow-tree">
-<h2>The workflow tree</h2>
-<p>One study, as the tree of workflows that builds it: each box is a workflow, each line a call, and each green chip a raw table that a leaf workflow appends. It is drawn when the page loads from the package's own workflow graph, so it always matches the workflow files. The <a href="design/#map">Design page</a> has an interactive version.</p>
-<figure class="wt">
+<p class="hero-note">All data is simulated. No real study, site or person is involved.</p>
+</div>
+<figure class="wt card spec-edge" id="workflow-tree">
+<div class="wt-head">
+<span class="chip wt-swipe" id="workflow-tree-swipe" hidden>Scroll sideways &rarr;</span>
+</div>
 <p class="wt-note" id="workflow-tree-status" hidden>Loading the workflow tree...</p>
-<div class="wt-scroll" id="workflow-tree-box" tabindex="0" role="region" aria-label="The workflow tree (scrolls sideways on narrow screens)" hidden>
+<div class="wt-scroll" id="workflow-tree-box" tabindex="0" role="region" aria-label="Workflow tree (scrolls sideways on narrow screens)" hidden>
 <svg class="wt-svg" id="workflow-tree-svg" role="img" aria-labelledby="workflow-tree-title" aria-describedby="workflow-tree-desc" viewBox="0 0 1600 1000"><title id="workflow-tree-title">sim.data: one study as a tree of workflows</title><desc id="workflow-tree-desc">The workflows of sim.data and the calls between them.</desc></svg>
 </div>
-<figcaption class="wt-note wt-swipe" id="workflow-tree-swipe" hidden>On a narrow screen, scroll the picture sideways to see all of it.</figcaption>
+<noscript><p class="wt-note">The tree needs JavaScript. The <a href="design/#map">Design page</a> lists every workflow and call.</p></noscript>
+<figcaption class="wt-foot"><span>Each box is a workflow, each line a call, each green chip a raw table. Drawn from the workflow files.</span> <a href="design/#map">Open the interactive map&nbsp;&rarr;</a></figcaption>
 </figure>
-<noscript><p>The tree needs JavaScript. The <a href="design/#map">Design page</a> lists every workflow and call.</p></noscript>
 </section>
 
-<h2>Try it in R</h2>
+<section class="how band" aria-labelledby="how-title">
+<div class="wrap">
+<h2 id="how-title">How it works</h2>
+<ul class="how-grid">
+<li class="card"><h3>Every row comes from an event</h3><p>A participant enrolls, has a visit, reports an adverse event. Each is an event, and each leaves rows behind.</p></li>
+<li class="card"><h3>YAML files with SQL steps</h3><p>A step is a SQL statement or a call to another workflow. Nothing is hidden in code you cannot read.</p></li>
+<li class="card"><h3>Two kinds of workflow</h3><p>A leaf workflow appends rows to one table. An event workflow calls leaf workflows and other event workflows, and passes shared values down to them.</p></li>
+<li class="card"><h3>One timeline, any day</h3><p>All rows land on a single timeline. A snapshot is a view of it by entry date: the data as it stood on any day.</p></li>
+<li class="card"><h3>Same files, two places</h3><p>In R, the workr package drives DuckDB. In the browser, DuckDB-Wasm runs the same SQL.</p></li>
+<li class="card"><h3>Repeatable</h3><p>Randomness is seeded and deterministic. The same seed gives the same data.</p></li>
+</ul>
+</div>
+</section>
+
+<div class="wrap home-pair">
+<section class="card try" aria-labelledby="try-title">
+<h2 id="try-title">Try it in R</h2>
 <pre><code>pak::pak("jwildfire/sim.data")
 library(sim.data)
 run  &lt;- ds_run(seed = 1)
+head(ds_table(run, "raw_ae"))
 snap &lt;- ds_snapshot(run, as.Date("2024-12-31"))</code></pre>
+<p class="soft">Install from GitHub, run one study with a seed, look at one table, then take every table as it stood on a date. A run holds all 23 raw tables: subjects, visits, adverse events, labs, deviations, queries, study completion and more.</p>
+</section>
 
-<h2>Status</h2>
+<section class="card now" aria-labelledby="status-title">
+<h2 id="status-title">Status</h2>
 <p>This is v0.2: the workflow format, the R engine and a browser demo, with the workflows run by a JavaScript engine on DuckDB-Wasm. A TypeScript engine is planned for a later release. sim.data was released as datasim 0.1.0.</p>
-<p>See the <a href="demo/">Demo</a> to run workflows in your browser, the <a href="design/">Design</a> page for how the pieces fit together, and the <a href="https://github.com/jwildfire/sim.data">GitHub repository</a> for the source.</p>
+<p class="soft">The <a href="demo/">Demo</a> runs the workflows in your browser. The <a href="design/">Design</a> page shows how the pieces fit. The <a href="https://github.com/jwildfire/sim.data">GitHub repository</a> has the source.</p>
+</section>
+</div>
 </main>
 <script type="module" src="home/workflow-tree.mjs"></script>
 <footer class="site-footer">

@@ -5,6 +5,15 @@
   (`site/data/graph.json`), so it stays current with the workflow files. A
   new check, `node tools/check-workflow-tree.mjs`, runs in CI and fails if
   the drawing misses or doubles a workflow, call or raw table.
+- The site takes the rainbow-hex style (version 1.1, copied into
+  `site/vendor/rainbow-hex/`): paper and graphite, plum links, Instrument
+  Sans, Instrument Serif and IBM Plex Mono (served from `site/vendor/fonts/`),
+  and a faded honeycomb band in the shared header. Light and dark follow the
+  system.
+- The homepage opens on the workflow tree: a short title row with the counts
+  and the ways in, then the whole tree on the first screen of a laptop or
+  desktop, sized to the window. On a phone the tree scrolls sideways. Below
+  it, "How it works" is six cards, then "Try it in R" and "Status".
 
 # sim.data 0.2.0
 

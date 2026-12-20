@@ -4,4 +4,4 @@
 - License: MIT, in `LICENSE` beside this file.
 - Files copied unchanged: `rainbow-hex.css`, `rainbow-hex-tokens.css`, `LICENSE`.
 - Not copied: the Google Fonts link the upstream README suggests. The site's content security policy allows fonts from the site itself only, so the three typefaces are served from `../fonts/` (see `../README.md`).
-- Used by: `assets/site.css` imports `rainbow-hex-tokens.css` on every page (colours and type only); the homepage also links `rainbow-hex.css` for its components (`.hexband`, `.card`, `.stats`, `.spec-edge`, `.hexmark`, `.hexlist`).
+- Used by: `assets/site.css` imports `rainbow-hex-tokens.css` on every page (colours and type only); the homepage also links `rainbow-hex.css` for its components (`.card`, `.spec-edge`, `.stats`, `.hexmark`, `.kicker`, `.chip`). The faded honeycomb band in the shared header is drawn by `assets/site.css` from the tokens' `--spec` and `--hexfield`.

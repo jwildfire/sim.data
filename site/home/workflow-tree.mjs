@@ -55,6 +55,18 @@ function draw(svgEl, L) {
   }
 }
 
+// The homepage's stats row: the counts the drawing was made from, set with
+// textContent. The row stays hidden (its space kept) until they are known.
+function showCounts(counts) {
+  const stats = document.getElementById("workflow-tree-stats");
+  if (!stats || !counts) return;
+  const put = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = String(v); };
+  put("wt-count-workflows", counts.workflows);
+  put("wt-count-calls", counts.calls);
+  put("wt-count-tables", counts.rawTables);
+  stats.hidden = false;
+}
+
 async function main() {
   const svgEl = document.getElementById("workflow-tree-svg");
   const box = document.getElementById("workflow-tree-box");
@@ -69,6 +81,7 @@ async function main() {
     const graph = await res.json();
     const L = layoutWorkflowTree(graph);
     draw(svgEl, L);
+    showCounts(L.counts);
     if (L.problems.length) console.error("workflow tree:", L.problems);
   } catch (err) {
     box.hidden = true;
