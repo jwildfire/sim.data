@@ -14,10 +14,12 @@ meta:
     day and the study's end, and is entered the PK form's lag after it is
     taken. The End of Treatment visit
     of a participant whose treatment ran its planned course also writes the
-    end of treatment record.
-  Reads: [ev, lab_tests, pk_samples, visit_forms, visit_labs]
+    end of treatment record. A visit listed in visit_ecgs has an ECG, which
+    comes from its reader and not through a form of the visit, so it has no
+    data entry record.
+  Reads: [ecg_measures, ev, lab_tests, pk_samples, visit_ecgs, visit_forms, visit_labs]
   Appends: []
-  Calls: [data_entry, lab_panel, raw_overallresponse, raw_pk, raw_visit, raw_vs, treatment_end]
+  Calls: [data_entry, lab_panel, raw_eg, raw_overallresponse, raw_pk, raw_visit, raw_vs, treatment_end]
 steps:
   - name: sim.data::Call
     output: visit_record
@@ -80,6 +82,19 @@ steps:
         entry_lag: >-
           greatest(CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),
                    CAST(floor(u(ev.event_id, 'entry_lag_RS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))
+  - name: sim.data::Call
+    output: ecg_readings
+    params:
+      workflow: raw_eg
+      as: ecg
+      from: ecg_measures m
+      key: m.ecg_n
+      where: "EXISTS (SELECT 1 FROM visit_ecgs c WHERE c.ecg_visit = ev.visit_name)"
+      with:
+        event_dt: ev.event_dt
+        entry_lag: >-
+          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),
+                   CAST(floor(u(ev.parent_id, 'entry_lag_EG') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))
   - name: sim.data::Call
     output: form_entries
     params:

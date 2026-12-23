@@ -237,7 +237,7 @@ test_that("names from a file stay on one line in messages, notes and prints", {
   p$activities[[1]]$name <- "Informed\a\n\033[31mconsent"
   p$title <- "Two\nlines\a"
   p <- ds_protocol(p, shared)
-  expect_match(p$notes, "Activities that are not simulated (2): Informed [31mconsent; 12-lead ECG.", fixed = TRUE, all = FALSE)
+  expect_match(p$notes, "Activities that are not simulated (1): Informed [31mconsent.", fixed = TRUE, all = FALSE)
   expect_false(any(grepl(control, p$notes, perl = TRUE)))
   expect_identical(p$params$study_title, "Two\nlines\a")
   expect_false(any(grepl(control, capture.output(print(p)), perl = TRUE)))

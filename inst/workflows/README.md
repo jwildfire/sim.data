@@ -297,6 +297,9 @@ steps:
   and no `entered_dt` column, `ds_table()` reads it, and no snapshot has it; the
   homepage tree leaves it out. Put
   the truth behind a planted signal in one, and let other workflows read it.
+- A table with `optional: true` is for something only some studies collect
+  (`raw_eg`). A run with no row of it has no such table in its snapshots, at any
+  date; `ds_table()` always has it.
 - Write `INSERT INTO <table> BY NAME`: it matches columns by name, and columns left
   out are NULL. `ds_workflows()` refuses a positional insert into a declared table,
   and an insert into a leaf's table from any other workflow.

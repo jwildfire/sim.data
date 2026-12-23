@@ -7,6 +7,7 @@
     "arms": [],
     "lab_tests": [],
     "pk_samples": [],
+    "visit_ecgs": [],
     "visit_forms": [
       {
         "form_visit": "v1",

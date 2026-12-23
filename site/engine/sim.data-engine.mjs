@@ -854,7 +854,8 @@ export function tableNames(engine) {
 // R: ds_snapshot(), the part that builds the views. Makes out_<table> for
 // every table as it stood on asOf (YYYY-MM-DD), then runs the snapshot
 // workflow. The views stay until the next snapshot; read them with
-// snapshotSql().
+// snapshotSql(). Returns the names of the tables the snapshot has: all but an
+// optional table (engine.tables) of which the run has no row.
 export async function snapshot(run, asOf) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(asOf))) throw new Error("as_of must be one date (YYYY-MM-DD).");
   const db = run.db;
@@ -882,6 +883,11 @@ export async function snapshot(run, asOf) {
     // The views may read ev: keep it bound to the snapshot event.
     await bindEv(db, "_ev_snapshot");
   }
+  const has = [];
+  for (const t of run.engine.tables) {
+    if (!t.optional || (await db.query("SELECT 1 AS x FROM " + t.name + " LIMIT 1")).rows.length) has.push(t.name);
+  }
+  return has;
 }
 
 // The columns ds_snapshot() returns for a table: the non-internal columns,

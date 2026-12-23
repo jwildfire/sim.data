@@ -17,6 +17,8 @@
 #'   drift from the code, and every table read is a known one;
 #' * a table marked `run_only: true` has no gsm name: it is kept with the run
 #'   and is in no snapshot;
+#' * a table marked `optional: true` is left out of the snapshots of a run that
+#'   has no row of it, at any date;
 #' * only a leaf appends to its own table, always with
 #'   `INSERT INTO <table> BY NAME`;
 #' * a Call's `from` does not use a name the Call itself uses (`ev`, `rep`,
@@ -132,6 +134,9 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
       problems <- c(problems, tb$problems)
       if (!is.null(tb$table$name)) {
         tb$table$leaf <- id
+        if (!is.null(tb$table$optional) && (!isTRUE(tb$table$optional) || !is.null(tb$table$run_only))) {
+          problems <- c(problems, sprintf("%s: optional can only be true, for a table that snapshots have", id))
+        }
         if (is.null(tb$table$run_only)) {
           tables[[tb$table$name]] <- tb$table
         } else {

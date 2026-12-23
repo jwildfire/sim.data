@@ -684,6 +684,56 @@
       ]
     },
     {
+      "name": "raw_eg",
+      "gsm": "Raw_EG",
+      "leaf": "raw_eg",
+      "optional": true,
+      "columns": [
+        {
+          "name": "studyid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "visnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "eg_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "egtstnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "egresn",
+          "type": "DOUBLE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "egresu",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        }
+      ]
+    },
+    {
       "name": "raw_enroll",
       "gsm": "Raw_ENROLL",
       "leaf": "raw_enroll",
@@ -2787,6 +2837,45 @@
           "2",
           "Arm B",
           "1"
+        ]
+      ]
+    },
+    {
+      "id": "ecg_measures",
+      "name": "ecg_measures",
+      "replace": false,
+      "group": null,
+      "description": "What is read from an ECG: the QT interval corrected for heart rate by Fridericia's formula (QTcF) and by Bazett's (QTcB), and the heart rate.",
+      "columns": [
+        {
+          "name": "ecg_n",
+          "type": "INTEGER"
+        },
+        {
+          "name": "ecg_name",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "ecg_unit",
+          "type": "VARCHAR"
+        }
+      ],
+      "checks": [],
+      "rows": [
+        [
+          "1",
+          "QTcF Interval, Aggregate",
+          "msec"
+        ],
+        [
+          "2",
+          "QTcB Interval, Aggregate",
+          "msec"
+        ],
+        [
+          "3",
+          "ECG Mean Heart Rate",
+          "beats/min"
         ]
       ]
     },
@@ -5072,6 +5161,21 @@
       "rows": []
     },
     {
+      "id": "visit_ecgs",
+      "name": "visit_ecgs",
+      "replace": true,
+      "group": "protocol",
+      "description": "The visits at which an ECG is taken, one row per visit. Empty, as here, a study has no ECG.",
+      "columns": [
+        {
+          "name": "ecg_visit",
+          "type": "VARCHAR"
+        }
+      ],
+      "checks": ["SELECT 'visit_ecgs names the visit ' || coalesce(e.ecg_visit, '(none)') || ', which visit_plan does not have.' AS problem FROM visit_ecgs e WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = e.ecg_visit) ORDER BY 1", "SELECT 'visit_ecgs lists the visit ' || e.ecg_visit || ' more than once.' AS problem FROM visit_ecgs e GROUP BY e.ecg_visit HAVING count(*) > 1 ORDER BY 1"],
+      "rows": []
+    },
+    {
       "id": "visit_forms",
       "name": "visit_forms",
       "replace": true,
@@ -5949,10 +6053,10 @@
       "meta": {
         "Type": "event",
         "ID": "visit",
-        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record.",
-        "Reads": ["ev", "lab_tests", "pk_samples", "visit_forms", "visit_labs"],
+        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record. A visit listed in visit_ecgs has an ECG, which comes from its reader and not through a form of the visit, so it has no data entry record.",
+        "Reads": ["ecg_measures", "ev", "lab_tests", "pk_samples", "visit_ecgs", "visit_forms", "visit_labs"],
         "Appends": [],
-        "Calls": ["data_entry", "lab_panel", "raw_overallresponse", "raw_pk", "raw_visit", "raw_vs", "treatment_end"]
+        "Calls": ["data_entry", "lab_panel", "raw_eg", "raw_overallresponse", "raw_pk", "raw_visit", "raw_vs", "treatment_end"]
       },
       "steps": [
         {
@@ -6016,6 +6120,21 @@
             "with": {
               "event_dt": "ev.event_dt",
               "entry_lag": "greatest(CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.event_id, 'entry_lag_RS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
+            }
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "ecg_readings",
+          "params": {
+            "workflow": "raw_eg",
+            "as": "ecg",
+            "from": "ecg_measures m",
+            "key": "m.ecg_n",
+            "where": "EXISTS (SELECT 1 FROM visit_ecgs c WHERE c.ecg_visit = ev.visit_name)",
+            "with": {
+              "event_dt": "ev.event_dt",
+              "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_EG') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
             }
           }
         },
@@ -6305,6 +6424,29 @@
             "sql": "INSERT INTO raw_death BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS death_dt,\n  CASE WHEN NOT EXISTS (\n              SELECT 1 FROM raw_overallresponse r\n              WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND CAST(r.rs_dt AS DATE) <= ev.event_dt)\n         THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'\n                   WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'\n                   ELSE 'Related to long-term follow-up and not related to study drug' END\n       WHEN u(ev.event_id, 'cause') < 0.40 THEN 'Progressive Disease'\n       WHEN u(ev.event_id, 'cause') < 0.65 THEN 'Adverse Event'\n       WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Disease Recurrence'\n       WHEN u(ev.event_id, 'cause') < 0.90 THEN 'Not related to disease'\n       ELSE 'Related to long-term follow-up and not related to study drug' END AS deathcls,\n  ev.event_id,\n  greatest(ev.event_dt + ev.entry_lag,\n           (SELECT s.entered_dt FROM raw_studcomp s WHERE s.event_id = ev.parent_id)) AS entered_dt\nFROM ev"
           },
           "statements": ["INSERT INTO raw_death BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS death_dt,\n  CASE WHEN NOT EXISTS (\n              SELECT 1 FROM raw_overallresponse r\n              WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND CAST(r.rs_dt AS DATE) <= ev.event_dt)\n         THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'\n                   WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'\n                   ELSE 'Related to long-term follow-up and not related to study drug' END\n       WHEN u(ev.event_id, 'cause') < 0.40 THEN 'Progressive Disease'\n       WHEN u(ev.event_id, 'cause') < 0.65 THEN 'Adverse Event'\n       WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Disease Recurrence'\n       WHEN u(ev.event_id, 'cause') < 0.90 THEN 'Not related to disease'\n       ELSE 'Related to long-term follow-up and not related to study drug' END AS deathcls,\n  ev.event_id,\n  greatest(ev.event_dt + ev.entry_lag,\n           (SELECT s.entered_dt FROM raw_studcomp s WHERE s.event_id = ev.parent_id)) AS entered_dt\nFROM ev"]
+        }
+      ]
+    },
+    "raw_eg": {
+      "id": "raw_eg",
+      "level": "leaf",
+      "file": "inst/workflows/leaf/raw_eg.yaml",
+      "meta": {
+        "Type": "leaf",
+        "ID": "raw_eg",
+        "Description": "One measure read from the ECG of one visit (Raw_EG): QTcF, QTcB or heart rate, in whole numbers. Each participant has a heart rate and a QTcF of their own (means 70 beats per minute and 410 msec, standard deviations 8 and 15), and each visit varies around them (5 and 8), within 40 to 130 and 340 to 600. QTcB is worked out from the other two: both formulas correct the same QT interval, so QTcB is QTcF times the sixth root of heart rate over 60. The numbers are written for simulation, not taken from a source. The heart rate is not tied to the pulse in Raw_VS.",
+        "Reads": ["ev"],
+        "Appends": ["raw_eg"],
+        "Calls": []
+      },
+      "steps": [
+        {
+          "name": "sim.data::Sql",
+          "output": "rows",
+          "params": {
+            "sql": "INSERT INTO raw_eg BY NAME\nSELECT\n  e.studyid, e.subjid, e.visnam, e.eg_dt, e.egtstnam,\n  CASE e.ecg_n WHEN 1 THEN e.qtcf\n               WHEN 2 THEN floor(e.qtcf * pow(e.heart_rate / 60.0, 1.0 / 6) + 0.5)\n               ELSE e.heart_rate END AS egresn,\n  e.egresu, e.event_id, e.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS eg_dt, ev.ecg_n,\n    ev.ecg_name AS egtstnam, ev.ecg_unit AS egresu,\n    greatest(40, least(130, floor(\n      u_norm(ev.invid || '/' || ev.subjid, 'ecg_rate', 70, 8) + u_norm(ev.parent_id, 'ecg_rate', 0, 5) + 0.5))) AS heart_rate,\n    greatest(340, least(600, floor(\n      u_norm(ev.invid || '/' || ev.subjid, 'ecg_qtcf', 410, 15) + u_norm(ev.parent_id, 'ecg_qtcf', 0, 8) + 0.5))) AS qtcf,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) e"
+          },
+          "statements": ["INSERT INTO raw_eg BY NAME\nSELECT\n  e.studyid, e.subjid, e.visnam, e.eg_dt, e.egtstnam,\n  CASE e.ecg_n WHEN 1 THEN e.qtcf\n               WHEN 2 THEN floor(e.qtcf * pow(e.heart_rate / 60.0, 1.0 / 6) + 0.5)\n               ELSE e.heart_rate END AS egresn,\n  e.egresu, e.event_id, e.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS eg_dt, ev.ecg_n,\n    ev.ecg_name AS egtstnam, ev.ecg_unit AS egresu,\n    greatest(40, least(130, floor(\n      u_norm(ev.invid || '/' || ev.subjid, 'ecg_rate', 70, 8) + u_norm(ev.parent_id, 'ecg_rate', 0, 5) + 0.5))) AS heart_rate,\n    greatest(340, least(600, floor(\n      u_norm(ev.invid || '/' || ev.subjid, 'ecg_qtcf', 410, 15) + u_norm(ev.parent_id, 'ecg_qtcf', 0, 8) + 0.5))) AS qtcf,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) e"]
         }
       ]
     },

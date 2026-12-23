@@ -17,7 +17,8 @@
 #'
 #' @return A named list of data frames, one per declared table, named by the
 #'   table's gsm name (`Raw_STUDY`, `Raw_SITE`, `Raw_SUBJ`, ...), with the raw
-#'   column names and types. Internal columns are left out. Rows are ordered
+#'   column names and types. Internal columns are left out. A table the study
+#'   does not collect (`Raw_EG` without ECGs) is left out too. Rows are ordered
 #'   by `event_id`, then by every returned column, then by `entered_dt`, so
 #'   the order does not depend on the thread count.
 #' @export
@@ -67,6 +68,7 @@ ds_snapshot <- function(run, as_of, engine_columns = TRUE) {
   out <- list()
   for (t in names(wfs$tables)) {
     tb <- wfs$tables[[t]]
+    if (isTRUE(tb$optional) && !has_rows(con, t)) next
     cols <- Filter(function(c) !isTRUE(c$internal), tb$columns)
     nm <- vapply(cols, `[[`, character(1), "name")
     sel <- c(nm, if (engine_columns) c("event_id", "entered_dt"))
@@ -103,6 +105,8 @@ ds_snapshots <- function(run, dates, engine_columns = TRUE) {
   names(out) <- format(dates, "%Y-%m-%d")
   out
 }
+
+has_rows <- function(con, table) nrow(DBI::dbGetQuery(con, paste("SELECT 1 AS x FROM", table, "LIMIT 1"))) > 0
 
 coerce_col <- function(x, type) {
   switch(type,

@@ -204,9 +204,11 @@ export function readProtocol(protocol, engine) {
     const name = said || id;
     if (!id) throw new Error((said ? "The activity " + brief(said) : "An activity of the protocol") + " has no id.");
     const collects = itemsOf(own(a, "collects"), "What the activity " + brief(name) + " collects").map(clean).filter((x) => x !== "");
-    // A domain of null says that it is not simulated; one left out is worked out.
-    const domain = Object.hasOwn(a, "domain") ? text(a, "domain") : domainOf([name, ...collects]);
-    return { id, name, domain, collects };
+    // A domain that is left out is worked out: first by what the name says the
+    // activity is, then by the words of its name and of what it collects. One
+    // of null says that it is not simulated, but for an ECG: see kindOf().
+    const domain = Object.hasOwn(a, "domain") ? text(a, "domain") : kindOf(name) || domainOf([name, ...collects]);
+    return { id, name, domain, kind: domain || kindOf(name), collects };
   });
   const schedule = own(protocol, "schedule") ?? null;
   if (schedule !== null && !isRecord(schedule)) throw new Error("The protocol's schedule must list activities by visit id.");
@@ -230,10 +232,12 @@ export function readProtocol(protocol, engine) {
   // What each visit collects.
   const labs = labReader(engine);
   const unused = new Set();
+  const visitEcgs = [];
   const visitForms = [];
   const visitLabs = [];
   visits.forEach((v, i) => {
-    for (const a of here[i]) if (!["VS", "LB", "AE"].includes(a.domain)) unused.add(a.name);
+    for (const a of here[i]) if (!["VS", "LB", "AE", "EG"].includes(a.kind)) unused.add(a.name);
+    if (here[i].some((a) => a.kind === "EG")) visitEcgs.push({ ecg_visit: v.name });
     const drawn = new Set();
     for (const a of here[i]) if (a.domain === "LB") for (const n of labs.testsOf(a)) drawn.add(n);
     const tests = [...drawn].sort(byNumber);
@@ -328,6 +332,7 @@ export function readProtocol(protocol, engine) {
       arms: arms.map((a, i) => ({ arm_n: i + 1, arm_name: a.name, arm_weight: a.weight })),
       lab_tests: catalog.labTests,
       pk_samples: [],
+      visit_ecgs: visitEcgs,
       visit_forms: visitForms,
       visit_labs: visitLabs,
       visit_plan: visitPlan,
@@ -336,6 +341,16 @@ export function readProtocol(protocol, engine) {
   };
   readHere.add(settings);
   return settings;
+}
+
+// R: activity_kind(). What an activity with no domain stands for, by its
+// name. So an ECG is simulated by its name also where the file gives it a
+// domain of null, as study.builder does: the format has no domain for ECGs. A
+// recorder worn between visits is no ECG of a visit.
+function kindOf(name) {
+  const words = lower(name).replace(/[^a-z0-9+]+/g, " ");
+  const has = (x) => new RegExp("(^| )(" + x + ")( |$)").test(words);
+  return has("ecg|ekg|electrocardiogram") && !has("ambulatory|holter") ? "EG" : "";
 }
 
 // Words that do not change which test a lab name means, when it ends in them.

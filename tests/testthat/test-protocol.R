@@ -48,7 +48,7 @@ test_that("a protocol's visits, labs, arms and facts are read", {
   expect_match(notes, "not a number (2): Glucose Presence in Urine; HIV.", fixed = TRUE)
   expect_match(notes, "no range for them (1): Sodium Concentration in Urine.", fixed = TRUE)
   expect_match(notes, "not say which tests they hold (1): Stored serum sample.", fixed = TRUE)
-  expect_match(notes, "not simulated (2): Informed consent; 12-lead ECG.", fixed = TRUE)
+  expect_match(notes, "not simulated (1): Informed consent.", fixed = TRUE)
   expect_output(print(p), "sim_data_protocol")
 })
 
@@ -236,7 +236,28 @@ test_that("an activity with no name goes by its id, and one with no domain by it
   at <- function(v) got$reference$visit_forms$form[got$reference$visit_forms$form_visit == v]
   expect_identical(at("Screening"), c("VISIT", "DM", "IE", "VS", "LB"))
   expect_false("VS" %in% at("Baseline"))
-  expect_match(got$notes, "not simulated (2): Weight; ECG.", fixed = TRUE, all = FALSE)
+  expect_match(got$notes, "not simulated (1): Weight.", fixed = TRUE, all = FALSE)
+  expect_identical(got$reference$visit_ecgs$ecg_visit, "Baseline")
+})
+
+test_that("an ECG is one by its name, whatever it collects and with a domain of null", {
+  read <- function(...) {
+    p <- small_list()
+    p$activities <- list(list(id = "a1", ...))
+    p$schedule <- list(v1 = list("a1"))
+    r <- ds_protocol(p)$reference
+    list(ecg = r$visit_ecgs$ecg_visit, form = r$visit_forms$form[r$visit_forms$form_visit == "Screening"])
+  }
+  plain <- c("VISIT", "DM", "IE")
+  for (x in list(
+    read(name = "12-lead ECG", collects = list("Heart rate")),
+    read(name = "12-lead ECG", collects = list("Heart rate"), domain = NULL)
+  )) {
+    expect_identical(x, list(ecg = "Screening", form = plain))
+  }
+  # A name that says nothing of an ECG goes by the words, as before.
+  expect_identical(read(name = "Checks", collects = list("Heart rate")), list(ecg = character(), form = c(plain, "VS")))
+  expect_identical(read(name = "12-lead ECG", domain = "VS"), list(ecg = character(), form = c(plain, "VS")))
 })
 
 test_that("an arm is a name, or a name and its weight", {
@@ -285,7 +306,7 @@ test_that("hostile names are stored as written and change nothing else", {
   # The same study under other names: a visit's draws follow its name, and
   # everything that is not of a visit is the same.
   of_visits <- c(
-    "raw_visit", "raw_vs", "raw_lb", "raw_overallresponse", "raw_sdrgcomp", "raw_dataent", "raw_datachg", "raw_query"
+    "raw_visit", "raw_vs", "raw_lb", "raw_eg", "raw_overallresponse", "raw_sdrgcomp", "raw_dataent", "raw_datachg", "raw_query"
   )
   expect_identical(nrow(ds_table(a, "raw_visit")), nrow(ds_table(b, "raw_visit")))
   for (t in setdiff(names(a$workflows$tables), of_visits)) {

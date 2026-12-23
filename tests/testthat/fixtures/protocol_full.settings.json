@@ -41,6 +41,7 @@
       }
     ],
     "pk_samples": [],
+    "visit_ecgs": [],
     "visit_forms": [
       {
         "form_visit": "Screening",

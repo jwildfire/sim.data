@@ -128,6 +128,7 @@ Lists are reference tables, and you can hand over your own rows for them:
 | `visit_labs` | which lab tests are drawn at which visit, by the test's name |
 | `lab_tests` | the lab tests, with unit and normal range |
 | `pk_samples` | the pharmacokinetic samples |
+| `visit_ecgs` | the visits at which an ECG is taken; empty unless you fill it |
 | `site_traits` | the sites made to differ from the others; empty unless you fill it |
 
 ```r
@@ -167,8 +168,8 @@ const run = await runStudy(db, engine, {
 ```
 
 - Used: the visits with their study days and windows, the arms, the vital signs
-  and lab tests of each visit, and the study's name, title, phase, indication,
-  therapeutic area, product and planned size.
+  and lab tests of each visit, the visits with an ECG, and the study's name,
+  title, phase, indication, therapeutic area, product and planned size.
 - An arm is a name, or a name and a weight: `{"name": "Drug", "weight": 2}`. A
   plain name counts as weight 1, so arms without weights are equal.
 - What wins, from first to last: `params`, `reference` and `seed` in the call; the
@@ -191,7 +192,7 @@ const run = await runStudy(db, engine, {
 - The units and normal ranges in `lab_tests` and `lab_catalog` are generic adult
   values written for simulation: one range for every participant, whatever their
   sex or age, not from a cited source or a laboratory. They are not for clinical use.
-- Not simulated: ECG, questionnaires and other scores, procedures, any
+- Not simulated: questionnaires and other scores, procedures, any
   difference between arms, and the protocol's planned age and eligibility
   criteria. `run$notes` lists what the protocol asked for and did not get, and any
   field of the file that sim.data does not know. It also gives the protocol
@@ -209,6 +210,30 @@ const run = await runStudy(db, engine, {
   those of a study file, below.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
+
+## ECG
+
+A study has ECGs at the visits you name in `visit_ecgs`, or that its protocol
+schedules (an activity whose name says ECG, not one worn between visits). It has
+none otherwise.
+
+```r
+run <- ds_run(reference = list(visit_ecgs = data.frame(ecg_visit = c("Screening", "VISIT 1", "VISIT 3"))))
+ds_snapshot(run, "2024-12-31")$Raw_EG
+```
+
+```js
+await runStudy(db, engine, { reference: { visit_ecgs: [{ ecg_visit: "Screening" }, { ecg_visit: "VISIT 1" }] }, seed: 1 });
+```
+
+- `Raw_EG` has three rows per visit: `QTcF Interval, Aggregate`, `QTcB Interval,
+  Aggregate` (both msec) and `ECG Mean Heart Rate` (beats/min), one ECG a visit
+  even where a protocol says triplicate.
+- A participant has a heart rate and a QTcF of their own, and visits vary around
+  them. QTcB follows from the two. The numbers are written for simulation.
+- An ECG comes from its reader, not through a form: it adds no row to
+  Raw_DATAENT, Raw_DATACHG or Raw_QUERY.
+- A study without ECGs has no `Raw_EG` in its snapshots, not an empty one.
 
 ## Unusual sites and planted signals
 
@@ -473,6 +498,7 @@ appends the rows and the event workflow that calls it.
 | Raw_LB | `raw_lb`, from `lab_panel` | 16140 |
 | Raw_PK | `raw_pk`, from `visit` | 448 |
 | Raw_OverallResponse | `raw_overallresponse`, from `visit` | 189 |
+| Raw_EG | `raw_eg`, from `visit` | only with ECGs |
 | Raw_AE | `raw_ae`, from `adverse_event` | 204 |
 | Raw_ConMeds | `raw_conmeds`, from `conmed` | 122 |
 | Raw_PD | `raw_pd`, from `deviations` | 113 |
@@ -571,7 +597,8 @@ appends the rows and the event workflow that calls it.
   `pi_last_name`, `city` and `state`, Raw_SUBJ `rbqm_flags`, and Raw_STUDY
   `nickname`, `protocol_title`, `status`, `therapeutic_area`,
   `protocol_indication`, `phase` and `product`.
-  Raw_ConMeds is a sim.data table the reference does not make, and four columns
+  Raw_ConMeds is a sim.data table the reference does not make (so is Raw_EG, in
+  a study that has it), and four columns
   are sim.data's own: Raw_AE `aeterm`, Raw_Randomization `arm`,
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
@@ -585,7 +612,7 @@ appends the rows and the event workflow that calls it.
 - Lab result modeling beyond simple draws (each result is one draw with a
   grade share, and the related results of a sample follow it; no trends, and
   no drug effect but the liver course above).
-- ECG and questionnaires.
+- Questionnaires.
 - Sites made to differ in screen failures, early departures or opening day.
 - Injected runs of identical vital signs.
 - Renaming to mapped names: tables come back with raw names only.

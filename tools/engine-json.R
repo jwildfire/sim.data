@@ -57,7 +57,8 @@ engine_json <- function(wfs) {
     list(name = c$name, type = c$type, gsm = c$gsm %||% NA_character_, internal = isTRUE(c$internal))
   }
   tables <- unname(lapply(wfs$tables, function(tb) {
-    list(name = tb$name, gsm = tb$gsm %||% tb$name, leaf = tb$leaf, columns = lapply(tb$columns, col_json))
+    c(list(name = tb$name, gsm = tb$gsm %||% tb$name, leaf = tb$leaf), if (isTRUE(tb$optional)) list(optional = TRUE),
+      list(columns = lapply(tb$columns, col_json)))
   }))
   run_tables <- unname(lapply(wfs$run_tables, function(tb) {
     list(name = tb$name, leaf = tb$leaf, columns = lapply(tb$columns, function(c) list(name = c$name, type = c$type)))

@@ -32,6 +32,7 @@ used of it:
 that ends treatment is the last one in a treatment epoch;
 \item its schedule: vital signs and lab tests are taken at the visits whose
 activities stand for them (\code{visit_forms}, \code{visit_labs}, \code{lab_tests}).
+So is an ECG, known by its name (\code{visit_ecgs}).
 Lab tests are matched by name to the reference table \code{lab_catalog},
 whose units and ranges are generic adult values written for simulation:
 one range for every participant, not from a cited source or a
@@ -41,6 +42,12 @@ weight 1;
 \item its name, phase, indication, title, therapeutic area, product and planned
 number of participants, for the study record.
 }
+
+What an activity stands for is its \code{domain}: \code{VS} for vital signs, \code{LB} for
+lab tests, \code{AE} for adverse events. Where a file leaves the domain out, the
+activity's name says it, and what it collects. An activity with a domain of
+\code{null} is not simulated, but for an ECG, which has no domain in the format and
+is known by its name.
 
 \code{acronym}, \code{short_title}, \code{age} and \code{eligibility} are known and not
 simulated. The file's own \code{notes}, such as those on what a study design holds

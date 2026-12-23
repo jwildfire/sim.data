@@ -18,7 +18,8 @@ columns of every table.}
 \value{
 A named list of data frames, one per declared table, named by the
 table's gsm name (\code{Raw_STUDY}, \code{Raw_SITE}, \code{Raw_SUBJ}, ...), with the raw
-column names and types. Internal columns are left out. Rows are ordered
+column names and types. Internal columns are left out. A table the study
+does not collect (\code{Raw_EG} without ECGs) is left out too. Rows are ordered
 by \code{event_id}, then by every returned column, then by \code{entered_dt}, so
 the order does not depend on the thread count.
 }

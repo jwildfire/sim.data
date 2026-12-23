@@ -1,0 +1,16 @@
+meta:
+  Type: reference
+  ID: ecg_measures
+  Description: >-
+    What is read from an ECG: the QT interval corrected for heart rate by
+    Fridericia's formula (QTcF) and by Bazett's (QTcB), and the heart rate.
+table:
+  name: ecg_measures
+  columns:
+    - {name: ecg_n, type: INTEGER}
+    - {name: ecg_name, type: VARCHAR}
+    - {name: ecg_unit, type: VARCHAR}
+rows:
+  - [1, "QTcF Interval, Aggregate", msec]
+  - [2, "QTcB Interval, Aggregate", msec]
+  - [3, ECG Mean Heart Rate, beats/min]

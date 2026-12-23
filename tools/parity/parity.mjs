@@ -277,6 +277,11 @@ const CASES = [
     ] },
     as_of: ["2024-03-31", "2024-08-31"],
   },
+  // ECGs at some visits; without them no snapshot has the table.
+  {
+    name: "ecg", seed: 26, params: { n_participants: 60, n_sites: 4 }, as_of: ["2024-01-05", "2024-09-30"],
+    reference: { visit_ecgs: ["Screening", "VISIT 2", "Follow-up"].map((ecg_visit) => ({ ecg_visit })) },
+  },
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
@@ -424,6 +429,8 @@ const CASES = [
       [{ trait_site: 3, pd_factor: 2, pd_last_day: 36501 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 2147483647 }],
       [{ trait_site: 3, size: "2" }], [{ trait_site: 3, zz: 1 }], Array.from({ length: 10 }, (_, i) => ({ trait_site: i + 1, size: 0 })),
     ].map((site_traits) => ({ site_traits })),
+    ...[[{ ecg_visit: "Week 1" }], [{ ecg_visit: null }], [{ ecg_visit: 1 }], [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 1" }]]
+      .map((visit_ecgs) => ({ visit_ecgs })),
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },
@@ -554,6 +561,8 @@ const siteEngine = JSON.parse(fs.readFileSync(path.join(repo, "site", "data", "e
 const fixtureDir = path.join("tools", "parity", "fixture");
 const fixtureEngine = JSON.parse(rScript("fixture-engine.R", ""));
 
+const gsmOf = (engine, names) => engine.tables.filter((t) => names.includes(t.name)).map((t) => t.gsm).join(",");
+
 async function jsCase(c) {
   const engine = c.fixture ? fixtureEngine : siteEngine;
   const { conn, api } = await openDb();
@@ -579,8 +588,10 @@ async function jsCase(c) {
     items.push({ name: t + " (columns)", sql: schemaSql(t) });
   }
   for (const d of c.as_of || []) {
-    await snapshot(run, d);
+    const has = await snapshot(run, d);
+    items.push({ name: "snapshot " + d + " tables", snapshot: { as_of: d }, js: { n: has.length, d: gsmOf(engine, has) } });
     for (const tb of engine.tables) {
+      if (!has.includes(tb.name)) continue;
       const cols = [
         ...tb.columns.filter((x) => !x.internal).map((x) => ({ name: x.name, type: x.type })),
         { name: "event_id", type: "VARCHAR" },
