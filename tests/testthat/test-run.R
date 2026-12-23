@@ -303,3 +303,39 @@ test_that("the estimated last participant's first visit is never past the study 
     expect_equal(study$est_lplv, end[[m + 1]])
   }
 })
+
+test_that("the medications given for one adverse event are different ones", {
+  drawn <- list()
+  for (seed in 1:3) {
+    # Every event is treated, so all numbers of medications come up.
+    run <- ds_run(list(n_participants = 150, n_sites = 5, ae_rate = 2, conmed_prob = 1), seed = seed)
+    cm <- ds_table(run, "raw_conmeds")
+    # What each event drew: how many, and which of the term's two each time.
+    draws <- DBI::dbGetQuery(run$con, "
+      SELECT a.event_id AS ae, t.cm1, t.cm2, u_int(a.event_id, 'n_conmed', 1, 3) AS n,
+             u(a.event_id || '/conmed:1', 'cmtrt') < 0.5 AS d1,
+             u(a.event_id || '/conmed:2', 'cmtrt') < 0.5 AS d2,
+             u(a.event_id || '/conmed:3', 'cmtrt') < 0.5 AS d3
+      FROM raw_ae a JOIN ae_terms t ON t.term = a.mdrpt_nsv WHERE t.fatal_n IS NULL")
+    ds_close(run)
+    cm$ae <- sub("/conmed:[0-9]+$", "", cm$event_id)
+    expect_equal(anyDuplicated(cm[c("ae", "cmtrt")]), 0)
+    given <- split(cm$cmtrt[order(cm$event_id)], cm$ae[order(cm$event_id)])[draws$ae]
+    asked <- lapply(seq_len(nrow(draws)), function(i) {
+      d <- draws[i, ]
+      ifelse(c(d$d1, d$d2, d$d3), d$cm1, d$cm2)[seq_len(d$n)]
+    })
+    # As many as were drawn, up to the number the term has.
+    expect_equal(lengths(given, use.names = FALSE), pmin(draws$n, ifelse(draws$cm1 == draws$cm2, 1, 2)))
+    # A draw with no repeat is kept as it is; every medication drawn is given.
+    kept <- !vapply(asked, anyDuplicated, 1L)
+    expect_equal(unname(given[kept]), asked[kept])
+    expect_true(all(mapply(function(a, g) all(a %in% g), asked, given)))
+    drawn[[seed]] <- draws
+  }
+  drawn <- do.call(rbind, drawn)
+  # The cases are there: one medication for the term, and three alike.
+  expect_true(any(drawn$cm1 == drawn$cm2 & drawn$n > 1))
+  expect_true(any(drawn$n == 3 & drawn$d1 == drawn$d2 & drawn$d2 == drawn$d3))
+  expect_true(any(drawn$n == 3 & drawn$d1 == drawn$d2 & drawn$d2 != drawn$d3))
+})

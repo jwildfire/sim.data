@@ -3,10 +3,12 @@ meta:
   ID: raw_conmeds
   Description: >-
     One concomitant medication (Raw_ConMeds) given for an adverse event: one
-    of the two listed for its term in ae_terms, taken 1 to 14 days from its
-    start (the event date). The end date is blank when that is after the
-    participant's last day on study (the death day for a participant who
-    died). It is entered no earlier than the adverse event it treats.
+    of the two listed for its term in ae_terms (cm_n, 1 or 2, set by the
+    caller, so that one event never gets the same medication twice), taken 1
+    to 14 days from its start (the event date). The end date is blank when
+    that is after the participant's last day on study (the death day for a
+    participant who died). It is entered no earlier than the adverse event it
+    treats.
   Reads: [ae_terms, ev]
   Appends: [raw_conmeds]
   Calls: []
@@ -29,7 +31,7 @@ steps:
         SELECT
           ev.study_id AS studyid,
           ev.subjid,
-          CASE WHEN u(ev.event_id, 'cmtrt') < 0.5 THEN t.cm1 ELSE t.cm2 END AS cmtrt,
+          CASE WHEN ev.cm_n = 1 THEN t.cm1 ELSE t.cm2 END AS cmtrt,
           t.term AS cmindc,
           ev.event_dt AS cmst_dt,
           CASE WHEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14) <= ev.end_dt
