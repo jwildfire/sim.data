@@ -2,13 +2,20 @@
 # kept list of those columns (domain, column, type) in
 # fixtures/gsm_raw_columns.csv is taken from the mapping specifications of
 # gsm.mapping 1.1.6 (see NOTICE), except the derived Raw_SUBJ columns (drv_
-# and rbqm_flags), Raw_LB's lbtstnam and rptresn, and Raw_AE's aeout, aereldrv,
-# aesdth and drv_sae_late_flag, taken from the SUBJ, LB and AE specifications
-# of gsm.mapping's dev branch (1.3.0.9000). A kept type Date is met by a Date
+# and rbqm_flags), Raw_LB's lbtstnam and rptresn, Raw_AE's aeout, aereldrv,
+# aesdth and drv_sae_late_flag, and Raw_ENROLL's sfreas, taken from the SUBJ,
+# LB, AE and ENROLL specifications of gsm.mapping's dev branch (1.3.0.9000). A kept type Date is met by a Date
 # or by text dates YYYY-MM-DD, which workr parses to a Date by the
-# specification (gsm.datasim writes Raw_PK pkdat as text). This test reads only that file; the local
+# specification (gsm.datasim writes Raw_PK pkdat as text). The other way
+# round, a kept type character is met by a Date only in the columns where
+# gsm.datasim itself writes a Date (Raw_SDRGCOMP phase); workr's schema
+# stores it in its text column as YYYY-MM-DD. This test reads only that file; the local
 # script tools/gsm-mapping-check.R compares it with an installed gsm.mapping
 # and runs the mapping workflows themselves.
+
+# Columns gsm.mapping specifies as character that gsm.datasim writes as a
+# Date, so sim.data writes a Date too.
+character_written_as_date <- c("Raw_SDRGCOMP.phase")
 
 fixture_columns <- function() {
   read.csv(test_path("fixtures", "gsm_raw_columns.csv"), stringsAsFactors = FALSE, na.strings = "")
@@ -43,14 +50,15 @@ test_that("snapshot tables have the kept raw columns and types", {
     x <- df[[col]]
     ok <- switch(type,
       # A Date may also be text YYYY-MM-DD, as gsm.datasim writes some dates
-      # (Raw_PK pkdat); workr's RunQuery parses it to a Date by the spec.
+      # (Raw_PK pkdat, Raw_OverallResponse rs_dt, Raw_VISIT visit_dt); workr's RunQuery parses it to a Date by the spec.
       Date = inherits(x, "Date") ||
         (is.character(x) && all(is.na(x) | (grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", x) &
                                              !is.na(as.Date(x, format = "%Y-%m-%d"))))),
       timestamp = inherits(x, "POSIXct"),
       integer = is.integer(x),
       numeric = is.numeric(x),
-      character = is.character(x),
+      character = is.character(x) ||
+        (paste(dom, col, sep = ".") %in% character_written_as_date && inherits(x, "Date")),
       NA
     )
     expect_true(isTRUE(ok), info = paste(dom, col, type))

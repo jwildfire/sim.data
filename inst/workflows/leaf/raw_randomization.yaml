@@ -4,8 +4,10 @@ meta:
   Description: >-
     The randomization record (Raw_Randomization) of one enrolled participant,
     dated the day of enrollment and entered no earlier than the enrollment
-    record (enroll_entered_dt). The arm is one of two, each with chance one
-    half.
+    record (enroll_entered_dt). Its status is Active, as in gsm.datasim,
+    where every randomization record is Active. The arm is one of two, each
+    with chance one half; it is an internal column (in ds_table(), not in
+    snapshots), since gsm.datasim's table has no arm.
   Reads: [ev]
   Appends: [raw_randomization]
   Calls: []
@@ -14,12 +16,12 @@ table:
   gsm: Raw_Randomization
   columns:
     - {name: studyid, type: VARCHAR}
+    - {name: rgmn_dt, type: DATE}
+    - {name: status, type: VARCHAR, description: "Active, as in gsm.datasim."}
+    - {name: subjid, type: VARCHAR}
     - {name: invid, type: VARCHAR}
     - {name: country, type: VARCHAR}
-    - {name: subjid, type: VARCHAR}
-    - {name: rgmn_dt, type: DATE}
-    - {name: status, type: VARCHAR}
-    - {name: arm, type: VARCHAR, description: Treatment arm, Arm A or Arm B.}
+    - {name: arm, type: VARCHAR, internal: true, description: "Treatment arm, Arm A or Arm B (kept for checks and later study results; not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -28,11 +30,11 @@ steps:
         INSERT INTO raw_randomization BY NAME
         SELECT
           ev.study_id AS studyid,
+          ev.event_dt AS rgmn_dt,
+          'Active' AS status,
+          ev.subjid,
           ev.invid,
           ev.country,
-          ev.subjid,
-          ev.event_dt AS rgmn_dt,
-          'Randomized' AS status,
           CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,
           ev.event_id,
           greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt

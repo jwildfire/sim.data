@@ -5,6 +5,13 @@ run <- ds_run()
 tb <- function(t) ds_table(run, t)
 subj <- tb("raw_subj")
 visit <- tb("raw_visit")
+# visit_dt is text YYYY-MM-DD, as gsm.datasim writes it; compared as a date below.
+test_that("visit_dt is text YYYY-MM-DD", {
+  expect_true(is.character(visit$visit_dt))
+  expect_true(all(grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", visit$visit_dt)))
+  expect_false(anyNA(as.Date(visit$visit_dt)))
+})
+visit$visit_dt <- as.Date(visit$visit_dt)
 lb <- tb("raw_lb")
 vs <- tb("raw_vs")
 pk <- tb("raw_pk")
@@ -45,7 +52,7 @@ test_that("visit tables have sane row counts in the default run", {
   expect_gt(nrow(pk), 0)
   expect_equal(nrow(rs), sum(forms_of(visit$foldername, "RS")))
   per_visit <- table(forms$form_visit)
-  expect_equal(sum(dataent$form != "AE"), sum(per_visit[visit$foldername]))
+  expect_equal(sum(dataent$form_domain != "AE"), sum(per_visit[visit$foldername]))
   expect_equal(sum(log$event_type == "visit"), nrow(visit))
   expect_equal(sum(log$event_type == "lab"), nrow(lb))
 })
@@ -56,8 +63,8 @@ test_that("visit keys are unique", {
   expect_equal(anyDuplicated(paste(vs$subjid, vs$foldername)), 0)
   expect_equal(anyDuplicated(paste(pk$subjid, pk$foldername, pk$pktpt, pk$pk_time)), 0)
   expect_equal(anyDuplicated(paste(rs$subjid, rs$foldername)), 0)
-  de <- dataent[dataent$form != "AE", ]
-  expect_equal(anyDuplicated(paste(de$subjectname, de$visnam, de$form)), 0)
+  de <- dataent[dataent$form_domain != "AE", ]
+  expect_equal(anyDuplicated(paste(de$subjectname, de$visnam, de$form_domain)), 0)
   for (x in list(visit, lb, vs, pk, rs)) expect_equal(anyDuplicated(x$event_id), 0)
 })
 
@@ -90,8 +97,11 @@ test_that("every visit row has an event and is entered on or after it", {
   expect_equal(pk$foldername, visit$foldername[i])
   expect_true(all(as.Date(pk$pkdat) <= subj$end_dt[match(pk$subjid, subj$subjid)]))
   expect_true(all(as.Date(pk$pkdat) <= study_end))
+  # A response is dated its visit's day; rs_dt is text YYYY-MM-DD.
   i <- match(rs$event_id, visit$event_id)
-  expect_equal(rs$rs_dt, visit$visit_dt[i])
+  expect_true(is.character(rs$rs_dt))
+  expect_true(all(grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", rs$rs_dt)))
+  expect_equal(as.Date(rs$rs_dt), visit$visit_dt[i])
 })
 
 test_that("every screened participant has the Screening visit; later visits are for dosed participants", {
@@ -174,12 +184,12 @@ test_that("visit values follow the declared lists", {
 })
 
 test_that("visit forms are entered with the tables they record", {
-  de <- dataent[dataent$form != "AE", ]
+  de <- dataent[dataent$form_domain != "AE", ]
   expect_true(all(de$subjectname %in% subj$subject_nsv))
   expect_true(all(de$visnam[de$subjectname %in% paste0(undosed, "-XXXX")] == "Screening"))
   # Every screened participant's screening forms are entered.
   for (f in forms$form[forms$form_visit == "Screening"]) {
-    expect_setequal(de$subjectname[de$visnam == "Screening" & de$form == f], subj$subject_nsv)
+    expect_setequal(de$subjectname[de$visnam == "Screening" & de$form_domain == f], subj$subject_nsv)
   }
   expect_true(all(de$data_entry_lag >= 0))
   key <- paste(sub("-XXXX$", "", de$subjectname), de$visnam)
@@ -189,7 +199,7 @@ test_that("visit forms are entered with the tables they record", {
   expect_true(all(de$visit_date <= study_end))
   # Each table is entered on the day its form is.
   entered <- function(form, subjid, visnam) {
-    k <- de$form == form
+    k <- de$form_domain == form
     de$entered_dt[k][match(paste(subjid, visnam), key[k])]
   }
   expect_equal(visit$entered_dt, entered("VISIT", visit$subjid, visit$foldername))
@@ -209,6 +219,7 @@ test_that("a short study keeps every visit inside it", {
   on.exit(ds_close(r))
   s <- ds_table(r, "raw_subj")
   v <- ds_table(r, "raw_visit")
+  v$visit_dt <- as.Date(v$visit_dt)
   expect_gt(nrow(v), 0)
   i <- match(v$subjid, s$subjid)
   expect_true(all(v$visit_dt <= s$end_dt[i]))
@@ -230,6 +241,7 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
   r <- ds_run_workflow("visit_schedule", ev, seed = 2)
   on.exit(ds_close(r))
   v <- ds_table(r, "raw_visit")
+  v$visit_dt <- as.Date(v$visit_dt)
   expect_equal(sum(v$subjid == "S0001"), 8)
   # 60 days with 28-day gaps: screening, VISIT 1 (day 0), VISIT 2 (28), VISIT 3 (56).
   expect_equal(v$foldername[v$subjid == "S0002"], c("Screening", "VISIT 1", "VISIT 2", "VISIT 3"))
@@ -265,7 +277,7 @@ test_that("ds_run_workflow: visit writes what its forms list", {
   expect_setequal(ds_table(r, "raw_pk")$pktpt, pk_samples$pktpt[pk_samples$pk_visit == "VISIT 1"])
   expect_equal(nrow(ds_table(r, "raw_overallresponse")), 0)
   de <- ds_table(r, "raw_dataent")
-  expect_setequal(de$form, forms$form[forms$form_visit == "VISIT 1"])
+  expect_setequal(de$form_domain, forms$form[forms$form_visit == "VISIT 1"])
   expect_true(all(de$visit_date == as.Date("2024-02-01")))
 })
 

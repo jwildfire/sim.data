@@ -148,7 +148,7 @@ test_that("progression is final and a death from disease follows a progression",
   expect_true(all(o$ovrlresp[as.logical(after_pd)] == "PD"))
   disease <- death$deathcls %in% c("Progressive Disease", "Disease Recurrence")
   had_pd <- vapply(seq_len(nrow(death)), function(i) {
-    any(rs$subjid == death$subjid[i] & rs$ovrlresp == "PD" & rs$rs_dt <= death$death_dt[i])
+    any(rs$subjid == death$subjid[i] & rs$ovrlresp == "PD" & as.Date(rs$rs_dt) <= death$death_dt[i])
   }, logical(1))
   expect_true(all(had_pd[disease]))
 })

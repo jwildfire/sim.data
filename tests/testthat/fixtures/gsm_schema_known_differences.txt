@@ -1,30 +1,10 @@
 Raw_BURDEN: table missing (2 columns)
-Raw_DATACHG: column form values differ: missing 'form1', 'form2', 'form3', 'form4', 'form5', 'form6', 'form7', 'form8'; not in the reference 'AE', 'DM', 'DS', 'EX', 'IE', 'LB', 'PK', 'RS' and 2 more
-Raw_DATACHG: column order differs: reference studyid, n_changes, visit_date, form, field, subjectname, visnam; sim.data studyid, subjectname, visnam, form, field, visit_date, n_changes
-Raw_DATAENT: column form values differ: missing 'form1', 'form2', 'form3', 'form4', 'form5', 'form6', 'form7', 'form8'; not in the reference 'AE', 'DM', 'DS', 'EX', 'IE', 'LB', 'PK', 'RS' and 2 more
-Raw_DATAENT: column order differs: reference studyid, data_entry_lag, visit_date, form, subjectname, visnam; sim.data studyid, subjectname, visnam, form, visit_date, data_entry_lag
 Raw_Death: column deathcls values differ: missing 'Disease Recurrence', 'Not related to disease', 'Progressive Disease'; not in the reference 'Related to long-term follow-up and not related to study drug'
-Raw_ENROLL: column order differs: reference studyid, enroll_dt, subjid, invid, country, enrollyn, subjectid; sim.data studyid, invid, country, subjid, subjectid, enrollyn, enroll_dt
-Raw_ENROLL: column sfreas missing (position 3, character)
-Raw_OverallResponse: column order differs: reference studyid, foldername, ovrlresp, subjid, rs_dt; sim.data studyid, subjid, foldername, ovrlresp, rs_dt
-Raw_OverallResponse: column rs_dt type Date, reference character
-Raw_PD: column crocategory values differ: missing 'Stratification error'
-Raw_PD: column description values differ: missing 'Inclusion/Exclusion description'; not in the reference 'Assessments done in the wrong order', 'Consent obtained by staff not delegated for the task', 'Consent page missing the participant's initials', 'Consent signed after the first study procedure', 'Copy of the signed consent not given to the participant', 'Diary pages not returned', 'Dose not taken as instructed', 'Electrocardiogram not performed' and 15 more
-Raw_Randomization: column arm not in the reference
-Raw_Randomization: column order differs: reference studyid, rgmn_dt, status, subjid, invid, country; sim.data studyid, invid, country, subjid, rgmn_dt, status
-Raw_Randomization: column status values differ: missing 'Active'; not in the reference 'Randomized'
-Raw_SDRGCOMP: column phase type character, reference Date
-Raw_SDRGCOMP: column sdrgend_dt not in the reference
-Raw_SDRGCOMP: column sdrgreas not in the reference
 Raw_SDRWORKLOAD: table missing (6 columns)
 Raw_SITE: column site_status values differ: missing ''
-Raw_STUDCOMP: column compdt not in the reference
 Raw_STUDCOMP: column compreas values differ: missing 'Physician Decision'; not in the reference 'Death', 'Study Terminated by Sponsor'
-Raw_STUDCOMP: column order differs: reference studyid, compyn, compreas, mincreated_dts, subjid, invid; sim.data studyid, invid, subjid, compyn, compreas, mincreated_dts
 Raw_SUBJ: column drv_ae_medra_coded_terms values differ: missing 'Cardiac arrest', 'Sepsis'; not in the reference 'Pneumonia'
 Raw_SUBJ: column drv_drg_completion values differ: missing 'Potential No'
 Raw_SUBJ: column drv_ip_nonstarter_status values differ: missing 'Potential Non-Starter within window'
 Raw_SUBJ: column drv_premature_discontinuation_reason values differ: missing 'Adverse Event', 'Lack of Efficacy', 'Lost to Follow-up, Withdrawal by Subject', 'Physician Decision', 'Progressive Disease', 'Protocol Deviation', 'Withdrawal by Subject, Adverse Event', 'Withdrawal by Subject, Lost to Follow-up' and 1 more
-Raw_VISIT: column order differs: reference studyid, visit_dt, foldername, instancename, subjid, invid; sim.data studyid, subjid, invid, foldername, instancename, visit_dt
-Raw_VISIT: column visit_dt type Date, reference character
 Raw_VS: column order differs: reference project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername; sim.data project, subjid, foldername, vs_dt, vsperf_std, weight, height, bsaentry, sysbp, diabp, pulse, temp, resp

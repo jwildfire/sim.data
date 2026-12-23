@@ -3,7 +3,8 @@ meta:
   ID: raw_visit
   Description: >-
     The visit record (Raw_VISIT): one row per visit, dated the day of the
-    visit and entered with the visit's VISIT form.
+    visit (visit_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it)
+    and entered with the visit's VISIT form.
   Reads: [ev]
   Appends: [raw_visit]
   Calls: []
@@ -12,11 +13,11 @@ table:
   gsm: Raw_VISIT
   columns:
     - {name: studyid, type: VARCHAR}
-    - {name: subjid, type: VARCHAR}
-    - {name: invid, type: VARCHAR}
+    - {name: visit_dt, type: VARCHAR, description: "The day of the visit, as text YYYY-MM-DD."}
     - {name: foldername, type: VARCHAR, gsm: visit}
     - {name: instancename, type: VARCHAR}
-    - {name: visit_dt, type: DATE}
+    - {name: subjid, type: VARCHAR}
+    - {name: invid, type: VARCHAR}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -25,11 +26,11 @@ steps:
         INSERT INTO raw_visit BY NAME
         SELECT
           ev.study_id AS studyid,
-          ev.subjid,
-          ev.invid,
+          strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,
           ev.visnam AS foldername,
           ev.visnam AS instancename,
-          ev.event_dt AS visit_dt,
+          ev.subjid,
+          ev.invid,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

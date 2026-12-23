@@ -50,9 +50,9 @@ steps:
         visnam: >-
           (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename
            WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid
-             AND v.visit_dt <= greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
+             AND CAST(v.visit_dt AS DATE) <= greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
                                         ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))
-           ORDER BY v.visit_dt DESC, p.visit_n DESC LIMIT 1)
+           ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)
         activity_dt: >-
           greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
                    ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))

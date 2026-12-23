@@ -6,6 +6,8 @@
 run_d <- ds_run(list(n_participants = 400, n_sites = 20, months = 9, death_rate = 0.15), seed = 4)
 dates_d <- as.Date(c("2024-03-31", "2024-06-30", "2024-08-15", "2025-03-31"))
 snaps_d <- lapply(dates_d, function(d) ds_snapshot(run_d, d))
+# The end of treatment reason is an internal column (not in snapshots).
+sdrg_d <- ds_table(run_d, "raw_sdrgcomp")
 ds_close(run_d)
 
 test_that("enrollment and dosing columns follow Raw_SUBJ", {
@@ -110,14 +112,18 @@ test_that("treatment completion follows the end of treatment record", {
     expect_true(all(s$drv_drg_completion[!dosed] == ""), info = format(d))
     expect_true(all(s$drv_drg_completion[dosed & !has] %in% c("", "Potential No")), info = format(d))
     disc <- has & t$sdrgyn == "N"
-    expect_equal(s$drv_treatment_discontinuation_dt[disc], t$sdrgend_dt[disc], info = format(d))
+    # phase is the day treatment ended (a Date, as in gsm.datasim).
+    expect_s3_class(t$phase, "Date")
+    expect_equal(s$drv_treatment_discontinuation_dt[disc], t$phase[disc], info = format(d))
     expect_true(all(is.na(s$drv_treatment_discontinuation_dt[!disc])), info = format(d))
     expect_equal(s$drv_days_lapsed_enrl_discontinuation[disc],
-                 as.integer(t$sdrgend_dt[disc] - s$enrolldt[disc]) + 1L, info = format(d))
+                 as.integer(t$phase[disc] - s$enrolldt[disc]) + 1L, info = format(d))
     expect_true(all(is.na(s$drv_premature_discontinuation_reason[!disc])), info = format(d))
     r <- s$drv_premature_discontinuation_reason[disc]
-    expect_true(all(r[t$sdrgreas[disc] == "Withdrew Consent"] == "Withdrawal by Subject"), info = format(d))
-    expect_true(all(r[t$sdrgreas[disc] == "Lost to Follow-Up"] == "Lost to Follow-up"), info = format(d))
+    reas <- sdrg_d$sdrgreas[match(s$subjid[disc], sdrg_d$subjid)]
+    expect_false(anyNA(reas), info = format(d))
+    expect_true(all(r[reas == "Withdrew Consent"] == "Withdrawal by Subject"), info = format(d))
+    expect_true(all(r[reas == "Lost to Follow-Up"] == "Lost to Follow-up"), info = format(d))
   }
 })
 

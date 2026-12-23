@@ -4,6 +4,10 @@ meta:
   Description: >-
     The enrollment record (Raw_ENROLL): enrollyn Y for an enrolled
     participant and N for a screen failure, dated the day screening ended.
+    sfreas is the participant's screen failure reason when it is not a
+    failed eligibility criterion; it is blank for an enrolled participant
+    and for an eligibility failure, whose reason is the criterion not met
+    in Raw_IE.
   Reads: [ev]
   Appends: [raw_enroll]
   Calls: []
@@ -12,12 +16,13 @@ table:
   gsm: Raw_ENROLL
   columns:
     - {name: studyid, type: VARCHAR}
+    - {name: enroll_dt, type: DATE}
+    - {name: sfreas, type: VARCHAR, description: "Screen failure reason other than a failed eligibility criterion; blank otherwise."}
+    - {name: subjid, type: VARCHAR}
     - {name: invid, type: VARCHAR}
     - {name: country, type: VARCHAR}
-    - {name: subjid, type: VARCHAR}
-    - {name: subjectid, type: VARCHAR}
     - {name: enrollyn, type: VARCHAR}
-    - {name: enroll_dt, type: DATE}
+    - {name: subjectid, type: VARCHAR}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -26,12 +31,13 @@ steps:
         INSERT INTO raw_enroll BY NAME
         SELECT
           ev.study_id AS studyid,
+          ev.event_dt AS enroll_dt,
+          ev.sfreas,
+          ev.subjid,
           ev.invid,
           ev.country,
-          ev.subjid,
-          ev.study_id || '-' || ev.subjid AS subjectid,
           CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,
-          ev.event_dt AS enroll_dt,
+          ev.study_id || '-' || ev.subjid AS subjectid,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

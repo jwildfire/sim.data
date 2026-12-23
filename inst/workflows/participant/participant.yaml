@@ -10,7 +10,11 @@ meta:
     leaves end_day days after enrollment; anyone else enrolled leaves
     end_day days after the first dose. A participant whose planned end
     falls after the study end is 'ongoing': still on study on the study's
-    last day, which becomes the last day on study.
+    last day, which becomes the last day on study. A screen failure has a
+    reason: half fail an eligibility criterion (sfreas blank; the criterion
+    is in Raw_IE), the rest withdraw consent, are lost to follow-up, fall
+    outside the visit window, have an adverse event, are not enrolled at
+    the investigator's discretion, or fail for another reason (sfreas).
   Reads: [ev]
   Appends: []
   Calls: [participant_record]
@@ -39,3 +43,11 @@ steps:
                       + CASE WHEN ev.nonstarter THEN 0 ELSE ev.dose_lag END + ev.end_day
                     > ev.study_end_dt THEN 'ongoing'
                ELSE ev.fate END
+        sfreas: >-
+          CASE WHEN ev.enrolled OR u(ev.event_id, 'sf_reason') < 0.5 THEN NULL
+               WHEN u(ev.event_id, 'sf_reason') < 0.65 THEN 'Withdrew consent'
+               WHEN u(ev.event_id, 'sf_reason') < 0.725 THEN 'Lost to follow-up'
+               WHEN u(ev.event_id, 'sf_reason') < 0.8 THEN 'Outside of visit window'
+               WHEN u(ev.event_id, 'sf_reason') < 0.875 THEN 'Adverse event'
+               WHEN u(ev.event_id, 'sf_reason') < 0.9375 THEN 'Investigator''s discretion'
+               ELSE 'Other' END

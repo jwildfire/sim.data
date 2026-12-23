@@ -66,7 +66,7 @@ test_that("a death caused by an adverse event has its fatal adverse event, and n
     expect_true(all(g5$aeser == "Y"), info = nm)
     expect_true(all(g5$aest_dt <= g5$aeen_dt), info = nm)
     # The fatal event's form is entered like any other adverse event form.
-    expect_equal(sum(w$raw_dataent$form == "AE"), nrow(w$raw_ae), info = nm)
+    expect_equal(sum(w$raw_dataent$form_domain == "AE"), nrow(w$raw_ae), info = nm)
   }
   expect_gt(n_by_ae, 0)
 })
@@ -85,9 +85,9 @@ test_that("every screened participant has the Screening visit with its forms", {
     w <- coherence[[nm]]
     scr <- w$raw_visit[w$raw_visit$foldername == "Screening", ]
     expect_setequal(scr$subjid, w$raw_subj$subjid)
-    expect_equal(scr$visit_dt, as.Date(w$raw_subj$mincreated_dts[match(scr$subjid, w$raw_subj$subjid)]))
+    expect_equal(as.Date(scr$visit_dt), as.Date(w$raw_subj$mincreated_dts[match(scr$subjid, w$raw_subj$subjid)]))
     for (f in c("VISIT", "DM", "IE", "VS", "LB")) {
-      got <- w$raw_dataent$subjectname[w$raw_dataent$visnam == "Screening" & w$raw_dataent$form == f]
+      got <- w$raw_dataent$subjectname[w$raw_dataent$visnam == "Screening" & w$raw_dataent$form_domain == f]
       expect_setequal(got, w$raw_subj$subject_nsv)
     }
     expect_setequal(w$raw_vs$subjid[w$raw_vs$foldername == "Screening"], w$raw_subj$subjid)

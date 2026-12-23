@@ -225,7 +225,9 @@ run seed, an id and a draw name:
   `first_dose_dt`, `end_dt`, `end_reason`) built from those columns. A participant who
   never enrolled has no `enroll_dt`, and one who never started treatment has no
   `first_dose_dt`; `end_reason` is `screen failure`, `ongoing` or the drawn fate
-  (`completed`, `dropout`, `death`). Guard on these in a `where`, for example
+  (`completed`, `dropout`, `death`). A screen failure also has `sfreas`, its
+  reason when it is not a failed eligibility criterion (blank for those and for
+  anyone enrolled). Guard on these in a `where`, for example
   `ev.enrolled` or `ev.first_dose_dt IS NOT NULL`.
 - A participant's fate is drawn once at the participant level. Everything below
   conforms to it: draw start dates inside `[first_dose_dt or enroll_dt, end_dt]`
@@ -379,7 +381,8 @@ core of them. Protocol deviations per enrolled participant, about `pd_rate` per
 ```
 
 `event/deviations.yaml` (the first Call; the real file adds a second, keyed
-`'eligibility'`, for participants enrolled despite a failed criterion):
+`'eligibility'`, for participants enrolled despite a failed criterion, and a
+third, keyed `'stratification'`, for a randomization in the wrong stratum):
 
 ```yaml
 meta:
@@ -411,7 +414,8 @@ steps:
 
 - `pd_terms` is a reference table (`reference/pd_terms.yaml`) of categories and
   descriptions. The category and description are drawn once, with the same draw
-  name, so both come from the same row.
+  name, so both come from the same row. The leaf keeps the term in the internal
+  column `deviation_term` and writes gsm.datasim's one value in `description`.
 - The entry lag uses the site's factor, as every other domain does.
 
 `leaf/raw_pd.yaml`:
@@ -434,6 +438,7 @@ table:
     - {name: crocategory, type: VARCHAR, gsm: dvdecod}
     - {name: description, type: VARCHAR, gsm: dvterm}
     - {name: deviationdate, type: TIMESTAMP, gsm: dvdtm}
+    - {name: deviation_term, type: VARCHAR, internal: true}   # kept out of snapshots
 steps:
   - name: sim.data::Sql
     output: rows
@@ -447,8 +452,9 @@ steps:
                WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'
                ELSE 'No' END AS deemedimportant,
           ev.pd_category AS crocategory,
-          ev.pd_description AS description,
+          'Inclusion/Exclusion description' AS description,
           CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,
+          ev.pd_description AS deviation_term,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

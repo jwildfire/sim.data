@@ -3,8 +3,11 @@ meta:
   ID: raw_dataent
   Description: >-
     The data entry record (Raw_DATAENT) of one form: the activity date, the
-    entry date and the days between them.
-  Reads: [ev]
+    entry date and the days between them. The form is written as its code
+    in form_codes (form1 to form8, gsm.datasim's vocabulary, as in
+    Raw_DATACHG), or by its own name when form_codes does not list it; the
+    form itself is the internal column form_domain.
+  Reads: [ev, form_codes]
   Appends: [raw_dataent]
   Calls: []
 table:
@@ -12,11 +15,12 @@ table:
   gsm: Raw_DATAENT
   columns:
     - {name: studyid, type: VARCHAR}
+    - {name: data_entry_lag, type: INTEGER}
+    - {name: visit_date, type: DATE}
+    - {name: form, type: VARCHAR, description: "The form's code in form_codes (form1 to form8), or its own name when not listed there."}
     - {name: subjectname, type: VARCHAR, gsm: subject_nsv}
     - {name: visnam, type: VARCHAR}
-    - {name: form, type: VARCHAR}
-    - {name: visit_date, type: DATE}
-    - {name: data_entry_lag, type: INTEGER}
+    - {name: form_domain, type: VARCHAR, internal: true, description: "The form (AE, DM, DS, EX, IE, LB, PK, RS, VISIT, VS), as in visit_forms and Raw_DATACHG's form_domain (kept for checks; not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -25,11 +29,13 @@ steps:
         INSERT INTO raw_dataent BY NAME
         SELECT
           ev.study_id AS studyid,
+          CAST(ev.event_dt - ev.activity_dt AS INTEGER) AS data_entry_lag,
+          ev.activity_dt AS visit_date,
+          coalesce(fc.gsm_form, ev.form) AS form,
           ev.subjid || '-XXXX' AS subjectname,
           ev.visnam,
-          ev.form,
-          ev.activity_dt AS visit_date,
-          CAST(ev.event_dt - ev.activity_dt AS INTEGER) AS data_entry_lag,
+          ev.form AS form_domain,
           ev.event_id,
           ev.event_dt AS entered_dt
         FROM ev
+        LEFT JOIN form_codes fc ON fc.code_form = ev.form

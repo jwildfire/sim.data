@@ -22,6 +22,7 @@
 "Raw_ENROLL","enroll_dt","Date"
 "Raw_ENROLL","enrollyn","character"
 "Raw_ENROLL","invid","character"
+"Raw_ENROLL","sfreas","character"
 "Raw_ENROLL","studyid","character"
 "Raw_ENROLL","subjectid","character"
 "Raw_ENROLL","subjid","character"

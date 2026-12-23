@@ -189,16 +189,16 @@ test_that("visit forms are entered, changed and queried like the adverse event f
   for (nm in names(whole)) {
     w <- whole[[nm]]
     de <- w$raw_dataent
-    visit_forms <- setdiff(unique(de$form), "AE")
+    visit_forms <- setdiff(unique(de$form_domain), "AE")
     expect_true(all(c("VISIT", "VS", "LB") %in% visit_forms), info = nm)
     # Every entered form, visit form or not, has its data change rows.
     parent <- sub("/[^/]+$", "", w$raw_datachg$event_id)
     expect_true(all(de$event_id %in% parent), info = nm)
-    expect_true(any(w$raw_datachg$form %in% visit_forms), info = nm)
+    expect_true(any(w$raw_datachg$form_domain %in% visit_forms), info = nm)
     expect_true(any(w$raw_query$form %in% visit_forms), info = nm)
     expect_true(any(w$raw_query$form == "AE"), info = nm)
     # Each visit record has its VISIT form, entered the same day as the row.
-    key_de <- paste(de$subjectname, de$visnam, de$form, de$entered_dt)
+    key_de <- paste(de$subjectname, de$visnam, de$form_domain, de$entered_dt)
     v <- w$raw_visit
     nsv <- w$raw_subj$subject_nsv[match(v$subjid, w$raw_subj$subjid)]
     expect_true(all(paste(nsv, v$foldername, "VISIT", v$entered_dt) %in% key_de), info = nm)

@@ -7,7 +7,10 @@ meta:
     has a deviation with chance pd_rate, so pd_rate is the expected number
     per 30 days; its term is drawn from pd_terms. A participant enrolled despite a failed eligibility
     criterion (ie_failed_n) also gets, with chance 0.5, a deviation for that
-    criterion dated the enrollment day.
+    criterion dated the enrollment day. With chance 0.4 * pd_rate (0.1 at
+    the default), the participant was randomized in the wrong stratum: a
+    Stratification error deviation dated the randomization day, which is
+    the enrollment day.
   Reads: [ev, ie_criteria, pd_terms]
   Appends: []
   Calls: [raw_pd]
@@ -47,3 +50,18 @@ steps:
                   || c.ietest
            FROM ie_criteria c WHERE c.crit_n = ev.ie_failed_n)
         entry_lag: "u_int(ev.event_id, 'entry_lag', 7, 60)"
+  - name: sim.data::Call
+    output: stratification_deviation
+    params:
+      workflow: raw_pd
+      as: pd
+      key: "'stratification'"
+      where: "u(ev.event_id, 'stratification_error') < 0.4 * ev.pd_rate"
+      with:
+        event_dt: ev.enroll_dt
+        pd_category: "'Stratification error'"
+        pd_description: >-
+          CASE WHEN u(ev.event_id, 'stratification_term') < 0.5
+               THEN 'Randomized in the wrong stratum: stratification factor entered incorrectly'
+               ELSE 'Randomized in the wrong stratum: stratification factor not checked against the source' END
+        entry_lag: "u_int(ev.event_id, 'stratification_entry_lag', 7, 60)"

@@ -7,7 +7,9 @@ meta:
     the reason (Death, Withdrew Consent, Lost to Follow-Up, or Study
     Terminated by Sponsor for a participant still on study when the study
     ends) otherwise. It is entered no earlier than the participant's end of
-    treatment record.
+    treatment record. Columns in gsm.datasim's order; the last day on study
+    (compdt) is an internal column (in ds_table(), not in snapshots), since
+    gsm.datasim's table has none.
   Reads: [ev, raw_sdrgcomp]
   Appends: [raw_studcomp]
   Calls: []
@@ -16,12 +18,12 @@ table:
   gsm: Raw_STUDCOMP
   columns:
     - {name: studyid, type: VARCHAR}
-    - {name: invid, type: VARCHAR}
-    - {name: subjid, type: VARCHAR}
     - {name: compyn, type: VARCHAR}
     - {name: compreas, type: VARCHAR}
-    - {name: compdt, type: DATE, description: Last day on study.}
     - {name: mincreated_dts, type: TIMESTAMP}
+    - {name: subjid, type: VARCHAR}
+    - {name: invid, type: VARCHAR}
+    - {name: compdt, type: DATE, internal: true, description: "Last day on study (not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows

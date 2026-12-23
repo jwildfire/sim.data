@@ -16,7 +16,7 @@ test_that("the default run makes sane row counts", {
   # About ae_rate (0.5) per 30 days for about 6.5 months per enrolled participant.
   expect_gt(n[["raw_ae"]], enrolled * 1.5)
   expect_lt(n[["raw_ae"]], enrolled * 6)
-  expect_equal(sum(all_rows$raw_dataent$form == "AE"), n[["raw_ae"]])
+  expect_equal(sum(all_rows$raw_dataent$form_domain == "AE"), n[["raw_ae"]])
   expect_gt(n[["raw_conmeds"]], 0)
   expect_output(print(run), "events")
 })

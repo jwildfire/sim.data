@@ -2,9 +2,12 @@ meta:
   Type: leaf
   ID: raw_pd
   Description: >-
-    One protocol deviation (Raw_PD) with its category and description.
-    Deviations of the inclusion or exclusion criteria are always deemed
-    important; others with chance 0.5.
+    One protocol deviation (Raw_PD) with its category and term. Deviations
+    of the inclusion or exclusion criteria are always deemed important;
+    others with chance 0.5. The description is gsm.datasim's one value,
+    'Inclusion/Exclusion description', for every deviation, as gsm.datasim
+    writes it; the deviation's own term is the internal column
+    deviation_term.
   Reads: [ev]
   Appends: [raw_pd]
   Calls: []
@@ -16,8 +19,9 @@ table:
     - {name: subjectenrollmentnumber, type: VARCHAR, gsm: subjid}
     - {name: deemedimportant, type: VARCHAR}
     - {name: crocategory, type: VARCHAR, gsm: dvdecod}
-    - {name: description, type: VARCHAR, gsm: dvterm}
+    - {name: description, type: VARCHAR, gsm: dvterm, description: "'Inclusion/Exclusion description', gsm.datasim's one value, for every deviation."}
     - {name: deviationdate, type: TIMESTAMP, gsm: dvdtm}
+    - {name: deviation_term, type: VARCHAR, internal: true, description: "The deviation's own term, from pd_terms or the criterion it cites (kept for checks; not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -31,8 +35,9 @@ steps:
                WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'
                ELSE 'No' END AS deemedimportant,
           ev.pd_category AS crocategory,
-          ev.pd_description AS description,
+          'Inclusion/Exclusion description' AS description,
           CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,
+          ev.pd_description AS deviation_term,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev
