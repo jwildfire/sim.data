@@ -7,9 +7,15 @@ gsm_schema_read <- function(path) {
   jsonlite::read_json(path, simplifyVector = FALSE)
 }
 
-# The default study, seeds 1 and 2, each at a mid-study date and at its last
+# The seeds the fixture's reference was built from (seeds 1 to 20), so both
+# sides pool the same number of studies.
+gsm_schema_seeds <- function(schema) {
+  as.integer(unlist(schema$design$seeds))
+}
+
+# The default study, for each seed, at a mid-study date and at its last
 # entry date (a snapshot that holds every row).
-gsm_schema_snapshots <- function(seeds = c(1L, 2L), mid = "2024-06-30") {
+gsm_schema_snapshots <- function(seeds = 1:20, mid = "2024-06-30") {
   out <- list()
   for (seed in seeds) {
     run <- ds_run(list(), seed = seed)

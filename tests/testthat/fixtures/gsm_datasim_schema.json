@@ -1,5 +1,5 @@
 {
-  "note": "Schema facts of the raw tables gsm.datasim writes, derived from gsm.datasim 2.2.0.9000 at commit 284398e of its dev branch (Apache License). Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default participants, sites, snapshots and interval, every raw domain of get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 and 2 (set.seed before each study), every snapshot. Types are R classes. 'missing' is true when any value is NA in any snapshot or seed. A character or logical column is coded (values listed, the union over every snapshot and seed) when it has at most 12 distinct non-missing values, is not a key, a date or a person or place name, and its table has more than one row in a snapshot (the values of a one-row study table are single draws, not a value set). 'references' names the column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of an id-like column in every snapshot; 'key' marks a column so referenced. No data rows.",
+  "note": "Schema facts of the raw tables gsm.datasim writes, derived from gsm.datasim 2.2.0.9000 at commit 284398e of its dev branch (Apache License). Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default participants, sites, snapshots and interval, every raw domain of get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 to 20 (set.seed before each study), every snapshot. Types are R classes. 'missing' is true when any value is NA in any snapshot or seed. A character or logical column is coded (values listed, the union over every snapshot and seed) when it is not a key, a date or a free-text column ( pi_first_name, pi_last_name, city, state, subjectname, ietest, lbtstnam, mdrpt_nsv, mdrsoc_nsv ), its table has more than one row in a snapshot (the values of a one-row study table are single draws, not a value set), and it has at most 12 distinct non-missing values or is one of Raw_IE.ietestcd, Raw_SUBJ.drv_premature_discontinuation_reason . 'references' names the column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of a column named studyid, study_id, protocol, project, subjid, subjectid, subjectenrollmentnumber, subjectname, invid, site_id, edc_site_id in every snapshot; 'key' marks a column so referenced. No data rows.",
   "reference": {
     "package": "gsm.datasim",
     "version": "2.2.0.9000",
@@ -15,7 +15,25 @@
     "interval": "1 month",
     "seeds": [
       1,
-      2
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
     ],
     "domains": [
       "STUDY",
@@ -56,12 +74,40 @@
       "character",
       "logical"
     ],
-    "max_distinct": 12
+    "max_distinct": 12,
+    "free_text": [
+      "pi_first_name",
+      "pi_last_name",
+      "city",
+      "state",
+      "subjectname",
+      "ietest",
+      "lbtstnam",
+      "mdrpt_nsv",
+      "mdrsoc_nsv"
+    ],
+    "coded_always": [
+      "Raw_IE.ietestcd",
+      "Raw_SUBJ.drv_premature_discontinuation_reason"
+    ],
+    "key_columns": [
+      "studyid",
+      "study_id",
+      "protocol",
+      "project",
+      "subjid",
+      "subjectid",
+      "subjectenrollmentnumber",
+      "subjectname",
+      "invid",
+      "site_id",
+      "edc_site_id"
+    ]
   },
   "tables": {
     "Raw_AE": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -208,8 +254,8 @@
       ]
     },
     "Raw_AntiCancer": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -254,8 +300,8 @@
       ]
     },
     "Raw_BURDEN": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -278,8 +324,8 @@
       ]
     },
     "Raw_Baseline": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -313,8 +359,8 @@
       ]
     },
     "Raw_Consents": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -368,8 +414,8 @@
       ]
     },
     "Raw_DATACHG": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -449,8 +495,8 @@
       ]
     },
     "Raw_DATAENT": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -524,8 +570,8 @@
       ]
     },
     "Raw_Death": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -566,14 +612,15 @@
             "Adverse Event",
             "Disease Recurrence",
             "Not related to disease",
-            "Progressive Disease"
+            "Progressive Disease",
+            "Related to long-term follow-up and not related to study drug"
           ]
         }
       ]
     },
     "Raw_ENROLL": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -661,8 +708,8 @@
       ]
     },
     "Raw_IE": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -700,7 +747,30 @@
           "name": "ietestcd",
           "position": 4,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "excl1",
+            "excl10",
+            "excl2",
+            "excl3",
+            "excl4",
+            "excl5",
+            "excl6",
+            "excl7",
+            "excl8",
+            "excl9",
+            "incl1",
+            "incl10",
+            "incl2",
+            "incl3",
+            "incl4",
+            "incl5",
+            "incl6",
+            "incl7",
+            "incl8",
+            "incl9"
+          ]
         },
         {
           "name": "ietest",
@@ -733,8 +803,8 @@
       ]
     },
     "Raw_LB": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -752,7 +822,16 @@
           "name": "toxgrg_nsv",
           "position": 2,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
         },
         {
           "name": "lb_dt",
@@ -814,8 +893,8 @@
       ]
     },
     "Raw_OverallResponse": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -833,7 +912,11 @@
           "name": "foldername",
           "position": 2,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "final response"
+          ]
         },
         {
           "name": "ovrlresp",
@@ -869,8 +952,8 @@
       ]
     },
     "Raw_PD": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -941,8 +1024,8 @@
       ]
     },
     "Raw_PK": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -995,7 +1078,18 @@
           "name": "foldername",
           "position": 5,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
         },
         {
           "name": "pkdat",
@@ -1007,8 +1101,8 @@
       ]
     },
     "Raw_QUERY": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1077,8 +1171,8 @@
       ]
     },
     "Raw_Randomization": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1144,8 +1238,8 @@
       ]
     },
     "Raw_SDRGCOMP": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1198,8 +1292,8 @@
       ]
     },
     "Raw_SDRWORKLOAD": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1257,8 +1351,8 @@
       ]
     },
     "Raw_SITE": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1337,8 +1431,8 @@
       ]
     },
     "Raw_STUDCOMP": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1371,6 +1465,7 @@
           "coded": true,
           "values": [
             "",
+            "Death",
             "Lost to Follow-Up",
             "Physician Decision",
             "Withdrew Consent"
@@ -1407,8 +1502,8 @@
       ]
     },
     "Raw_STUDY": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": true,
       "columns": [
@@ -1511,8 +1606,8 @@
       ]
     },
     "Raw_SUBJ": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1618,16 +1713,43 @@
           "coded": true,
           "values": [
             "Adverse Event",
+            "Adverse Event, Lack of Efficacy",
+            "Adverse Event, Progressive Disease",
+            "Adverse Event, Protocol Deviation",
+            "Adverse Event, Withdrawal by Subject",
             "Lack of Efficacy",
+            "Lack of Efficacy, Lost to Follow-up",
+            "Lack of Efficacy, Physician Decision",
+            "Lack of Efficacy, Progressive Disease",
+            "Lack of Efficacy, Protocol Deviation",
             "Lost to Follow-up",
+            "Lost to Follow-up, Adverse Event",
+            "Lost to Follow-up, Lack of Efficacy",
+            "Lost to Follow-up, Physician Decision",
+            "Lost to Follow-up, Progressive Disease",
+            "Lost to Follow-up, Protocol Deviation",
             "Lost to Follow-up, Withdrawal by Subject",
             "Physician Decision",
+            "Physician Decision, Adverse Event",
+            "Physician Decision, Lack of Efficacy",
+            "Physician Decision, Progressive Disease",
+            "Physician Decision, Protocol Deviation",
+            "Physician Decision, Withdrawal by Subject",
             "Progressive Disease",
+            "Progressive Disease, Lack of Efficacy",
+            "Progressive Disease, Lost to Follow-up",
+            "Progressive Disease, Physician Decision",
+            "Progressive Disease, Protocol Deviation",
             "Protocol Deviation",
+            "Protocol Deviation, Adverse Event",
+            "Protocol Deviation, Lack of Efficacy",
+            "Protocol Deviation, Progressive Disease",
+            "Protocol Deviation, Withdrawal by Subject",
             "Withdrawal by Subject",
             "Withdrawal by Subject, Adverse Event",
             "Withdrawal by Subject, Lost to Follow-up",
-            "Withdrawal by Subject, Physician Decision"
+            "Withdrawal by Subject, Physician Decision",
+            "Withdrawal by Subject, Progressive Disease"
           ]
         },
         {
@@ -1862,8 +1984,8 @@
       ]
     },
     "Raw_VISIT": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -1888,13 +2010,35 @@
           "name": "foldername",
           "position": 3,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
         },
         {
           "name": "instancename",
           "position": 4,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
         },
         {
           "name": "subjid",
@@ -1919,8 +2063,8 @@
       ]
     },
     "Raw_VS": {
-      "seen_in": 10,
-      "of_runs": 10,
+      "seen_in": 100,
+      "of_runs": 100,
       "layouts": 1,
       "one_row_per_study": false,
       "columns": [
@@ -2014,7 +2158,18 @@
           "name": "foldername",
           "position": 13,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
         }
       ]
     }

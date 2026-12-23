@@ -3,12 +3,12 @@
 #
 # The schema is tests/testthat/fixtures/gsm_datasim_schema.json (made by
 # tools/gsm-schema-build.R from gsm.datasim; its note says how). This check
-# runs sim.data's default study with seeds 1 and 2, takes a mid-study
-# snapshot (2024-06-30) and a final one (the last entry date, which holds
-# every row) of each, and compares them with the schema: tables, column
-# names, order and R types, missing values where the reference has none,
-# coded value sets (equal sets over both seeds and both snapshots), date
-# formats and key columns.
+# runs sim.data's default study with the seeds the reference was built from
+# (1 to 20), takes a mid-study snapshot (2024-06-30) and a final one (the
+# last entry date, which holds every row) of each, and compares them with
+# the schema: tables, column names, order and R types, missing values where
+# the reference has none, coded value sets (equal sets, the union over every
+# seed and snapshot), date formats and key columns.
 #
 # It prints one line per difference, grouped by table, then the tables
 # sim.data makes that the reference does not, then "N differences". It exits
@@ -33,7 +33,7 @@ source(file.path("tests", "testthat", "helper-gsm-schema.R"))
 schema <- gsm_schema_read(file.path("tests", "testthat", "fixtures", "gsm_datasim_schema.json"))
 cat("Reference:", schema$reference$package, schema$reference$version,
     "at", schema$reference$commit, "\n")
-snaps <- gsm_schema_snapshots()
+snaps <- gsm_schema_snapshots(gsm_schema_seeds(schema))
 cat("sim.data snapshots:", paste(names(snaps), collapse = "; "), "\n\n")
 res <- gsm_schema_compare(schema, snaps)
 

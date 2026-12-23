@@ -233,6 +233,7 @@ death_cols <- function(ev) {
   ev$enroll_dt <- ev$event_dt - 100L
   ev$first_dose_dt <- ev$event_dt - 95L
   ev$study_end_dt <- as.Date("2024-12-31")
+  ev$sae_late_prob <- 0.5
   ev
 }
 

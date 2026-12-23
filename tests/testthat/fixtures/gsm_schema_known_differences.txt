@@ -1,6 +1,7 @@
-Raw_Death: column deathcls values differ: missing 'Disease Recurrence', 'Not related to disease', 'Progressive Disease'; not in the reference 'Related to long-term follow-up and not related to study drug'
-Raw_STUDCOMP: column compreas values differ: missing 'Physician Decision'; not in the reference 'Death', 'Study Terminated by Sponsor'
-Raw_SUBJ: column drv_ae_medra_coded_terms values differ: missing 'Cardiac arrest', 'Sepsis'; not in the reference 'Pneumonia'
+Raw_OverallResponse: column foldername values differ: missing 'final response'; not in the reference 'End of Treatment', 'VISIT 3', 'VISIT 5'
+Raw_PK: column foldername values differ: missing 'End of Treatment', 'Follow-up', 'Screening', 'VISIT 2', 'VISIT 3', 'VISIT 4', 'VISIT 5'
+Raw_STUDCOMP: column compreas values differ: missing 'Physician Decision'; not in the reference 'Study Terminated by Sponsor'
+Raw_SUBJ: column drv_ae_medra_coded_terms values differ: missing 'Cardiac arrest'; not in the reference 'Febrile neutropenia', 'Pneumonia'
 Raw_SUBJ: column drv_drg_completion values differ: missing 'Potential No'
-Raw_SUBJ: column drv_ip_nonstarter_status values differ: missing 'Potential Non-Starter within window'
-Raw_SUBJ: column drv_premature_discontinuation_reason values differ: missing 'Adverse Event', 'Lack of Efficacy', 'Lost to Follow-up, Withdrawal by Subject', 'Physician Decision', 'Progressive Disease', 'Protocol Deviation', 'Withdrawal by Subject, Adverse Event', 'Withdrawal by Subject, Lost to Follow-up' and 1 more
+Raw_SUBJ: column drv_premature_death_status values differ: not in the reference 'Premature Death (31-90 days)'
+Raw_SUBJ: column drv_premature_discontinuation_reason values differ: missing 'Adverse Event, Lack of Efficacy', 'Adverse Event, Progressive Disease', 'Adverse Event, Protocol Deviation', 'Adverse Event, Withdrawal by Subject', 'Lack of Efficacy', 'Lack of Efficacy, Lost to Follow-up', 'Lack of Efficacy, Physician Decision', 'Lack of Efficacy, Progressive Disease' and 26 more

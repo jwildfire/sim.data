@@ -4,8 +4,10 @@
 # order and types, missing values, coded value sets, date formats, keys)
 # derived from gsm.datasim's dev branch by tools/gsm-schema-build.R; see its
 # note and NOTICE. This test needs no gsm package: it runs sim.data's default
-# study (seeds 1 and 2, a mid-study and a final snapshot) and compares it
-# with that file, as tools/gsm-schema-check.R does.
+# study over the same seeds as the reference (1 to 20, each with a mid-study
+# and a final snapshot) and compares it with that file, as
+# tools/gsm-schema-check.R does. Coded value sets are compared as the union
+# over all of them, so a rare value does not hang on one seed.
 #
 # Differences that remain are listed, one per line, in
 # fixtures/gsm_schema_known_differences.txt. The test fails when a
@@ -17,7 +19,7 @@ test_that("the raw tables match the gsm.datasim schema, apart from the known dif
   schema <- gsm_schema_read(test_path("fixtures", "gsm_datasim_schema.json"))
   known <- readLines(test_path("fixtures", "gsm_schema_known_differences.txt"), warn = FALSE)
   known <- known[nzchar(known)]
-  res <- gsm_schema_compare(schema, gsm_schema_snapshots())
+  res <- gsm_schema_compare(schema, gsm_schema_snapshots(gsm_schema_seeds(schema)))
 
   new <- setdiff(res$differences, known)
   gone <- setdiff(known, res$differences)

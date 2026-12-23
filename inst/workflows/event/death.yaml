@@ -7,7 +7,7 @@ meta:
     (grade 5, serious, a term kept for fatal events) that began up to 14
     days before and ended on the day of death, and the data entry of its
     form, filed under the participant's latest visit on or before onset.
-  Reads: [ae_terms, ev, raw_death, raw_visit, visit_plan]
+  Reads: [ae_terms, ev, raw_ae, raw_death, raw_visit, visit_plan]
   Appends: []
   Calls: [data_entry, raw_ae, raw_death]
 steps:
@@ -17,7 +17,8 @@ steps:
       workflow: raw_death
   # The fatal adverse event and its form entry share their draws: the entry
   # names the event's id (the death's id, then /ae:fatal) to draw the same
-  # onset and entry lag.
+  # onset, and is entered with the adverse event record. A fatal adverse
+  # event is serious, so it is entered sae_entry_lag days after onset.
   - name: sim.data::Call
     output: fatal_adverse_event
     params:
@@ -36,6 +37,9 @@ steps:
            WHERE t.fatal_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.fatal_n) FROM ae_terms t2)))
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)
+        sae_entry_lag: >-
+          CASE WHEN u(ev.event_id, 'sae_late') < ev.sae_late_prob THEN u_int(ev.event_id, 'sae_entry_lag', 2, 5)
+               ELSE u_int(ev.event_id, 'sae_entry_lag', 0, 1) END
   - name: sim.data::Call
     output: fatal_ae_entry
     params:
@@ -56,8 +60,4 @@ steps:
         activity_dt: >-
           greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
                    ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))
-        event_dt: >-
-          greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
-                   ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))
-          + CAST(floor(u(ev.parent_id || '/ae:fatal', 'entry_lag')
-                       * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)
+        event_dt: "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id || '/ae:fatal')"

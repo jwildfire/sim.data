@@ -4,7 +4,7 @@
 # It generates gsm.datasim's default longitudinal study (the defaults of
 # create_longitudinal_study(): participants, sites, snapshots and interval)
 # with every raw domain of its registry (get_domain_registry()) plus the core
-# domains it always adds, for seeds 1 and 2, and records schema facts only:
+# domains it always adds, for seeds 1 to 20, and records schema facts only:
 #
 #   - every raw table it writes, and the snapshots and seeds it appears in;
 #   - every column's name, position and R class;
@@ -13,16 +13,30 @@
 #   - the format of dates and date-times (an R class, or a pattern for text);
 #   - key columns: which table and column each one points to.
 #
+# Twenty seeds, not two: one study draws some rare values only now and then
+# (a death cause, a disposition), so the value set of a coded column is its
+# union over many studies. Every coded column but one is saturated well
+# before seed 20 (the same set over seeds 1 to 10 as over 1 to 20 and 21 to
+# 40); the exception, Raw_SUBJ drv_premature_discontinuation_reason, holds
+# comma-joined combinations of reasons and keeps growing.
+#
 # No data rows are written. The fixture records the reference's commit and
 # version, read from the installed package's description (or, for a package
 # installed from a local clone, from GSM_DATASIM_COMMIT).
 #
-# Coded columns: a character or logical column is coded when, over every
-# snapshot and seed, it has at most 12 distinct non-missing values, it is
-# not a key column, it does not hold dates, it is not a person or place
-# name (columns named *name*, city, state), and its table has more than one
-# row in some snapshot (Raw_STUDY has one row, so its values are two draws,
-# not a value set). Numeric columns are not treated as coded.
+# Keys: a column named in key_columns below whose values, in every run, are
+# among the values of a column of Raw_STUDY, Raw_SITE or Raw_SUBJ that is
+# unique there. Only such columns, and the columns they point to, count as
+# keys.
+#
+# Coded columns: a character or logical column is coded when it is not a key
+# and does not hold dates, it is not one of the free-text columns in
+# free_text below (person and place names, criterion and test names, and
+# adverse event terms), its table has more than one row in some snapshot
+# (Raw_STUDY has one row, so its values are single draws, not a value set),
+# and over every snapshot and seed it has at most 12 distinct non-missing
+# values or is listed in coded_always below. Numeric columns are not treated
+# as coded.
 #
 # Needs gsm.datasim (and its dependencies) installed. Not run in CI.
 #
@@ -38,8 +52,23 @@ args <- commandArgs(trailingOnly = TRUE)
 out_path <- if (length(args)) args[[1]] else
   file.path("tests", "testthat", "fixtures", "gsm_datasim_schema.json")
 
-seeds <- c(1L, 2L)
+seeds <- 1:20
 max_coded <- 12L
+# Columns that may point to a key (checked against the key's values below).
+key_columns <- c(
+  "studyid", "study_id", "protocol", "project", "subjid", "subjectid",
+  "subjectenrollmentnumber", "subjectname", "invid", "site_id", "edc_site_id"
+)
+# Free text, never coded: person and place names, criterion and test names,
+# and adverse event terms.
+free_text <- c(
+  "pi_first_name", "pi_last_name", "city", "state", "subjectname",
+  "ietest", "lbtstnam", "mdrpt_nsv", "mdrsoc_nsv"
+)
+# Coded although they have more than max_coded values: the 20 eligibility
+# criterion codes, and the reasons for premature discontinuation (single
+# reasons and their combinations).
+coded_always <- c("Raw_IE.ietestcd", "Raw_SUBJ.drv_premature_discontinuation_reason")
 fm <- formals(gsm.datasim::create_longitudinal_study)
 design <- list(
   participants = eval(fm$participants),
@@ -152,12 +181,10 @@ for (kt in key_tables) {
     if (uniq) candidates[[paste(kt, cn, sep = ".")]] <- list(table = kt, column = cn)
   }
 }
-# A key column holds an id-like name (id, nsv, num, number, protocol, project,
-# subject) and its
-# values, in every run, are among one candidate key's values in the same run.
-id_like <- function(cn) grepl("(id|nsv|num|number|protocol|project|subject)", cn, ignore.case = TRUE)
+# A key column is named in key_columns and its values, in every run, are
+# among one candidate key's values in the same run.
 find_ref <- function(tb, cn) {
-  if (!id_like(cn)) return(NULL)
+  if (!cn %in% key_columns) return(NULL)
   hits <- list()
   for (k in candidates) {
     if (k$table == tb && k$column == cn) next
@@ -183,8 +210,6 @@ find_ref <- function(tb, cn) {
   hits <- hits[order(match(vapply(hits, `[[`, "", "table"), order_t))]
   list(table = hits[[1]]$table, column = hits[[1]]$column)
 }
-
-name_like <- function(cn) grepl("(name|^city$|^state$)", cn, ignore.case = TRUE)
 
 # Which key each column points to, and which candidate keys are pointed to.
 refs <- list()
@@ -225,7 +250,8 @@ for (tb in tables) {
     if (is_key_self) entry$key <- TRUE
     distinct <- sort_c(unique(v[!is.na(v)]))
     if (any(cls %in% c("character", "logical", "factor")) && is.null(fmt) && is.null(ref_k) &&
-        !is_key_self && !id_like(cn) && !name_like(cn) && length(distinct) <= max_coded &&
+        !is_key_self && !cn %in% free_text &&
+        (length(distinct) <= max_coded || paste(tb, cn, sep = ".") %in% coded_always) &&
         length(distinct) > 0 && inf$max_rows > 1) {
       entry$coded <- TRUE
       entry$values <- as.list(distinct)
@@ -249,15 +275,18 @@ note <- paste(
   ref$version, "at commit", ref$commit, "of its dev branch (Apache License).",
   "Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default",
   "participants, sites, snapshots and interval, every raw domain of",
-  "get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 and 2 (set.seed",
-  "before each study), every snapshot. Types are R classes. 'missing' is true when",
-  "any value is NA in any snapshot or seed. A character or logical column is coded",
-  "(values listed, the union over every snapshot and seed) when it has at most",
-  max_coded, "distinct non-missing values, is not a key, a date or a person or",
-  "place name, and its table has more than one row in a snapshot (the values of a",
-  "one-row study table are single draws, not a value set). 'references' names the",
-  "column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of an",
-  "id-like column in every snapshot; 'key' marks a column so referenced. No data rows."
+  "get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds", min(seeds), "to",
+  max(seeds), "(set.seed before each study), every snapshot. Types are R classes.",
+  "'missing' is true when any value is NA in any snapshot or seed. A character or",
+  "logical column is coded (values listed, the union over every snapshot and seed)",
+  "when it is not a key, a date or a free-text column (",
+  paste(free_text, collapse = ", "), "), its table has more than one row in a",
+  "snapshot (the values of a one-row study table are single draws, not a value",
+  "set), and it has at most", max_coded, "distinct non-missing values or is one of",
+  paste(coded_always, collapse = ", "), ". 'references' names the column of",
+  "Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of a column named",
+  paste(key_columns, collapse = ", "), "in every snapshot; 'key' marks a column so",
+  "referenced. No data rows."
 )
 
 out <- list(
@@ -265,7 +294,9 @@ out <- list(
   reference = ref,
   design = c(design, list(seeds = as.list(seeds), domains = as.list(domains),
                           snapshot_dates = as.list(unique(vapply(runs, `[[`, "", "snapshot"))))),
-  coded_rule = list(types = list("character", "logical"), max_distinct = max_coded),
+  coded_rule = list(types = list("character", "logical"), max_distinct = max_coded,
+                    free_text = as.list(free_text), coded_always = as.list(coded_always),
+                    key_columns = as.list(key_columns)),
   tables = schema
 )
 jsonlite::write_json(out, out_path, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")

@@ -151,21 +151,26 @@ test_that("visit values follow the declared lists", {
   expect_true(all(visit$foldername %in% plan$visnam))
   expect_equal(visit$foldername, visit$instancename)
   expect_equal(visit$invid, subj$invid[match(visit$subjid, subj$subjid)])
-  expect_true(all(lb$toxgrg_nsv %in% as.character(0:4)))
-  expect_gt(mean(lb$toxgrg_nsv == "0"), 0.9)
-  expect_gt(sum(lb$toxgrg_nsv != "0"), 0)
+  # A test with no grading scale has a blank grade; every other test 0 to 4.
+  graded <- lb$lbtstnam %in% lab_tests$lbtstnam[lab_tests$lb_graded]
+  expect_true(all(lb$toxgrg_nsv[!graded] == ""))
+  expect_true(all(lb$toxgrg_nsv[graded] %in% as.character(0:4)))
+  expect_gt(sum(!graded), 0)
+  expect_gt(mean(lb$toxgrg_nsv[graded] == "0"), 0.9)
+  expect_gt(sum(lb$toxgrg_nsv[graded] != "0"), 0)
   expect_false(anyNA(lb$rptresn))
-  # A measured test: grade 0 inside the normal range, graded outside it.
+  # A measured graded test: grade 0 inside the normal range, graded outside it.
   measured <- lb$lbtstnam %in% lab_tests$lbtstnam[is.na(lab_tests$lb_from)]
   g0 <- lb$toxgrg_nsv == "0"
-  m0 <- measured & g0
-  m1 <- measured & !g0
+  m0 <- graded & measured & g0
+  m1 <- graded & measured & !g0
   expect_true(all(lb$rptresn[m0] >= lb$lbnrlo[m0] - 1e-9 & lb$rptresn[m0] <= lb$lbnrhi[m0] + 1e-9))
   expect_true(all(lb$rptresn[m1] > lb$lbnrhi[m1] | lb$rptresn[m1] < lb$lbnrlo[m1]))
-  # A derived test is graded exactly when it lies beyond its abnormal side.
+  # A derived graded test is graded exactly when it lies beyond its abnormal side.
   side <- lab_tests$lb_side[match(lb$lbtstnam, lab_tests$lbtstnam)]
   beyond <- ifelse(side == "L", lb$rptresn < lb$lbnrlo, lb$rptresn > lb$lbnrhi)
-  expect_equal(!g0[!measured], beyond[!measured])
+  dg <- graded & !measured
+  expect_equal(!g0[dg], beyond[dg])
   expect_true(all(lb$rptresn > 0))
   expect_true(all(lb$lbtstnam %in% lab_tests$lbtstnam))
   expect_true(all(vs$vsperf_std %in% c("Y", "N")))

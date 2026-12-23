@@ -64,6 +64,15 @@ test_that("adverse event outcome, death, relatedness and late flag follow the ev
   expect_true(all(is.na(ae$drv_sae_late_flag[!ser])))
   expect_equal(ae$drv_sae_late_flag[ser], ifelse(lag[ser] > 1, "Y", "N"))
   expect_setequal(unique(ae$drv_sae_late_flag[ser]), c("N", "Y"))
+  # Serious events are entered within 5 days, mostly within a day; the late
+  # ones come from a minority of sites, so some sites report none late.
+  expect_true(all(lag[ser] >= 0 & lag[ser] <= 5))
+  late <- ae$drv_sae_late_flag[ser] == "Y"
+  expect_gt(mean(late), 0.05)
+  expect_lt(mean(late), 0.35)
+  late_by_site <- tapply(late, subj$invid[match(ae$subjid[ser], subj$subjid)], any)
+  expect_gt(sum(!late_by_site), 0)
+  expect_gt(sum(late_by_site), 0)
 })
 
 test_that("a snapshot shows an open adverse event as ongoing, observed to its date", {

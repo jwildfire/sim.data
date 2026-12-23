@@ -22,7 +22,7 @@ ie_violation <- function(x) {
 event_dt_of <- function(x) log$event_dt[match(x$event_id, log$event_id)]
 
 test_that("the default run makes sane row counts", {
-  expect_equal(nrow(crit), 10)
+  expect_equal(nrow(crit), 20)
   expect_equal(nrow(ie), nrow(subj) * nrow(crit))
   expect_equal(nrow(bl), nrow(subj))
   # About pd_rate (0.25) per 30 days for about 6.5 months per enrolled participant.
@@ -77,7 +77,7 @@ test_that("criteria results match the enrollment decision", {
   expect_true(all(ie$ieorres %in% c("Yes", "No")))
   expect_true(all(ie$iecat %in% c("Inclusion", "Exclusion")))
   expect_true(all(ie$tiver == "A1"))
-  expect_true(all(grepl("^INCL", ie$ietestcd) == (ie$iecat == "Inclusion")))
+  expect_true(all(grepl("^incl", ie$ietestcd) == (ie$iecat == "Inclusion")))
 })
 
 test_that("screen failure reasons follow the enrollment decision", {
@@ -117,7 +117,7 @@ test_that("deviations follow the declared lists, eligibility ones match a violat
   expect_true(all(elig$subjectenrollmentnumber %in% bad$subjid))
   b <- bad[match(elig$subjectenrollmentnumber, bad$subjid), ]
   expect_equal(elig$crocategory, paste(b$iecat, "Criteria"))
-  expect_true(all(mapply(grepl, b$ietestcd, elig$deviation_term, fixed = TRUE)))
+  expect_true(all(mapply(grepl, paste0("criterion ", b$ietestcd, " "), elig$deviation_term, fixed = TRUE)))
   expect_equal(as.Date(elig$deviationdate), subj$enrolldt[match(elig$subjectenrollmentnumber, subj$subjid)])
 })
 
@@ -164,7 +164,7 @@ test_that("screening runs over a fixture", {
     event_dt = as.Date("2024-02-01"), screen_dt = as.Date("2024-02-01"),
     end_dt = as.Date(c("2024-08-01", "2024-02-10")), enrolled = c(TRUE, FALSE),
     enroll_dt = as.Date(c("2024-02-02", NA)),
-    ie_failed_n = c(NA, 7L), site_lag_factor = 1
+    ie_failed_n = c(NA, 12L), site_lag_factor = 1
   )
   # A screen failure for another reason has no failed criterion.
   ev3 <- ev[2, ]
@@ -175,11 +175,11 @@ test_that("screening runs over a fixture", {
   r <- ds_run_workflow("screening", ev, seed = 7)
   on.exit(ds_close(r))
   x <- ds_table(r, "raw_ie")
-  expect_equal(nrow(x), 30)
+  expect_equal(nrow(x), 60)
   expect_false(any(ie_violation(x[x$subjid == "S0001", ])))
   expect_false(any(ie_violation(x[x$subjid == "S0003", ])))
   f <- x[x$subjid == "S0002", ]
-  expect_equal(f$ieorres[f$ietestcd == "EXCL02"], "Yes")
+  expect_equal(f$ieorres[f$ietestcd == "excl2"], "Yes")
   expect_true(all(x$entered_dt >= as.Date("2024-02-01")))
   b <- ds_table(r, "raw_baseline")
   expect_equal(nrow(b), 3)

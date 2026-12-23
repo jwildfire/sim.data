@@ -235,7 +235,8 @@ test_that("the default run takes seconds", {
 test_that("ds_run_workflow runs one leaf over a fixture", {
   ev <- data.frame(
     event_id = c("p1/ae:1", "p1/ae:2"), subjid = "S0001", study_id = "DS-X",
-    event_dt = as.Date(c("2024-02-01", "2024-03-01")), entry_lag = c(2L, 5L), ae_term_n = c(1L, 2L),
+    event_dt = as.Date(c("2024-02-01", "2024-03-01")), entry_lag = c(2L, 5L), sae_entry_lag = c(0L, 1L),
+    ae_term_n = c(1L, 2L),
     first_dose_dt = as.Date("2024-01-15"), end_dt = as.Date("2024-12-31"), end_reason = "completed"
   )
   r <- ds_run_workflow("raw_ae", ev, seed = 7)
@@ -243,7 +244,8 @@ test_that("ds_run_workflow runs one leaf over a fixture", {
   x <- ds_table(r, "raw_ae")
   expect_equal(nrow(x), 2)
   expect_equal(x$studyid, c("DS-X", "DS-X"))
-  expect_equal(x$entered_dt, as.Date(c("2024-02-03", "2024-03-06")))
+  # A serious event is entered sae_entry_lag days after onset, others entry_lag.
+  expect_equal(x$entered_dt, ev$event_dt + ifelse(x$aeser == "Y", ev$sae_entry_lag, ev$entry_lag))
   expect_equal(x$mdrpt_nsv, c("Headache", "Nausea"))
   expect_equal(ds_event_log(r)$event_id, ev$event_id)
 })

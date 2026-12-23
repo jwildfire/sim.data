@@ -7,8 +7,9 @@ meta:
     3 days after onset and no later than the participant's last day) and its
     data entry record. The form is filed under the visit the event began
     after: the participant's latest visit on or before onset (the Screening
-    visit for an event before any later visit).
-  Reads: [ev, raw_visit, visit_plan]
+    visit for an event before any later visit), and entered with the
+    adverse event record.
+  Reads: [ev, raw_ae, raw_visit, visit_plan]
   Appends: []
   Calls: [raw_ae, raw_conmeds, data_entry]
 steps:
@@ -24,7 +25,7 @@ steps:
       repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)"
       where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"
       with:
-        ae_entered_dt: ev.event_dt + ev.entry_lag
+        ae_entered_dt: "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)"
         event_dt: "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))"
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)
@@ -41,4 +42,4 @@ steps:
            WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid AND CAST(v.visit_dt AS DATE) <= ev.event_dt
            ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)
         activity_dt: ev.event_dt
-        event_dt: ev.event_dt + ev.entry_lag
+        event_dt: "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)"
