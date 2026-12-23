@@ -5,8 +5,8 @@ meta:
     How a site might write each adverse event term in its own words: six
     wordings per term of ae_terms, the first (word_n 1) the coded term
     itself, the last a misspelling. Every wording belongs to one term only.
-    The wordings are made up for sim.data in plain English; none comes from
-    a coding dictionary or a real record. raw_ae draws one for each event.
+    The other five were written for sim.data in plain English, without a
+    coding dictionary or any real record. raw_ae draws one for each event.
 table:
   name: ae_reported_terms
   columns:

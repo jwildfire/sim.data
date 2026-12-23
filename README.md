@@ -104,8 +104,8 @@ appends the rows and the event workflow that calls it.
 - Raw_AE also has the event as the site reported it, `aeterm`, beside the
   coded term `mdrpt_nsv`: 'joint pain' or 'athralgia' for Arthralgia. The
   wordings come from the reference table `ae_reported_terms`, six per term,
-  the coded term itself among them. They are made up for sim.data, not taken
-  from a coding dictionary or a real record. The coded term is the true event,
+  the coded term itself among them. The other five were written for sim.data,
+  without a coding dictionary or any real record. The coded term is the true event,
   and every wording belongs to one coded term, so the coding can be checked.
 - Two columns say when a participant finished: `study_end_dt` in Raw_STUDCOMP,
   the last day on study, and `treatment_end_dt` in Raw_SDRGCOMP, the last day

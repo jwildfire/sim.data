@@ -23,7 +23,7 @@ meta:
     an event that is not serious. The event is also kept in the site's own
     words (aeterm), drawn from the wordings ae_reported_terms lists for its
     term: the coded term itself with chance 0.3, a misspelling with chance
-    0.05, one of four others otherwise. The wording is made up and changes
+    0.05, one of four others otherwise. The wording changes
     nothing else: mdrpt_nsv holds the coded term, the true event. aeterm is
     sim.data's own extra column, which gsm.datasim's table does not have, so
     it comes after gsm.datasim's columns.
@@ -49,7 +49,7 @@ table:
     - {name: drv_sae_late_flag, type: VARCHAR, description: "Serious event entered more than one day after onset (Y, N); blank when not serious."}
     - {name: aest_dt, type: DATE}
     - {name: aeen_dt, type: DATE, description: "End date; for an event still ongoing, the last day it was observed (the participant's last day, or the snapshot date)."}
-    - {name: aeterm, type: VARCHAR, description: "The event in the site's own words: a made-up wording of the coded term mdrpt_nsv, never blank. sim.data's own extra column; gsm.datasim's table does not have it."}
+    - {name: aeterm, type: VARCHAR, description: "The event in the site's own words: the coded term mdrpt_nsv itself or another way to say it, never blank. sim.data's own extra column; gsm.datasim's table does not have it."}
     - {name: ended_dt, type: DATE, internal: true, description: The day the event ended (resolved or the day of death); blank when still ongoing on the participant's last day.}
     - {name: aeout_ongoing, type: VARCHAR, internal: true, description: The outcome shown while the event is ongoing.}
 steps:

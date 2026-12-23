@@ -28,8 +28,9 @@ the same values as 0.3.0 everywhere else.
   `mdrpt_nsv`. For example, 'joint pain' for Arthralgia.
 - The new reference table `ae_reported_terms` lists six wordings for each of the
   13 coded terms: the coded term itself (about 3 events in 10), four others, and
-  a misspelling (about 1 in 20). The wordings are made up for sim.data. The coded
-  term stays the true event, and each wording belongs to one coded term.
+  a misspelling (about 1 in 20). The other five were written for sim.data,
+  without a coding dictionary or any real record. The coded term stays the true
+  event, and each wording belongs to one coded term.
 
 ## Checks
 
