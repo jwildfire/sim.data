@@ -1,0 +1,2022 @@
+{
+  "note": "Schema facts of the raw tables gsm.datasim writes, derived from gsm.datasim 2.2.0.9000 at commit 284398e of its dev branch (Apache License). Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default participants, sites, snapshots and interval, every raw domain of get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 and 2 (set.seed before each study), every snapshot. Types are R classes. 'missing' is true when any value is NA in any snapshot or seed. A character or logical column is coded (values listed, the union over every snapshot and seed) when it has at most 12 distinct non-missing values, is not a key, a date or a person or place name, and its table has more than one row in a snapshot (the values of a one-row study table are single draws, not a value set). 'references' names the column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of an id-like column in every snapshot; 'key' marks a column so referenced. No data rows.",
+  "reference": {
+    "package": "gsm.datasim",
+    "version": "2.2.0.9000",
+    "repository": "https://github.com/Gilead-Public/gsm.datasim",
+    "branch": "dev",
+    "commit": "284398e",
+    "license": "Apache License (>= 2)"
+  },
+  "design": {
+    "participants": 100,
+    "sites": 10,
+    "snapshots": 5,
+    "interval": "1 month",
+    "seeds": [
+      1,
+      2
+    ],
+    "domains": [
+      "STUDY",
+      "SITE",
+      "SUBJ",
+      "ENROLL",
+      "IE",
+      "VISIT",
+      "STUDCOMP",
+      "DATACHG",
+      "DATAENT",
+      "QUERY",
+      "AE",
+      "LB",
+      "PD",
+      "SDRGCOMP",
+      "Consents",
+      "Death",
+      "AntiCancer",
+      "Randomization",
+      "OverallResponse",
+      "PK",
+      "VS",
+      "Baseline",
+      "BURDEN",
+      "SDRWORKLOAD"
+    ],
+    "snapshot_dates": [
+      "2012-01-31",
+      "2012-02-29",
+      "2012-03-31",
+      "2012-04-30",
+      "2012-05-31"
+    ]
+  },
+  "coded_rule": {
+    "types": [
+      "character",
+      "logical"
+    ],
+    "max_distinct": 12
+  },
+  "tables": {
+    "Raw_AE": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "aeser",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "mdrpt_nsv",
+          "position": 4,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "mdrsoc_nsv",
+          "position": 5,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "aetoxgr",
+          "position": 6,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "aeongo",
+          "position": 7,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "aerel",
+          "position": 8,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "aeout",
+          "position": 9,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Fatal",
+            "Not Recovered/Not Resolved",
+            "Recovered/Resolved",
+            "Recovered/Resolved with Sequelae",
+            "Recovering/Resolving"
+          ]
+        },
+        {
+          "name": "aereldrv",
+          "position": 10,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "No",
+            "Yes"
+          ]
+        },
+        {
+          "name": "aesdth",
+          "position": 11,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "No",
+            "Yes"
+          ]
+        },
+        {
+          "name": "mincreated_dts",
+          "position": 12,
+          "type": "POSIXct",
+          "missing": false,
+          "tz": "UTC",
+          "format": "POSIXct"
+        },
+        {
+          "name": "drv_sae_late_flag",
+          "position": 13,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "aest_dt",
+          "position": 14,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "aeen_dt",
+          "position": 15,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        }
+      ]
+    },
+    "Raw_AntiCancer": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "cmtrt",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "OTHER CHEMOTHERAPY",
+            "RADIOTHERAPY"
+          ]
+        },
+        {
+          "name": "cmst_dt",
+          "position": 4,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        }
+      ]
+    },
+    "Raw_BURDEN": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "edc_site_id",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        },
+        {
+          "name": "active_protocol_count",
+          "position": 2,
+          "type": "integer",
+          "missing": false
+        }
+      ]
+    },
+    "Raw_Baseline": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "scan_dt",
+          "position": 3,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        }
+      ]
+    },
+    "Raw_Consents": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "cons_dt",
+          "position": 3,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "constype",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "WITHDRAWAL OF CONSENT"
+          ]
+        },
+        {
+          "name": "conscat",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "MAIN STUDY CONSENT"
+          ]
+        }
+      ]
+    },
+    "Raw_DATACHG": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "n_changes",
+          "position": 2,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "visit_date",
+          "position": 3,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "form",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "form1",
+            "form2",
+            "form3",
+            "form4",
+            "form5",
+            "form6",
+            "form7",
+            "form8"
+          ]
+        },
+        {
+          "name": "field",
+          "position": 5,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "subjectname",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subject_nsv"
+          }
+        },
+        {
+          "name": "visnam",
+          "position": 7,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
+        }
+      ]
+    },
+    "Raw_DATAENT": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "data_entry_lag",
+          "position": 2,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "visit_date",
+          "position": 3,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "form",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "form1",
+            "form2",
+            "form3",
+            "form4",
+            "form5",
+            "form6",
+            "form7",
+            "form8"
+          ]
+        },
+        {
+          "name": "subjectname",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subject_nsv"
+          }
+        },
+        {
+          "name": "visnam",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
+        }
+      ]
+    },
+    "Raw_Death": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "death_dt",
+          "position": 3,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "deathcls",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Adverse Event",
+            "Disease Recurrence",
+            "Not related to disease",
+            "Progressive Disease"
+          ]
+        }
+      ]
+    },
+    "Raw_ENROLL": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "enroll_dt",
+          "position": 2,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "sfreas",
+          "position": 3,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "Adverse event",
+            "Investigator's discretion",
+            "Lost to follow-up",
+            "Other",
+            "Outside of visit window",
+            "Withdrew consent"
+          ]
+        },
+        {
+          "name": "subjid",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "invid",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        },
+        {
+          "name": "country",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Japan",
+            "UK",
+            "US"
+          ]
+        },
+        {
+          "name": "enrollyn",
+          "position": 7,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "subjectid",
+          "position": 8,
+          "type": "character",
+          "missing": false
+        }
+      ]
+    },
+    "Raw_IE": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "tiver",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "A1"
+          ]
+        },
+        {
+          "name": "ietestcd",
+          "position": 4,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "ietest",
+          "position": 5,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "ieorres",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "No",
+            "Yes"
+          ]
+        },
+        {
+          "name": "iecat",
+          "position": 7,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Exclusion",
+            "Inclusion"
+          ]
+        }
+      ]
+    },
+    "Raw_LB": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "toxgrg_nsv",
+          "position": 2,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "lb_dt",
+          "position": 3,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "lbtstnam",
+          "position": 4,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "rptresn",
+          "position": 5,
+          "type": "numeric",
+          "missing": false
+        },
+        {
+          "name": "battrnam",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "CHEMISTRY PANEL",
+            "HEMATOLOGY&DIFFERENTIAL PANEL"
+          ]
+        },
+        {
+          "name": "subjid",
+          "position": 7,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "visnam",
+          "position": 8,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
+        }
+      ]
+    },
+    "Raw_OverallResponse": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "foldername",
+          "position": 2,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "ovrlresp",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "CR",
+            "NE",
+            "PD",
+            "PR",
+            "SD"
+          ]
+        },
+        {
+          "name": "subjid",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "rs_dt",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "format": "%Y-%m-%d"
+        }
+      ]
+    },
+    "Raw_PD": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjectenrollmentnumber",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "deemedimportant",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "No",
+            "Yes"
+          ]
+        },
+        {
+          "name": "crocategory",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Exclusion Criteria",
+            "Inclusion Criteria",
+            "Informed Consent",
+            "Missing Data",
+            "Stratification error",
+            "Study Procedures"
+          ]
+        },
+        {
+          "name": "description",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Inclusion/Exclusion description"
+          ]
+        },
+        {
+          "name": "deviationdate",
+          "position": 6,
+          "type": "POSIXct",
+          "missing": false,
+          "tz": "UTC",
+          "format": "POSIXct"
+        }
+      ]
+    },
+    "Raw_PK": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "pktpt",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Cycle 1 Day 1",
+            "Cycle 1 Day 15",
+            "Cycle 1 Day 2",
+            "Cycle 1 Day 4",
+            "Cycle 1 Day 8"
+          ]
+        },
+        {
+          "name": "pkperf",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "No",
+            "Yes"
+          ]
+        },
+        {
+          "name": "subjid",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "foldername",
+          "position": 5,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "pkdat",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "format": "%Y-%m-%d"
+        }
+      ]
+    },
+    "Raw_QUERY": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "querystatus",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Answered",
+            "Closed",
+            "Open"
+          ]
+        },
+        {
+          "name": "queryage",
+          "position": 3,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "created",
+          "position": 4,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "subjectname",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subject_nsv"
+          }
+        },
+        {
+          "name": "visnam",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "End of Treatment",
+            "Follow-up",
+            "Screening",
+            "VISIT 1",
+            "VISIT 2",
+            "VISIT 3",
+            "VISIT 4",
+            "VISIT 5"
+          ]
+        }
+      ]
+    },
+    "Raw_Randomization": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "rgmn_dt",
+          "position": 2,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "status",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Active"
+          ]
+        },
+        {
+          "name": "subjid",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "invid",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        },
+        {
+          "name": "country",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Japan",
+            "UK",
+            "US"
+          ]
+        }
+      ]
+    },
+    "Raw_SDRGCOMP": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "subjid",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "sdrgyn",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "phase",
+          "position": 4,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "mincreated_dts",
+          "position": 5,
+          "type": "POSIXct",
+          "missing": false,
+          "tz": "UTC",
+          "format": "POSIXct"
+        }
+      ]
+    },
+    "Raw_SDRWORKLOAD": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "study_id",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "site_id",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        },
+        {
+          "name": "pending_sdr_visit_count",
+          "position": 3,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "upcoming_imv_flag",
+          "position": 4,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "No",
+            "Yes"
+          ]
+        },
+        {
+          "name": "next_imv_start_date",
+          "position": 5,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "as_of_date",
+          "position": 6,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        }
+      ]
+    },
+    "Raw_SITE": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "protocol",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "pi_number",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "key": true
+        },
+        {
+          "name": "pi_first_name",
+          "position": 3,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "pi_last_name",
+          "position": 4,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "site_status",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "",
+            "Active",
+            "Closed"
+          ]
+        },
+        {
+          "name": "site_active_dt",
+          "position": 6,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "city",
+          "position": 7,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "state",
+          "position": 8,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "country",
+          "position": 9,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Japan",
+            "UK",
+            "US"
+          ]
+        }
+      ]
+    },
+    "Raw_STUDCOMP": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "compyn",
+          "position": 2,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "compreas",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "",
+            "Lost to Follow-Up",
+            "Physician Decision",
+            "Withdrew Consent"
+          ]
+        },
+        {
+          "name": "mincreated_dts",
+          "position": 4,
+          "type": "POSIXct",
+          "missing": false,
+          "tz": "UTC",
+          "format": "POSIXct"
+        },
+        {
+          "name": "subjid",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "invid",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        }
+      ]
+    },
+    "Raw_STUDY": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": true,
+      "columns": [
+        {
+          "name": "protocol_number",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "key": true
+        },
+        {
+          "name": "nickname",
+          "position": 2,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "protocol_title",
+          "position": 3,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "status",
+          "position": 4,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "num_plan_site",
+          "position": 5,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "num_plan_subj",
+          "position": 6,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "act_fpfv",
+          "position": 7,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "est_fpfv",
+          "position": 8,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "est_lplv",
+          "position": 9,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "est_lpfv",
+          "position": 10,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "db_lock_dt",
+          "position": 11,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "therapeutic_area",
+          "position": 12,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "protocol_indication",
+          "position": 13,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "phase",
+          "position": 14,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "product",
+          "position": 15,
+          "type": "character",
+          "missing": false
+        }
+      ]
+    },
+    "Raw_SUBJ": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "drv_study_disposition",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Death",
+            "Lost to Follow-Up",
+            "Ongoing",
+            "Screen Failure",
+            "Study Completion",
+            "Study Discontinuation: Other",
+            "Withdrawal by Participant"
+          ]
+        },
+        {
+          "name": "drv_enrollment_dt",
+          "position": 3,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "drv_ip_dosed",
+          "position": 4,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "drv_ip_first_dose_dt",
+          "position": 5,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "drv_enrl_first_dose_days",
+          "position": 6,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "drv_days_lapsed_since_enrl",
+          "position": 7,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "drv_ip_nonstarter_status",
+          "position": 8,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "Confirmed Non-Starter",
+            "Dosed",
+            "Potential Non-Starter outside window",
+            "Potential Non-Starter within window"
+          ]
+        },
+        {
+          "name": "drv_kit_assigned",
+          "position": 9,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "drv_treatment_discontinuation_dt",
+          "position": 10,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "drv_premature_discontinuation_reason",
+          "position": 11,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "Adverse Event",
+            "Lack of Efficacy",
+            "Lost to Follow-up",
+            "Lost to Follow-up, Withdrawal by Subject",
+            "Physician Decision",
+            "Progressive Disease",
+            "Protocol Deviation",
+            "Withdrawal by Subject",
+            "Withdrawal by Subject, Adverse Event",
+            "Withdrawal by Subject, Lost to Follow-up",
+            "Withdrawal by Subject, Physician Decision"
+          ]
+        },
+        {
+          "name": "drv_days_lapsed_enrl_discontinuation",
+          "position": 12,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "drv_drg_completion",
+          "position": 13,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "",
+            "N",
+            "Potential No",
+            "Y"
+          ]
+        },
+        {
+          "name": "drv_days_lapsed_enrl_death",
+          "position": 14,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "drv_premature_death_status",
+          "position": 15,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "Alive at 90 Days",
+            "Non-Death Study Completion <= 90 Days",
+            "Ongoing",
+            "Premature Death (1-30 days)"
+          ]
+        },
+        {
+          "name": "drv_treatment_related_death",
+          "position": 16,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "Y"
+          ]
+        },
+        {
+          "name": "drv_ae_medra_coded_terms",
+          "position": 17,
+          "type": "character",
+          "missing": true,
+          "coded": true,
+          "values": [
+            "Cardiac arrest",
+            "Sepsis"
+          ]
+        },
+        {
+          "name": "drv_last_contact_dt",
+          "position": 18,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "drv_withdrawn_dt",
+          "position": 19,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "drv_death_dt",
+          "position": 20,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "drv_ae_death_dt",
+          "position": 21,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "drv_time_on_study",
+          "position": 22,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "drv_time_on_treatment",
+          "position": 23,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "drv_sae_exposure_period",
+          "position": 24,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "rbqm_flags",
+          "position": 25,
+          "type": "character",
+          "missing": true
+        },
+        {
+          "name": "agerep",
+          "position": 26,
+          "type": "integer",
+          "missing": false
+        },
+        {
+          "name": "sex",
+          "position": 27,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "F",
+            "M"
+          ]
+        },
+        {
+          "name": "race",
+          "position": 28,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Asian",
+            "Black",
+            "Other",
+            "White"
+          ]
+        },
+        {
+          "name": "mincreated_dts",
+          "position": 29,
+          "type": "POSIXct",
+          "missing": false,
+          "tz": "UTC",
+          "format": "POSIXct"
+        },
+        {
+          "name": "invid",
+          "position": 30,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        },
+        {
+          "name": "country",
+          "position": 31,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "Japan",
+            "UK",
+            "US"
+          ]
+        },
+        {
+          "name": "subjid",
+          "position": 32,
+          "type": "character",
+          "missing": false,
+          "key": true
+        },
+        {
+          "name": "subject_nsv",
+          "position": 33,
+          "type": "character",
+          "missing": false,
+          "key": true
+        },
+        {
+          "name": "enrollyn",
+          "position": 34,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "enrolldt",
+          "position": 35,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "timeonstudy",
+          "position": 36,
+          "type": "integer",
+          "missing": true
+        },
+        {
+          "name": "firstparticipantdate",
+          "position": 37,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "firstdosedate",
+          "position": 38,
+          "type": "Date",
+          "missing": true,
+          "format": "Date"
+        },
+        {
+          "name": "timeontreatment",
+          "position": 39,
+          "type": "integer",
+          "missing": true
+        }
+      ]
+    },
+    "Raw_VISIT": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "studyid",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "visit_dt",
+          "position": 2,
+          "type": "character",
+          "missing": false,
+          "format": "%Y-%m-%d"
+        },
+        {
+          "name": "foldername",
+          "position": 3,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "instancename",
+          "position": 4,
+          "type": "character",
+          "missing": false
+        },
+        {
+          "name": "subjid",
+          "position": 5,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "invid",
+          "position": 6,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SITE",
+            "column": "pi_number"
+          }
+        }
+      ]
+    },
+    "Raw_VS": {
+      "seen_in": 10,
+      "of_runs": 10,
+      "layouts": 1,
+      "one_row_per_study": false,
+      "columns": [
+        {
+          "name": "project",
+          "position": 1,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_STUDY",
+            "column": "protocol_number"
+          }
+        },
+        {
+          "name": "vs_dt",
+          "position": 2,
+          "type": "Date",
+          "missing": false,
+          "format": "Date"
+        },
+        {
+          "name": "vsperf_std",
+          "position": 3,
+          "type": "character",
+          "missing": false,
+          "coded": true,
+          "values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "name": "weight",
+          "position": 4,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "height",
+          "position": 5,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "sysbp",
+          "position": 6,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "diabp",
+          "position": 7,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "pulse",
+          "position": 8,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "temp",
+          "position": 9,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "resp",
+          "position": 10,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "bsaentry",
+          "position": 11,
+          "type": "numeric",
+          "missing": true
+        },
+        {
+          "name": "subjid",
+          "position": 12,
+          "type": "character",
+          "missing": false,
+          "references": {
+            "table": "Raw_SUBJ",
+            "column": "subjid"
+          }
+        },
+        {
+          "name": "foldername",
+          "position": 13,
+          "type": "character",
+          "missing": false
+        }
+      ]
+    }
+  }
+}

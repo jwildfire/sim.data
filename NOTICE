@@ -19,6 +19,13 @@ license as "Apache License (>= 2)" and its LICENSE.md holds the text of the
 Apache License, Version 2.0). No code from gsm.mapping is included in this
 package, and the package neither imports nor suggests it.
 
+The schema facts in tests/testthat/fixtures/gsm_datasim_schema.json (raw
+table and column names, column order and types, coded value sets, date
+formats and key columns; no data rows) are derived from gsm.datasim
+2.2.0.9000 at commit 284398e of its dev branch (copyright Gilead Sciences,
+Apache License, Version 2.0), by running it; tools/gsm-schema-build.R says
+how. No code from gsm.datasim is included.
+
 The static site in site/ (not part of the R package) serves copies of:
 - DuckDB-Wasm 1.32.0 (copyright Stichting DuckDB Foundation, MIT License);
 - Apache Arrow for JavaScript (apache-arrow) 17.0.0, inlined in the

@@ -1,0 +1,272 @@
+# Local tool: write tests/testthat/fixtures/gsm_datasim_schema.json from an
+# installed gsm.datasim.
+#
+# It generates gsm.datasim's default longitudinal study (the defaults of
+# create_longitudinal_study(): participants, sites, snapshots and interval)
+# with every raw domain of its registry (get_domain_registry()) plus the core
+# domains it always adds, for seeds 1 and 2, and records schema facts only:
+#
+#   - every raw table it writes, and the snapshots and seeds it appears in;
+#   - every column's name, position and R class;
+#   - whether a column is ever missing (NA) over all snapshots and seeds;
+#   - for coded columns, the union of their values over snapshots and seeds;
+#   - the format of dates and date-times (an R class, or a pattern for text);
+#   - key columns: which table and column each one points to.
+#
+# No data rows are written. The fixture records the reference's commit and
+# version, read from the installed package's description (or, for a package
+# installed from a local clone, from GSM_DATASIM_COMMIT).
+#
+# Coded columns: a character or logical column is coded when, over every
+# snapshot and seed, it has at most 12 distinct non-missing values, it is
+# not a key column, it does not hold dates, it is not a person or place
+# name (columns named *name*, city, state), and its table has more than one
+# row in some snapshot (Raw_STUDY has one row, so its values are two draws,
+# not a value set). Numeric columns are not treated as coded.
+#
+# Needs gsm.datasim (and its dependencies) installed. Not run in CI.
+#
+#   Rscript tools/gsm-schema-build.R [output.json]
+
+Sys.setenv(TZ = "UTC")
+invisible(Sys.setlocale("LC_COLLATE", "C"))
+suppressMessages(library(gsm.datasim))
+
+`%||%` <- function(a, b) if (is.null(a) || (length(a) == 1 && (is.na(a) || !nzchar(a)))) b else a
+
+args <- commandArgs(trailingOnly = TRUE)
+out_path <- if (length(args)) args[[1]] else
+  file.path("tests", "testthat", "fixtures", "gsm_datasim_schema.json")
+
+seeds <- c(1L, 2L)
+max_coded <- 12L
+fm <- formals(gsm.datasim::create_longitudinal_study)
+design <- list(
+  participants = eval(fm$participants),
+  sites = eval(fm$sites),
+  snapshots = eval(fm$snapshots),
+  interval = eval(fm$interval)
+)
+registry <- names(gsm.datasim::get_domain_registry())
+domains <- unique(c("STUDY", "SITE", "SUBJ", "ENROLL", sub("^Raw_", "", registry)))
+
+desc <- utils::packageDescription("gsm.datasim")
+ref <- list(
+  package = "gsm.datasim",
+  version = as.character(desc$Version),
+  repository = "https://github.com/Gilead-Public/gsm.datasim",
+  branch = "dev",
+  # Installed from GitHub, the description holds the commit; installed from
+  # a local clone, give it as GSM_DATASIM_COMMIT.
+  commit = substr(Sys.getenv("GSM_DATASIM_COMMIT") %||% desc$RemoteSha %||% "unknown", 1, 7),
+  license = "Apache License (>= 2)"
+)
+
+sort_c <- function(x) if (length(x)) sort(x, method = "radix") else x
+
+# -- Generate ------------------------------------------------------------------
+
+runs <- list()
+for (seed in seeds) {
+  set.seed(seed)
+  t0 <- Sys.time()
+  st <- suppressMessages(suppressWarnings(gsm.datasim::create_longitudinal_study(
+    participants = design$participants, sites = design$sites,
+    snapshots = design$snapshots, interval = design$interval,
+    domains = domains
+  )))
+  cat("seed", seed, ":", length(st$raw_data), "snapshots in",
+      format(round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)), "s\n")
+  for (snap in names(st$raw_data)) {
+    runs[[length(runs) + 1L]] <- list(seed = seed, snapshot = snap, data = st$raw_data[[snap]])
+  }
+}
+
+# -- Describe ------------------------------------------------------------------
+
+r_class <- function(x) {
+  cl <- class(x)
+  if (inherits(x, "POSIXct")) return("POSIXct")
+  if (inherits(x, "Date")) return("Date")
+  if (is.factor(x)) return("factor")
+  if (is.integer(x)) return("integer")
+  if (is.double(x)) return("numeric")
+  cl[[1]]
+}
+
+date_patterns <- c(
+  "%Y-%m-%d" = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+  "%Y-%m-%d %H:%M:%S" = "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$",
+  "%Y-%m-%dT%H:%M:%S" = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}",
+  "%Y-%m" = "^[0-9]{4}-[0-9]{2}$"
+)
+text_date_format <- function(v) {
+  v <- v[!is.na(v) & nzchar(v)]
+  if (!length(v)) return(NULL)
+  for (f in names(date_patterns)) if (all(grepl(date_patterns[[f]], v))) return(f)
+  NULL
+}
+
+tables <- sort_c(unique(unlist(lapply(runs, function(r) names(r$data)))))
+tables <- tables[startsWith(tables, "Raw_")]
+
+# Per table: column order seen in each run, and the pooled values.
+info <- list()
+for (tb in tables) {
+  layouts <- list()
+  appears <- character()
+  vals <- list()
+  classes <- list()
+  tzs <- list()
+  max_rows <- 0L
+  for (r in runs) {
+    df <- r$data[[tb]]
+    if (is.null(df)) next
+    df <- as.data.frame(df)
+    appears <- c(appears, paste0("seed ", r$seed, " ", r$snapshot))
+    layouts[[length(layouts) + 1L]] <- names(df)
+    max_rows <- max(max_rows, nrow(df))
+    for (cn in names(df)) {
+      x <- df[[cn]]
+      classes[[cn]] <- unique(c(classes[[cn]], r_class(x)))
+      if (inherits(x, "POSIXct")) tzs[[cn]] <- unique(c(tzs[[cn]], attr(x, "tzone") %||% ""))
+      vals[[cn]] <- c(vals[[cn]], if (inherits(x, c("Date", "POSIXct"))) format(x, "%Y-%m-%d %H:%M:%S") else as.character(x))
+    }
+  }
+  info[[tb]] <- list(layouts = layouts, appears = appears, vals = vals, classes = classes,
+                     tzs = tzs, max_rows = max_rows)
+}
+
+# Candidate keys: columns of Raw_STUDY, Raw_SITE and Raw_SUBJ whose values are
+# unique within the table in every run.
+key_tables <- intersect(c("Raw_STUDY", "Raw_SITE", "Raw_SUBJ"), tables)
+candidates <- list()
+for (kt in key_tables) {
+  for (cn in unique(unlist(info[[kt]]$layouts))) {
+    uniq <- all(vapply(runs, function(r) {
+      df <- r$data[[kt]]
+      if (is.null(df) || !cn %in% names(df)) return(TRUE)
+      x <- df[[cn]]
+      !anyNA(x) && !anyDuplicated(x)
+    }, logical(1)))
+    if (uniq) candidates[[paste(kt, cn, sep = ".")]] <- list(table = kt, column = cn)
+  }
+}
+# A key column holds an id-like name (id, nsv, num, number, protocol, project,
+# subject) and its
+# values, in every run, are among one candidate key's values in the same run.
+id_like <- function(cn) grepl("(id|nsv|num|number|protocol|project|subject)", cn, ignore.case = TRUE)
+find_ref <- function(tb, cn) {
+  if (!id_like(cn)) return(NULL)
+  hits <- list()
+  for (k in candidates) {
+    if (k$table == tb && k$column == cn) next
+    ok <- TRUE
+    any_val <- FALSE
+    for (r in runs) {
+      df <- r$data[[tb]]
+      pt <- r$data[[k$table]]
+      if (is.null(df) || is.null(pt) || !cn %in% names(df) || !k$column %in% names(pt)) next
+      v <- unique(as.character(df[[cn]]))
+      v <- v[!is.na(v) & nzchar(v)]
+      if (!length(v)) next
+      any_val <- TRUE
+      if (!all(v %in% as.character(pt[[k$column]]))) { ok <- FALSE; break }
+    }
+    if (ok && any_val) hits[[length(hits) + 1L]] <- k
+  }
+  if (!length(hits)) return(NULL)
+  # Prefer a key of the same name, then the most specific table.
+  same <- Filter(function(k) k$column == cn, hits)
+  if (length(same)) hits <- same
+  order_t <- c("Raw_SUBJ", "Raw_SITE", "Raw_STUDY")
+  hits <- hits[order(match(vapply(hits, `[[`, "", "table"), order_t))]
+  list(table = hits[[1]]$table, column = hits[[1]]$column)
+}
+
+name_like <- function(cn) grepl("(name|^city$|^state$)", cn, ignore.case = TRUE)
+
+# Which key each column points to, and which candidate keys are pointed to.
+refs <- list()
+for (tb in tables) {
+  for (cn in unique(unlist(info[[tb]]$layouts))) {
+    cls <- info[[tb]]$classes[[cn]]
+    if (any(cls %in% c("character", "integer", "numeric", "factor"))) {
+      k <- find_ref(tb, cn)
+      if (!is.null(k)) refs[[paste(tb, cn, sep = ".")]] <- k
+    }
+  }
+}
+referenced <- unique(vapply(refs, function(k) paste(k$table, k$column, sep = "."), ""))
+
+schema <- list()
+for (tb in tables) {
+  inf <- info[[tb]]
+  lay <- unique(lapply(inf$layouts, identity))
+  cols <- lay[[1]]
+  cols_out <- list()
+  for (i in seq_along(cols)) {
+    cn <- cols[[i]]
+    v <- inf$vals[[cn]]
+    cls <- inf$classes[[cn]]
+    entry <- list(name = cn, position = i, type = if (length(cls) == 1) cls else as.list(cls))
+    entry$missing <- any(is.na(v))
+    fmt <- NULL
+    if ("Date" %in% cls) fmt <- "Date"
+    if ("POSIXct" %in% cls) {
+      fmt <- "POSIXct"
+      entry$tz <- paste(inf$tzs[[cn]], collapse = "|")
+    }
+    if (is.null(fmt) && "character" %in% cls) fmt <- text_date_format(v)
+    if (!is.null(fmt)) entry$format <- fmt
+    ref_k <- refs[[paste(tb, cn, sep = ".")]]
+    if (!is.null(ref_k)) entry$references <- ref_k
+    is_key_self <- paste(tb, cn, sep = ".") %in% referenced
+    if (is_key_self) entry$key <- TRUE
+    distinct <- sort_c(unique(v[!is.na(v)]))
+    if (any(cls %in% c("character", "logical", "factor")) && is.null(fmt) && is.null(ref_k) &&
+        !is_key_self && !id_like(cn) && !name_like(cn) && length(distinct) <= max_coded &&
+        length(distinct) > 0 && inf$max_rows > 1) {
+      entry$coded <- TRUE
+      entry$values <- as.list(distinct)
+    }
+    cols_out[[i]] <- entry
+  }
+  schema[[tb]] <- list(
+    seen_in = length(inf$appears),
+    of_runs = length(runs),
+    layouts = length(lay),
+    one_row_per_study = inf$max_rows <= 1,
+    columns = cols_out
+  )
+  if (length(lay) > 1) {
+    schema[[tb]]$other_layouts <- lapply(lay[-1], as.list)
+  }
+}
+
+note <- paste(
+  "Schema facts of the raw tables gsm.datasim writes, derived from gsm.datasim",
+  ref$version, "at commit", ref$commit, "of its dev branch (Apache License).",
+  "Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default",
+  "participants, sites, snapshots and interval, every raw domain of",
+  "get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 and 2 (set.seed",
+  "before each study), every snapshot. Types are R classes. 'missing' is true when",
+  "any value is NA in any snapshot or seed. A character or logical column is coded",
+  "(values listed, the union over every snapshot and seed) when it has at most",
+  max_coded, "distinct non-missing values, is not a key, a date or a person or",
+  "place name, and its table has more than one row in a snapshot (the values of a",
+  "one-row study table are single draws, not a value set). 'references' names the",
+  "column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of an",
+  "id-like column in every snapshot; 'key' marks a column so referenced. No data rows."
+)
+
+out <- list(
+  note = note,
+  reference = ref,
+  design = c(design, list(seeds = as.list(seeds), domains = as.list(domains),
+                          snapshot_dates = as.list(unique(vapply(runs, `[[`, "", "snapshot"))))),
+  coded_rule = list(types = list("character", "logical"), max_distinct = max_coded),
+  tables = schema
+)
+jsonlite::write_json(out, out_path, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")
+cat("Wrote", out_path, ":", length(schema), "tables\n")
