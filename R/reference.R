@@ -21,6 +21,13 @@
 #' names(ds_reference())
 #' ds_reference("visit_forms")
 #'
+#' # A site that writes down half of its adverse events
+#' r <- ds_run(list(n_participants = 10, n_sites = 2), reference = list(
+#'   site_traits = data.frame(trait_site = 2, ae_factor = 0.5)
+#' ))
+#' ds_table(r, "site_profile")
+#' ds_close(r)
+#'
 #' # The default study without pharmacokinetic samples
 #' forms <- ds_reference("visit_forms")
 #' r <- ds_run(list(n_participants = 10, n_sites = 2), reference = list(

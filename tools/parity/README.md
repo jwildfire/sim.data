@@ -11,13 +11,15 @@ For each study case (the default study with seed 1, five others with other
 seeds, a string seed, a study id with quotes, and other parameters, including one
 with no adverse events, one that sets every parameter the others leave at its
 default and one at the limits of many parameters, a few text seeds made to break
-SQL, and studies with their own arms, visits, labs or protocol, some with names
-made to break SQL or a page), it runs the study in both engines and compares:
+SQL, studies with their own arms, visits, labs or protocol, some with names
+made to break SQL or a page, and studies with sites made to differ, events before
+first dose, more high-grade labs and a liver signal), it runs the study in both engines and compares:
 
-- every declared table, every reference table, `params` and `event_log`, with all
+- every declared table (those of the run only as well), every reference table, `params` and `event_log`, with all
   their columns, and the names and types of those columns;
 - the snapshot tables, as `ds_snapshot()` returns them, at two or three dates per
   case, including the order of their rows;
+- the notes of the run;
 - the step trace: every statement each engine ran (the exact SQL text of each Call,
   each Sql statement), in order, with the event batch, depth and rows changed.
 

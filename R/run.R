@@ -561,11 +561,15 @@ ds_close <- function(run) {
 #'
 #' Returns every row a run made in one table, including the engine's columns
 #' `event_id` and `entered_dt` and any internal columns. Use [ds_snapshot()]
-#' for the raw tables as they stood on a date.
+#' for the raw tables as they stood on a date. A row with no `entered_dt` was
+#' never entered: it happened at a site that does not write everything down
+#' (see `site_traits` in [ds_reference()]), and no snapshot has it. Two tables
+#' belong to the run and are in no snapshot either: `site_profile`, how each
+#' site was made, and `liver_course`, the participants given a liver signal.
 #'
 #' @param run A `sim_data_run` from [ds_run()].
-#' @param table Table name, for example `"raw_ae"`, `"event_log"` or a
-#'   reference table.
+#' @param table Table name, for example `"raw_ae"`, `"event_log"`,
+#'   `"site_profile"` or a reference table.
 #' @return A data frame ordered by `event_id` and then every column.
 #' @export
 ds_table <- function(run, table) {

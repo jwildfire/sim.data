@@ -77,6 +77,7 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 | `enroll_months` | 6 | 1 to 240 | Length of the enrollment period in calendar months; at most `months`. The default gives way to a shorter study |
 | `screen_fail_rate` | 0.25 | 0 to 1 | Share of screened participants who fail screening |
 | `ae_rate` | 0.5 | 0 to 3 | Adverse events per participant per 30 days on study |
+| `ae_screen_rate` | 0 | 0 to 3 | Adverse events per screened participant per 30 days between screening and first dose |
 | `conmed_prob` | 0.4 | 0 to 1 | Chance that an adverse event is treated with medication |
 | `conmed_repeat_prob` | 0.1 | 0 to 1 | Chance that the first medication of a treated adverse event is given a second time |
 | `conmed_dup_rate` | 0 | 0 to 1 | Share of medication records entered twice |
@@ -87,6 +88,8 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 | `dropout_rate` | 0.15 | 0 to 1 | Share of enrolled participants who leave early |
 | `ie_violation_rate` | 0.05 | 0 to 1 | Share of enrolled participants enrolled despite a criterion not met |
 | `pd_rate` | 0.25 | 0 to 1 | Protocol deviations per enrolled participant per 30 days on study |
+| `lab_high_grade_rate` | 0.005 | 0 to 1 | Share of lab results of grade 3 or higher |
+| `liver_rate` | 0 | 0 to 1 | Share of dosed participants whose ALT, AST and bilirubin rise together |
 | `consent_withdrawal_share` | 0.4 | 0 to 1 | Share of those leaving early who withdraw consent; the rest are lost to follow-up |
 | `anticancer_prob` | 0.5 | 0 to 1 | Chance of new anticancer therapy before leaving early or dying |
 | `burden_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_BURDEN row |
@@ -125,6 +128,7 @@ Lists are reference tables, and you can hand over your own rows for them:
 | `visit_labs` | which lab tests are drawn at which visit, by the test's name |
 | `lab_tests` | the lab tests, with unit and normal range |
 | `pk_samples` | the pharmacokinetic samples |
+| `site_traits` | the sites made to differ from the others; empty unless you fill it |
 
 ```r
 # Three arms, 2:1:1
@@ -205,6 +209,117 @@ const run = await runStudy(db, engine, {
   those of a study file, below.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
+
+## Unusual sites and planted signals
+
+By default every site has the same rates and no participant has a drug effect,
+so any site or person that stands out does so by chance. These settings plant
+something to find. All are off by default.
+
+### Sites made to differ
+
+`site_traits` takes one row per unusual site. Leave out a column, or a cell,
+that is as usual.
+
+```r
+run <- ds_run(
+  list(n_participants = 120, n_sites = 12, pd_rate = 1),
+  reference = list(site_traits = data.frame(
+    trait_site  = c(1, 2, 4),        # 0X001, 0X002 and 0X004
+    size        = c(3.5, NA, NA),    # expects 3.5 times an ordinary site's participants
+    ae_factor   = c(NA, 0.3, NA),    # writes down three adverse events in ten
+    pd_factor   = c(3, 0.1, NA),     # three times the deviations; one in ten written down
+    pd_last_day = c(100, NA, NA),    # until study day 100
+    lab_factor  = c(NA, NA, 3)       # three times the high-grade labs
+  ))
+)
+ds_table(run, "site_profile")        # how every site was made
+```
+
+```js
+const run = await runStudy(db, engine, {
+  params: { n_participants: 120, n_sites: 12, pd_rate: 1 },
+  reference: { site_traits: [
+    { trait_site: 1, size: 3.5, pd_factor: 3, pd_last_day: 100 },
+    { trait_site: 2, ae_factor: 0.3, pd_factor: 0.1 },
+    { trait_site: 4, lab_factor: 3 },
+  ] },
+  seed: 1,
+});
+```
+
+| Column | Range | Below 1 | Above 1 |
+|---|---|---|---|
+| `size` | 0 to 100 | fewer participants | more participants |
+| `ae_factor` | 0 to 10 | the site writes down that share of its adverse events | that many times as many events |
+| `pd_factor` | 0 to 10 | the site writes down that share of its deviations | that many times as many deviations |
+| `lab_factor` | 0 to 100 | fewer results of grade 3 or higher | more of them (up to all) |
+| `lag_factor` | 0 to 10 | forms entered sooner | forms entered later |
+
+- `pd_last_day` is the last study day on which `pd_factor` holds; day 1 is the
+  first day of the study. Without it the factor holds throughout.
+- An event a site does not write down still happened. It stays in the run's
+  tables with no entry date: `ds_table(run, "raw_ae")` has it, with `entered_dt`
+  empty, and so are its medications; it has no form. No snapshot shows any of
+  them, since a snapshot is what was entered. A death and the event that caused
+  it are always written down.
+- `site_profile` says how each site was made. It belongs to the run, not to the
+  study: `ds_table()` reads it and no snapshot has it.
+- A trait at one site changes no row at any other, except `size`. A size moves
+  participants: into a site that grows, out of one that shrinks, and never
+  between two others. Everyone who does not move keeps every row. Someone who
+  moves keeps the subject number and is a new person at the new site, with other
+  draws. The total stays `n_participants`.
+  What is counted over people follows: the visits waiting for review at a site
+  that lost some (Raw_SDRWORKLOAD), and the study's first enrollment.
+- `size` sets an expected share, so the number at a site still varies by chance:
+  of 12 sites, one of size 3.5 expects 3.5 / 14.5 of the participants.
+- `lag_factor` does not touch serious adverse events, which have their own days
+  from onset to entry.
+
+### Events before first dose
+
+`ae_screen_rate` is the expected number of adverse events per screened
+participant per 30 days from screening to first dose, or to the day before a
+screen failure leaves. They are mostly mild, about one in ten is serious, and
+none is related to study drug.
+
+### High-grade labs
+
+`lab_high_grade_rate` is the share of results of grade 3 or higher, one in five
+of them grade 4, among tests that have a grade and a result of their own
+(neutrophils and lymphocytes follow leukocytes). Grades 1 and 2 keep their
+shares. `lab_factor` multiplies it at one site.
+
+### A liver signal
+
+`liver_rate` is the share of dosed participants with a liver course:
+
+- ALT and AST rise to 4 to 24 (ALT) times the upper limit of normal, some weeks
+  after first dose, and total bilirubin follows a week or two later.
+- Most fall back to normal within two months; about one in seven does not.
+- About a third show the levels of Hy's law at a visit: ALT or AST 3 times the
+  limit and bilirubin 2 times. Alkaline phosphatase is not raised.
+- Each has one adverse event related to study drug, if still on study when ALT
+  passes 3 times its limit; its grade follows the peak, and it is serious at
+  Hy's law levels.
+- The run-only table `liver_course` says who has one, with days and peaks.
+- The course is made for simulation, not taken from a source, and it does not
+  depend on the arm or change whether a participant stays on treatment.
+
+It needs the three tests under the names of `lab_tests`. When no visit from
+first dose on draws one of them, as in a protocol that lists no bilirubin,
+`run$notes` says so and the run does the rest.
+
+```r
+run <- ds_run(list(ae_screen_rate = 2, lab_high_grade_rate = 0.014, liver_rate = 0.08))
+```
+
+```js
+const run = await runStudy(db, engine, {
+  params: { ae_screen_rate: 2, lab_high_grade_rate: 0.014, liver_rate: 0.08 }, seed: 1,
+});
+```
 
 ## One file for a study
 
@@ -435,10 +550,10 @@ appends the rows and the event workflow that calls it.
   in every study.
 - Study results, such as outcomes by arm.
 - Lab result modeling beyond simple draws (each result is one draw with a
-  grade share, and the related results of a sample follow it; no trends, no
-  drug effect).
+  grade share, and the related results of a sample follow it; no trends, and
+  no drug effect but the liver course above).
 - ECG and questionnaires.
-- Outlier intensity and site hotspots.
+- Sites made to differ in screen failures, early departures or opening day.
 - Injected runs of identical vital signs.
 - Renaming to mapped names: tables come back with raw names only.
 - Data entry rows for records made outside a visit: Raw_DATAENT holds the
@@ -457,7 +572,8 @@ appends the rows and the event workflow that calls it.
   ending treatment at progression means drawing the response before the
   fate, a change to how every domain is driven that 0.5.0 does not make.
 - Lab, vital sign and response values that change over time: each value is
-  drawn on its own at each visit, kept within plausible limits.
+  drawn on its own at each visit, kept within plausible limits. Only the
+  results of a liver course follow each other.
 - A TypeScript engine (planned for a later release). The browser engine in 0.5.0 is
   JavaScript on DuckDB-Wasm.
 

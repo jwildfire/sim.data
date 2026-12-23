@@ -36,6 +36,7 @@ workflows/
 | `Calls` | Workflows its Call steps run. |
 | `Creates` | Snapshot workflows only: the views they create. |
 | `Params` | `study` only: the run parameters, each `{group, type, default, min, max, values, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. `group` is `protocol`, `conduct` or `findings`, the part of a study file it is written under. `values` lists the only texts a string may be. `at_most` names another parameter it may not be above (`enroll_months`). `work_out` is `{when: {parameter: value}, sql}`: a `SELECT` over `params` and reference tables that works the value out in that case (`months` when `study_end` is `last_visit`). |
+| `Notes` | `study` only, optional: `SELECT` statements over `params` and reference tables. Each row one returns is a sentence added to the run's `notes`: something its settings ask for that it cannot do. Both engines run them before the study starts. |
 | `ParamSums` | `study` only, optional: limits on sums of number parameters, each `{params: [a, b], max: 1}`. |
 
 `ds_workflows()` checks all of these against the steps and refuses the set if any
@@ -277,6 +278,11 @@ steps:
 - Every row must set `event_id` (normally `ev.event_id`) and `entered_dt`, the day
   the row reached the database, on or after the event's `event_dt`. Events carry
   `entry_lag` for this: `ev.event_dt + ev.entry_lag`.
+- An empty `entered_dt` means that the row was never entered: it happened, and
+  the study does not know. It is in `ds_table()` and in no snapshot. Only a site
+  that writes down less than it should makes such rows (`ae_factor` and
+  `pd_factor` of `site_traits`): `raw_ae`, `raw_conmeds` and `raw_pd` leave the
+  date empty, and a form is entered only for an event that has one.
 - Make each row its own event: a Call with `as` gives every row its own `event_id`,
   so snapshots and row-by-row comparisons never meet ties. `conmed` is called
   `as: conmed` for this.
@@ -286,6 +292,10 @@ steps:
   changes only the entry date. So a leaf that may be copied takes its draws as
   columns from the caller (`cm_days`) instead of drawing them from `ev.event_id`,
   which differs between the two.
+- A table with `run_only: true` belongs to the run and not to the study: it says
+  how something was made (`site_profile`, `liver_course`). It has no `gsm` name
+  and no `entered_dt` column, `ds_table()` reads it, and no snapshot has it. Put
+  the truth behind a planted signal in one, and let other workflows read it.
 - Write `INSERT INTO <table> BY NAME`: it matches columns by name, and columns left
   out are NULL. `ds_workflows()` refuses a positional insert into a declared table,
   and an insert into a leaf's table from any other workflow.
@@ -343,6 +353,22 @@ checks:
   before any workflow runs, and stop with the first sentence found.
 - Text a caller gives reaches SQL only as a quoted value. Use it as a value; never
   build a statement from it.
+
+### Traits of sites
+
+`site_traits` is such a table, empty as shipped. `study` reads a site's row and
+puts its factors on the site's event (`ae_factor`, `pd_factor`, `pd_last_dt`),
+or into a column that is there already (`site_lag_factor`,
+`lab_high_grade_rate`), so they reach everything below the site. To add a trait:
+
+1. Add an optional column to `site_traits` and its limits to the checks.
+2. Add it to `site_profile`, so that the run records it.
+3. Read it in `study` with `coalesce(..., 1)`, and weigh it where the event is
+   made, against a draw of that event.
+
+Weigh a factor per event and by the event's own day and draws, never by a count
+or by a draw of the site: then a trait at one site moves nothing at another, and
+one that changes on some day moves nothing before that day.
 
 ## YAML pitfalls
 
@@ -423,7 +449,7 @@ a workflow set of your own, pass `workflows = ds_workflows("<folder>")`.
 ## Worked example: deviations
 
 The real files are `event/deviations.yaml` and `leaf/raw_pd.yaml`; this is the
-core of them. Protocol deviations per enrolled participant, about `pd_rate` per
+core of them, without what an unusual site adds. Protocol deviations per enrolled participant, about `pd_rate` per
 30 days on study. First declare the rate in `study/study.yaml` under `Params`:
 
 ```yaml

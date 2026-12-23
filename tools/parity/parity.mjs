@@ -215,6 +215,43 @@ const CASES = [
         { id, name: id, domain: "LB", collects: Array.from({ length: 5000 }, (_, i) => "t" + k + "x" + i) })).join(", "))
       && madeAgain("labs", '"v1": ["a1"', '"v1": ["b0", "b1", "b2", "b3", "a1"'),
   },
+  // Sites made to differ, events before first dose, high-grade labs and a
+  // liver signal: each alone at first, then all together on a protocol.
+  {
+    name: "site-traits",
+    seed: 21,
+    params: { n_participants: 90, n_sites: 7, pd_rate: 0.9, ae_rate: 1.5 },
+    reference: { site_traits: [
+      { trait_site: 1, size: 3.3, pd_factor: 3.6, pd_last_day: 120 }, { trait_site: 2, ae_factor: 0.35, pd_factor: 0.1 },
+      { trait_site: 4, size: 0.4, lab_factor: 40 }, { trait_site: 5, lag_factor: 2.5, ae_factor: 2.7 }, { trait_site: 7, size: 0 },
+    ] },
+    as_of: ["2024-04-30", "2024-12-31"],
+  },
+  {
+    name: "before-first-dose",
+    seed: 22,
+    params: { n_participants: 60, n_sites: 3, ae_screen_rate: 3, lab_high_grade_rate: 0.03, dropout_rate: 0.4 },
+    as_of: ["2024-03-31", "2024-12-31"],
+  },
+  { name: "liver-signal", seed: 23, params: { n_participants: 80, n_sites: 3, liver_rate: 0.7 }, as_of: ["2024-06-30", "2024-12-31"] },
+  {
+    name: "liver-signal-no-bilirubin",
+    seed: 24,
+    params: { n_participants: 20, n_sites: 2, liver_rate: 1 },
+    reference: { lab_tests: [lab("Alanine Aminotransferase"), lab("Aspartate Aminotransferase", { lb_test_n: 2, lb_hi: 40 })] },
+    as_of: ["2024-12-31"],
+  },
+  {
+    name: "traits-on-a-protocol",
+    seed: 25,
+    params: { n_participants: 60, n_sites: 5, liver_rate: 0.5, ae_screen_rate: 1.5, lab_high_grade_rate: 0.014, pd_rate: 1 },
+    protocol: protocolFiles[0],
+    reference: { site_traits: [
+      { trait_site: 3, size: 2.5, ae_factor: 0.5, pd_factor: 4, pd_last_day: 60, lab_factor: 3, lag_factor: 0.5 },
+      { trait_site: 5, ae_factor: 0 },
+    ] },
+    as_of: ["2024-03-31", "2024-08-31"],
+  },
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
@@ -333,6 +370,12 @@ const CASES = [
     { lab_tests: [lab("A"), lab("B", { lb_test_n: 2, lb_from: 1, lb_ratio_lo: 1, lb_ratio_hi: 1e300 })] },
     { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 36501, pk_name: "A", pk_time: "B" }] },
     { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 2147483647, pk_name: "A", pk_time: "B" }] },
+    ...[[{ trait_site: 11 }], [{ trait_site: 0 }], [{ trait_site: null, size: 2 }], [{ size: 2 }], [{ trait_site: 3 }, { trait_site: 3 }],
+      [{ trait_site: 3, ae_factor: -0.1 }], [{ trait_site: 3, pd_factor: 10.01 }], [{ trait_site: 3, lab_factor: 101 }],
+      [{ trait_site: 3, lag_factor: 11 }], [{ trait_site: 4, size: 100.5 }, { trait_site: 2, size: -1 }],
+      [{ trait_site: 3, pd_last_day: 9 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 0 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 9.5 }],
+      [{ trait_site: 3, size: "2" }], [{ trait_site: 3, zz: 1 }], Array.from({ length: 10 }, (_, i) => ({ trait_site: i + 1, size: 0 })),
+    ].map((site_traits) => ({ site_traits })),
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },

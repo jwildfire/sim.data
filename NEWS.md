@@ -1,3 +1,42 @@
+# sim.data (development)
+
+## Breaking changes
+
+- Some workflows run on their own with `ds_run_workflow()` need new event
+  columns: `site`, `participant`, `participant_record`, `adverse_events` and
+  `adverse_event` need `ae_factor`; `site`, `participant`, `participant_record`,
+  `deviations` and `raw_pd` need `pd_factor` and `pd_last_dt`.
+
+## Unusual sites and planted signals
+
+Four additions, all off by default: a study that uses none keeps its rows.
+README's "Unusual sites and planted signals" shows them, in R and in the
+browser.
+
+- New reference table `site_traits`: one row per site made to differ, by its
+  size, the adverse events and protocol deviations it writes down or has more
+  of (deviations up to a day, if you like), its high-grade labs and its data
+  entry lag. A trait at one site changes no row at another, except that a size
+  moves participants in or out of it.
+- An event such a site does not write down is kept in `ds_table()` with an empty
+  `entered_dt`, and is in no snapshot. No row has an empty `entered_dt`
+  otherwise.
+- New parameter `lab_high_grade_rate` (default 0.005): the share of lab results
+  of grade 3 or higher.
+- New parameter `ae_screen_rate` (default 0): adverse events between screening
+  and first dose, never after a screen failure leaves.
+- New parameter `liver_rate` (default 0): the share of dosed participants whose
+  ALT, AST and total bilirubin rise together, some to the levels of Hy's law,
+  with a related adverse event.
+- New tables of the run, which `ds_table()` reads and no snapshot has:
+  `site_profile` says how each site was made, `liver_course` who has a liver
+  course and how far it goes.
+- `run$notes` can also hold a note about the settings: that no visit draws a
+  test the liver course needs. A run without a protocol can so have notes too.
+- For anyone who writes workflows: a table can be `run_only: true`, the study
+  workflow can have `Notes`, and `ae_terms` has numbers for the terms of each
+  use (`study_n`, `screen_n`, `liver_n`).
+
 # sim.data 0.5.0
 
 A study can now follow a protocol, or your own arms, visits and labs, and a whole
