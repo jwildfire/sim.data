@@ -11,7 +11,9 @@ meta:
     happen and stay in the run's tables with no entry date, so no snapshot
     shows them. Above 1 the site has that many times as many. pd_last_day is
     the last study day (1 is the first day of the study) on which pd_factor
-    holds; empty, it holds throughout. lag_factor multiplies the days from
+    holds; empty, it holds throughout. lab_factor multiplies the chance that
+    a lab result is of grade 3 or higher (lab_high_grade_rate), up to
+    certainty. lag_factor multiplies the days from
     an activity to its entry. Each factor is weighed per event and by the
     event's own draws, so a later table could give a site another row from
     some day on without moving anything before that day.
@@ -25,6 +27,7 @@ table:
     - {name: ae_factor, type: DOUBLE, optional: true}
     - {name: pd_factor, type: DOUBLE, optional: true}
     - {name: pd_last_day, type: INTEGER, optional: true}
+    - {name: lab_factor, type: DOUBLE, optional: true}
     - {name: lag_factor, type: DOUBLE, optional: true}
 rows: []
 checks:
@@ -41,6 +44,7 @@ checks:
     FROM (SELECT t.trait_site AS site, 1 AS k, 'size' AS trait, t.size AS v, 100 AS most FROM site_traits t
           UNION ALL SELECT t.trait_site, 2, 'ae_factor', t.ae_factor, 10 FROM site_traits t
           UNION ALL SELECT t.trait_site, 3, 'pd_factor', t.pd_factor, 10 FROM site_traits t
+          UNION ALL SELECT t.trait_site, 4, 'lab_factor', t.lab_factor, 100 FROM site_traits t
           UNION ALL SELECT t.trait_site, 5, 'lag_factor', t.lag_factor, 10 FROM site_traits t) x
     WHERE x.v NOT BETWEEN 0 AND x.most ORDER BY x.site, x.k
   - >-

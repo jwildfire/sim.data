@@ -35,7 +35,7 @@ traited <- function(..., keep = FALSE) {
 }
 
 test_that("a site as usual is no trait at all", {
-  same <- traited(trait_site = 1:10, size = 1, ae_factor = 1, pd_factor = NA_real_, lag_factor = 1)
+  same <- traited(trait_site = 1:10, size = 1, ae_factor = 1, pd_factor = NA_real_, lab_factor = 1, lag_factor = 1)
   expect_identical(same[names(plain)], plain)
   # Nor is one size for all.
   expect_identical(traited(trait_site = 1:10, size = 3)[names(plain)], plain)
@@ -135,6 +135,22 @@ test_that("a slow site enters everything later, and changes nothing else", {
   expect_identical(at(x, "raw_ae", 2)$aest_dt, at(plain, "raw_ae", 2)$aest_dt)
 })
 
+high <- function(x) x$toxgrg_nsv %in% c("3", "4")
+measured <- function(x) x[!x$toxgrg_nsv %in% "" & !x$lbtstnam %in% c("Neutrophils", "Lymphocytes"), ]
+
+test_that("a site can have more high-grade labs", {
+  x <- traited(trait_site = 2L, lab_factor = 12)
+  was <- at(plain, "raw_lb", 2)
+  now <- at(x, "raw_lb", 2)
+  expect_identical(now$event_id, was$event_id)
+  expect_equal(mean(high(measured(now))), 0.06, tolerance = 0.2)
+  # What was high stays high, and no grade goes down.
+  expect_true(all(high(now)[high(was) & !was$lbtstnam %in% c("Neutrophils", "Lymphocytes")]))
+  expect_true(all(as.integer(measured(now)$toxgrg_nsv) >= as.integer(measured(was)$toxgrg_nsv)))
+  none <- at(traited(trait_site = 2L, lab_factor = 0), "raw_lb", 2)
+  expect_equal(sum(high(measured(none))), 0)
+})
+
 test_that("a size moves participants to or from that site only", {
   n_at <- function(x) as.integer(table(factor(site_of(x$raw_subj), 1:10)))
   was <- n_at(plain)
@@ -187,6 +203,7 @@ test_that("rows that cannot be used stop the run with one sentence", {
   no(trait_site = c(3L, 3L), msg = "^site_traits has more than one row for site 3\\.$")
   no(trait_site = 3L, ae_factor = -0.1, msg = "^In site_traits, ae_factor of site 3 must be from 0 to 10\\.$")
   no(trait_site = 3L, pd_factor = 11, msg = "^In site_traits, pd_factor of site 3 must be from 0 to 10\\.$")
+  no(trait_site = 3L, lab_factor = 101, msg = "^In site_traits, lab_factor of site 3 must be from 0 to 100\\.$")
   no(trait_site = 3L, lag_factor = 11, msg = "^In site_traits, lag_factor of site 3 must be from 0 to 10\\.$")
   no(trait_site = 3L, size = 101, msg = "^In site_traits, size of site 3 must be from 0 to 100\\.$")
   no(trait_site = 3L, pd_factor = 2, pd_last_day = 0L, msg = "^In site_traits, pd_last_day of site 3 must be 1 or more")

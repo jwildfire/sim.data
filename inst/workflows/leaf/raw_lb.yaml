@@ -2,8 +2,12 @@ meta:
   Type: leaf
   ID: raw_lb
   Description: >-
-    One laboratory result (Raw_LB). A measured test has toxicity grade 0 for
-    about 96% of results, then 1 to 4 at 2.5/1/0.4/0.1%. A grade 0 result
+    One laboratory result (Raw_LB). A measured test has toxicity grade 3 or 4
+    for the share lab_high_grade_rate of results, four of grade 3 for one of
+    grade 4 (0.4 and 0.1% at the default), grade 2 for 1%, grade 1 for 2.5%
+    and grade 0 for the rest, about 96%. lab_high_grade_rate is the study's,
+    times the site's lab_factor (site_traits). A higher rate turns ordinary
+    results into graded ones and never the other way. A grade 0 result
     lies inside the normal range; a graded one lies outside it, further for
     a higher grade, on the test's abnormal side, but never beyond the test's
     plausible limits (lb_min, lb_max). A test with lb_from in lab_tests is
@@ -77,10 +81,10 @@ steps:
               END, g.b_dec) AS b_value
             FROM (
               SELECT d.*,
-                CASE WHEN u(d.draw_id, 'lb_grade') < 0.96 THEN 0
-                     WHEN u(d.draw_id, 'lb_grade') < 0.985 THEN 1
-                     WHEN u(d.draw_id, 'lb_grade') < 0.995 THEN 2
-                     WHEN u(d.draw_id, 'lb_grade') < 0.999 THEN 3
+                CASE WHEN u(d.draw_id, 'lb_grade') < 0.965 - d.high_grade_rate THEN 0
+                     WHEN u(d.draw_id, 'lb_grade') < 0.99 - d.high_grade_rate THEN 1
+                     WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate THEN 2
+                     WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate / 5 THEN 3
                      ELSE 4 END AS b_grade
               FROM (
                 SELECT
@@ -90,6 +94,7 @@ steps:
                   ev.event_dt AS lb_dt,
                   ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
                   ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
+                  ev.lab_high_grade_rate AS high_grade_rate,
                   b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                   b.lb_min AS b_min, b.lb_max AS b_max,
                   CASE WHEN ev.lb_from IS NULL THEN ev.event_id

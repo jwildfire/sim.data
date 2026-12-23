@@ -26,6 +26,7 @@ table:
     - {name: ae_factor, type: DOUBLE}
     - {name: pd_factor, type: DOUBLE}
     - {name: pd_last_day, type: INTEGER, description: Empty when pd_factor holds throughout.}
+    - {name: lab_factor, type: DOUBLE}
     - {name: lag_factor, type: DOUBLE}
     - {name: share, type: DOUBLE}
     - {name: leave_chance, type: DOUBLE}
@@ -47,6 +48,7 @@ steps:
             coalesce(t.ae_factor, 1.0) AS ae_factor,
             coalesce(t.pd_factor, 1.0) AS pd_factor,
             t.pd_last_day,
+            coalesce(t.lab_factor, 1.0) AS lab_factor,
             coalesce(t.lag_factor, 1.0) AS lag_factor
           FROM ev
           LEFT JOIN site_traits t ON t.trait_site = ev.site_num
@@ -69,8 +71,8 @@ steps:
         )
         SELECT
           j.site_num, j.invid,
-          (j.size <> 1 OR j.ae_factor <> 1 OR j.pd_factor <> 1 OR j.lag_factor <> 1) AS made_to_differ,
-          j.size, j.ae_factor, j.pd_factor, j.pd_last_day, j.lag_factor, j.share,
+          (j.size <> 1 OR j.ae_factor <> 1 OR j.pd_factor <> 1 OR j.lab_factor <> 1 OR j.lag_factor <> 1) AS made_to_differ,
+          j.size, j.ae_factor, j.pd_factor, j.pd_last_day, j.lab_factor, j.lag_factor, j.share,
           CASE WHEN j.gain > 0 THEN floor(greatest(0, 1 - j.share / j.even) * 1e12 + 0.5) / 1e12 ELSE 0 END AS leave_chance,
           lag(j.join_to, 1, 0) OVER (ORDER BY j.site_num) AS join_from,
           j.join_to,
