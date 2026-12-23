@@ -1,0 +1,78 @@
+meta:
+  Type: leaf
+  ID: site_profile
+  Description: >-
+    How one site was made: its row of site_traits with 1 for whatever that
+    leaves out, and made_to_differ, true when any of them is not 1. A table
+    of the run and not of the study: no snapshot has it, and it is where a
+    study says which sites were made to differ. It also holds what the size
+    does. share is the site's expected share of the participants. Every
+    participant slot first draws a home among all sites alike; a site whose
+    share is below that lets each one go with leave_chance, and one whose
+    share is above takes those who go, when their second draw falls from
+    join_from up to join_to. So a size moves participants only out of the
+    sites that shrink and into the sites that grow, and nobody else.
+  Reads: [ev, site_traits]
+  Appends: [site_profile]
+  Calls: []
+table:
+  name: site_profile
+  run_only: true
+  columns:
+    - {name: site_num, type: INTEGER}
+    - {name: invid, type: VARCHAR}
+    - {name: made_to_differ, type: BOOLEAN}
+    - {name: size, type: DOUBLE}
+    - {name: ae_factor, type: DOUBLE}
+    - {name: pd_factor, type: DOUBLE}
+    - {name: pd_last_day, type: INTEGER, description: Empty when pd_factor holds throughout.}
+    - {name: lag_factor, type: DOUBLE}
+    - {name: share, type: DOUBLE}
+    - {name: leave_chance, type: DOUBLE}
+    - {name: join_from, type: DOUBLE}
+    - {name: join_to, type: DOUBLE}
+steps:
+  # The shares keep 12 decimals, so that every platform stores the same ones
+  # whatever the last bit of a sum. Rounded by hand: versions of DuckDB differ
+  # in how round() takes an exact half.
+  - name: sim.data::Sql
+    output: rows
+    params:
+      sql: |
+        INSERT INTO site_profile BY NAME
+        WITH s AS (
+          SELECT
+            ev.site_num, ev.invid, ev.event_id,
+            coalesce(t.size, 1.0) AS size,
+            coalesce(t.ae_factor, 1.0) AS ae_factor,
+            coalesce(t.pd_factor, 1.0) AS pd_factor,
+            t.pd_last_day,
+            coalesce(t.lag_factor, 1.0) AS lag_factor
+          FROM ev
+          LEFT JOIN site_traits t ON t.trait_site = ev.site_num
+        ),
+        d AS (
+          SELECT s.*,
+            floor(s.size / (SELECT sum(x.size) FROM s x) * 1e12 + 0.5) / 1e12 AS share,
+            floor(1.0 / (SELECT count(*) FROM s x) * 1e12 + 0.5) / 1e12 AS even
+          FROM s
+        ),
+        g AS (
+          SELECT d.*,
+            sum(greatest(0, d.share - d.even)) OVER (ORDER BY d.site_num) AS upto,
+            (SELECT sum(greatest(0, x.share - x.even)) FROM d x) AS gain
+          FROM d
+        ),
+        j AS (
+          SELECT g.*, CASE WHEN g.gain > 0 THEN floor(g.upto / g.gain * 1e12 + 0.5) / 1e12 ELSE 0 END AS join_to
+          FROM g
+        )
+        SELECT
+          j.site_num, j.invid,
+          (j.size <> 1 OR j.ae_factor <> 1 OR j.pd_factor <> 1 OR j.lag_factor <> 1) AS made_to_differ,
+          j.size, j.ae_factor, j.pd_factor, j.pd_last_day, j.lag_factor, j.share,
+          CASE WHEN j.gain > 0 THEN floor(greatest(0, 1 - j.share / j.even) * 1e12 + 0.5) / 1e12 ELSE 0 END AS leave_chance,
+          lag(j.join_to, 1, 0) OVER (ORDER BY j.site_num) AS join_from,
+          j.join_to,
+          j.event_id
+        FROM j

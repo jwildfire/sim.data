@@ -20,7 +20,9 @@ meta:
     entered sae_entry_lag days after onset, any other event entry_lag days
     (both drawn by the caller). A serious event is late (drv_sae_late_flag
     Y) when it was entered more than one day after onset, else N; blank for
-    an event that is not serious. The event is also kept in the site's own
+    an event that is not serious. An event with no lag was never entered: it
+    has no entry date, and no snapshot shows it. The event is also kept in
+    the site's own
     words (aeterm), drawn from the wordings ae_reported_terms lists for its
     term: the coded term itself with chance 0.3, a misspelling with chance
     0.05, one of four others otherwise. The wording changes
@@ -68,7 +70,7 @@ steps:
           CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,
           CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,
           CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'
-               WHEN a.aeser = 'Y' THEN 'N' END AS drv_sae_late_flag,
+               WHEN a.aeser = 'Y' AND a.lag IS NOT NULL THEN 'N' END AS drv_sae_late_flag,
           a.aest_dt,
           coalesce(a.ended_dt, a.last_dt) AS aeen_dt,
           a.aeterm,

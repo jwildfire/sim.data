@@ -17,7 +17,7 @@ export const TREE_TITLE = "sim.data: one study as a tree of workflows";
 // chip sits in the row of the workflow that calls its leaf.
 const ROW_HINTS = [
   { boxes: [["study", "c0"]], chips: ["raw_study"] },
-  { boxes: [["site", "c1"]], chips: ["raw_site"] },
+  { boxes: [["site", "c1"]], chips: ["raw_site", "site_profile"] },
   { boxes: [["participant", "c2"]], chips: [], after: 20 },
   { boxes: [["participant_record", "c2"]], chips: ["raw_subj"] },
   { boxes: [["screening", "e1"]], chips: ["raw_ie", "raw_baseline"] },

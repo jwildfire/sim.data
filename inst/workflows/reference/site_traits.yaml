@@ -1,0 +1,52 @@
+meta:
+  Type: reference
+  ID: site_traits
+  Description: >-
+    Sites made to differ from the others, one row per site. No row, or an
+    empty cell, is a site as usual. trait_site is the site's number (1 is
+    0X001). size is how many participants the site gets beside an ordinary
+    site's 1: of ten sites, one of size 3 expects three twelfths of them.
+    ae_factor and pd_factor are for adverse events and protocol deviations.
+    Below 1 the site writes down only that share of them; the others still
+    happen and stay in the run's tables with no entry date, so no snapshot
+    shows them. Above 1 the site has that many times as many. pd_last_day is
+    the last study day (1 is the first day of the study) on which pd_factor
+    holds; empty, it holds throughout. lag_factor multiplies the days from
+    an activity to its entry. Each factor is weighed per event and by the
+    event's own draws, so a later table could give a site another row from
+    some day on without moving anything before that day.
+table:
+  name: site_traits
+  replace: true
+  group: conduct
+  columns:
+    - {name: trait_site, type: INTEGER}
+    - {name: size, type: DOUBLE, optional: true}
+    - {name: ae_factor, type: DOUBLE, optional: true}
+    - {name: pd_factor, type: DOUBLE, optional: true}
+    - {name: pd_last_day, type: INTEGER, optional: true}
+    - {name: lag_factor, type: DOUBLE, optional: true}
+rows: []
+checks:
+  - >-
+    SELECT 'site_traits has a row for site ' || coalesce(CAST(t.trait_site AS VARCHAR), '(none)')
+           || ', but the sites are numbered 1 to ' || q.n_sites || '.' AS problem
+    FROM site_traits t CROSS JOIN params q
+    WHERE NOT coalesce(t.trait_site BETWEEN 1 AND q.n_sites, false) ORDER BY t.trait_site
+  - >-
+    SELECT 'site_traits has more than one row for site ' || t.trait_site || '.' AS problem
+    FROM site_traits t GROUP BY t.trait_site HAVING count(*) > 1 ORDER BY t.trait_site
+  - >-
+    SELECT 'In site_traits, ' || x.trait || ' of site ' || x.site || ' must be from 0 to ' || x.most || '.' AS problem
+    FROM (SELECT t.trait_site AS site, 1 AS k, 'size' AS trait, t.size AS v, 100 AS most FROM site_traits t
+          UNION ALL SELECT t.trait_site, 2, 'ae_factor', t.ae_factor, 10 FROM site_traits t
+          UNION ALL SELECT t.trait_site, 3, 'pd_factor', t.pd_factor, 10 FROM site_traits t
+          UNION ALL SELECT t.trait_site, 5, 'lag_factor', t.lag_factor, 10 FROM site_traits t) x
+    WHERE x.v NOT BETWEEN 0 AND x.most ORDER BY x.site, x.k
+  - >-
+    SELECT 'In site_traits, pd_last_day of site ' || t.trait_site
+           || ' must be 1 or more, and needs a pd_factor to end.' AS problem
+    FROM site_traits t WHERE t.pd_last_day < 1 OR (t.pd_last_day IS NOT NULL AND t.pd_factor IS NULL) ORDER BY t.trait_site
+  - >-
+    SELECT 'In site_traits every site has size 0, so no site can take a participant.' AS problem
+    FROM site_traits t CROSS JOIN params q WHERE t.size = 0 GROUP BY q.n_sites HAVING count(*) = q.n_sites

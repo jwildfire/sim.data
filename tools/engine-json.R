@@ -59,6 +59,9 @@ engine_json <- function(wfs) {
   tables <- unname(lapply(wfs$tables, function(tb) {
     list(name = tb$name, gsm = tb$gsm %||% tb$name, leaf = tb$leaf, columns = lapply(tb$columns, col_json))
   }))
+  run_tables <- unname(lapply(wfs$run_tables, function(tb) {
+    list(name = tb$name, leaf = tb$leaf, columns = lapply(tb$columns, function(c) list(name = c$name, type = c$type)))
+  }))
   reference <- unname(lapply(wfs$reference, function(r) {
     list(
       id = r$id, name = r$name,
@@ -104,6 +107,7 @@ engine_json <- function(wfs) {
     macros = macros,
     macro_statements = I(sql_split(macros)),
     tables = tables,
+    run_tables = run_tables,
     reference = reference,
     workflows = workflows
   )

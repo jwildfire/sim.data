@@ -493,11 +493,11 @@ create_tables <- function(con, workflows) {
     "CREATE TABLE event_log (seq BIGINT, event_id VARCHAR, parent_id VARCHAR,",
     "event_type VARCHAR, workflow VARCHAR, event_dt DATE)"
   ))
-  for (tb in workflows$tables) {
+  for (tb in c(workflows$tables, workflows$run_tables)) {
     cols <- vapply(tb$columns, function(c) paste(c$name, c$type), character(1))
     DBI::dbExecute(con, paste0(
       "CREATE TABLE ", tb$name, " (",
-      paste(c(cols, "event_id VARCHAR", "entered_dt DATE"), collapse = ", "), ")"
+      paste(c(cols, "event_id VARCHAR", if (!isTRUE(tb$run_only)) "entered_dt DATE"), collapse = ", "), ")"
     ))
   }
   for (ref in workflows$reference) {
@@ -562,7 +562,7 @@ ds_close <- function(run) {
 #' @export
 ds_table <- function(run, table) {
   known <- c(
-    names(run$workflows$tables), "event_log", "params",
+    names(run$workflows$tables), names(run$workflows$run_tables), "event_log", "params",
     vapply(run$workflows$reference, function(r) r$name, character(1))
   )
   if (!table %in% known) stop("Unknown table: ", table, call. = FALSE)

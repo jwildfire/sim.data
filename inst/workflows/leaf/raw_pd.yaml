@@ -7,7 +7,9 @@ meta:
     others with chance 0.5. The description is gsm.datasim's one value,
     'Inclusion/Exclusion description', for every deviation, as gsm.datasim
     writes it; the deviation's own term is the internal column
-    deviation_term.
+    deviation_term. A site whose pd_factor is below 1 (site_traits) writes
+    down that share of its deviations, up to its pd_last_dt; the others are
+    kept with no entry date, so no snapshot shows them.
   Reads: [ev]
   Appends: [raw_pd]
   Calls: []
@@ -39,5 +41,6 @@ steps:
           CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,
           ev.pd_description AS deviation_term,
           ev.event_id,
-          ev.event_dt + ev.entry_lag AS entered_dt
+          CASE WHEN ev.event_dt > ev.pd_last_dt OR u(ev.event_id, 'written_down') < ev.pd_factor
+               THEN ev.event_dt + ev.entry_lag END AS entered_dt
         FROM ev

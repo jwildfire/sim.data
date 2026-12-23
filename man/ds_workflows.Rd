@@ -33,6 +33,8 @@ a deprecation warning);
 workflows, \code{Creates}) in \code{meta} equal
 what the SQL and the steps actually do, so the declared graph cannot
 drift from the code, and every table read is a known one;
+\item a table marked \code{run_only: true} has no gsm name: it is kept with the run
+and is in no snapshot;
 \item only a leaf appends to its own table, always with
 \verb{INSERT INTO <table> BY NAME};
 \item a Call's \code{from} does not use a name the Call itself uses (\code{ev}, \code{rep},

@@ -11,7 +11,12 @@ meta:
     copies that conmed makes. The form is filed under the visit the event
     began after: the participant's latest visit on or before onset (the
     Screening visit for an event before any later visit), and entered with
-    the adverse event record.
+    the adverse event record. An event that turns out serious is entered
+    sooner than other forms: 0 or 1 days after onset, or, with the site's
+    chance sae_late_prob, late at 2 to 5 days. A site whose ae_factor is
+    below 1 (site_traits) writes down that share of its events. The others
+    are kept, with their medications, as events that happened and were never
+    entered: no entry date, no form, and so in no snapshot.
   Reads: [ae_terms, ev, raw_ae, raw_visit, visit_plan]
   Appends: []
   Calls: [raw_ae, conmed, data_entry]
@@ -20,6 +25,15 @@ steps:
     output: ae_record
     params:
       workflow: raw_ae
+      with:
+        # No lag, so no entry date, for an event the site does not write down.
+        entry_lag: >-
+          CASE WHEN u(ev.event_id, 'written_down') < ev.ae_factor
+               THEN CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER) END
+        sae_entry_lag: >-
+          CASE WHEN u(ev.event_id, 'written_down') >= ev.ae_factor THEN NULL
+               WHEN u(ev.event_id, 'sae_late') < ev.sae_late_prob THEN u_int(ev.event_id, 'sae_entry_lag', 2, 5)
+               ELSE u_int(ev.event_id, 'sae_entry_lag', 0, 1) END
   # Medication 1 draws one of the term's two ('cmtrt'); medication 2 is the
   # other one, when the term lists two different ones. A third is never given.
   - name: sim.data::Call
@@ -48,6 +62,7 @@ steps:
       workflow: data_entry
       as: entry
       key: "'AE'"
+      where: "EXISTS (SELECT 1 FROM raw_ae a WHERE a.event_id = ev.parent_id AND a.entered_dt IS NOT NULL)"
       with:
         form: "'AE'"
         visit_name: >-

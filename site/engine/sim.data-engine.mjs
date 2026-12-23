@@ -349,6 +349,11 @@ async function createTables(db, engine) {
       "CREATE TABLE " + tb.name + " (" + [...cols, "event_id VARCHAR", "entered_dt DATE"].join(", ") + ")"
     );
   }
+  // Tables of the run, not of the study: no snapshot has them.
+  for (const tb of engine.run_tables || []) {
+    const cols = tb.columns.map((c) => c.name + " " + c.type);
+    await db.exec("CREATE TABLE " + tb.name + " (" + [...cols, "event_id VARCHAR"].join(", ") + ")");
+  }
   for (const ref of engine.reference) {
     const cols = ref.columns.map((c) => c.name + " " + c.type);
     await db.exec("CREATE TABLE " + ref.name + " (" + cols.join(", ") + ")");

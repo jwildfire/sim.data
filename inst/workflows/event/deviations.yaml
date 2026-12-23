@@ -10,7 +10,11 @@ meta:
     criterion dated the enrollment day. With chance 0.4 * pd_rate (0.1 at
     the default), the participant was randomized in the wrong stratum: a
     Stratification error deviation dated the randomization day, which is
-    the enrollment day.
+    the enrollment day. A site whose pd_factor is above 1 (site_traits) has
+    more of the first kind up to its pd_last_dt: another pass over the slots
+    for every 1 of the factor above the first, the last with its remainder
+    as a share of the chance, so a factor of 2.5 gives 2.5 times as many.
+    Below 1 it writes down only that share of all three kinds (see raw_pd).
   Reads: [ev, ie_criteria, pd_terms]
   Appends: []
   Calls: [raw_pd]
@@ -20,10 +24,19 @@ steps:
     params:
       workflow: raw_pd
       as: pd
-      repeat: "CAST(floor((ev.end_dt - ev.enroll_dt) / 30) AS INTEGER)"
-      where: "u(ev.event_id, 'occurs') < ev.pd_rate"
+      # rep counts through the slots, pass after pass; one pass unless the
+      # site's pd_factor is above 1. Passes after the first stop at pd_last_dt.
+      repeat: "CAST(floor((ev.end_dt - ev.enroll_dt) / 30) * ceil(greatest(ev.pd_factor, 1)) AS INTEGER)"
+      where: >-
+        u(ev.event_id, 'occurs')
+          < ev.pd_rate * least(1, greatest(ev.pd_factor, 1) - floor((ev.rep - 1) / floor((ev.end_dt - ev.enroll_dt) / 30)))
+        AND (ev.rep <= floor((ev.end_dt - ev.enroll_dt) / 30)
+             OR ev.enroll_dt + CAST((ev.rep - 1) % CAST(floor((ev.end_dt - ev.enroll_dt) / 30) AS INTEGER) AS INTEGER) * 30
+                  + u_int(ev.event_id, 'day', 0, 29) <= ev.pd_last_dt)
       with:
-        event_dt: "ev.enroll_dt + (ev.rep - 1) * 30 + u_int(ev.event_id, 'day', 0, 29)"
+        event_dt: >-
+          ev.enroll_dt + CAST((ev.rep - 1) % CAST(floor((ev.end_dt - ev.enroll_dt) / 30) AS INTEGER) AS INTEGER) * 30
+            + u_int(ev.event_id, 'day', 0, 29)
         pd_category: >-
           (SELECT t.category FROM pd_terms t
            WHERE t.term_n = u_int(ev.event_id, 'term', 1, (SELECT count(*) FROM pd_terms)))

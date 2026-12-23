@@ -194,7 +194,7 @@ test_that("deviations run over a fixture", {
     event_id = c("p1", "p2"), subjid = c("S0001", "S0002"), study_id = "DS-X",
     event_dt = as.Date("2024-01-01"), enroll_dt = as.Date("2024-01-01"),
     end_dt = as.Date(c("2024-12-31", "2024-01-20")), ie_failed_n = c(NA, 2L),
-    site_lag_factor = 1
+    site_lag_factor = 1, pd_factor = 1, pd_last_dt = as.Date("2024-12-31")
   )
   r <- ds_run_workflow("deviations", ev, params = list(pd_rate = 1), seed = 7)
   on.exit(ds_close(r))

@@ -15,6 +15,8 @@
 #'   workflows, `Creates`) in `meta` equal
 #'   what the SQL and the steps actually do, so the declared graph cannot
 #'   drift from the code, and every table read is a known one;
+#' * a table marked `run_only: true` has no gsm name: it is kept with the run
+#'   and is in no snapshot;
 #' * only a leaf appends to its own table, always with
 #'   `INSERT INTO <table> BY NAME`;
 #' * a Call's `from` does not use a name the Call itself uses (`ev`, `rep`,
@@ -57,6 +59,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   workflows <- list()
   reference <- list()
   tables <- list()
+  run_tables <- list()
   renamed <- list()
 
   for (f in files) {
@@ -129,7 +132,15 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
       problems <- c(problems, tb$problems)
       if (!is.null(tb$table$name)) {
         tb$table$leaf <- id
-        tables[[tb$table$name]] <- tb$table
+        if (is.null(tb$table$run_only)) {
+          tables[[tb$table$name]] <- tb$table
+        } else {
+          # A table of the run, not of the study: no snapshot has it.
+          if (!isTRUE(tb$table$run_only) || !is.null(tb$table$gsm)) {
+            problems <- c(problems, sprintf("%s: run_only can only be true, for a table with no gsm name", id))
+          }
+          run_tables[[tb$table$name]] <- tb$table
+        }
       }
     }
     workflows[[id]] <- wf
@@ -140,11 +151,11 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
     unlist(lapply(step_sql(w), function(x) sql_creates(x$sql)))
   })))
   known <- unique(c(
-    names(tables), paste0("out_", names(tables)), ref_names, created, "ev", "event_log", "params"
+    names(tables), names(run_tables), paste0("out_", names(tables)), ref_names, created, "ev", "event_log", "params"
   ))
 
   for (id in names(workflows)) {
-    problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, tables))
+    problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, c(tables, run_tables)))
   }
   # SQL that runs before the workflows: the checks of reference tables and
   # the `work_out` of parameters.
@@ -161,7 +172,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
       if (length(bad)) problems <- c(problems, sprintf("%s: a check uses %s", id, paste(bad, collapse = ", ")))
     }
   }
-  dup <- names(which(table(c(names(tables), ref_names)) > 1))
+  dup <- names(which(table(c(names(tables), names(run_tables), ref_names)) > 1))
   if (length(dup)) {
     problems <- c(problems, sprintf("table '%s' is declared more than once", dup))
   }
@@ -201,7 +212,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   }
 
   structure(
-    list(workflows = workflows, tables = tables, reference = reference, path = path),
+    list(workflows = workflows, tables = tables, run_tables = run_tables, reference = reference, path = path),
     class = "sim_data_workflows"
   )
 }
@@ -210,7 +221,8 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
 print.sim_data_workflows <- function(x, ...) {
   lv <- vapply(x$workflows, function(w) w$level, character(1))
   cat("<sim_data_workflows>", length(x$workflows), "workflows,",
-      length(x$tables), "tables,", length(x$reference), "reference tables\n")
+      length(x$tables), "tables,", length(x$reference), "reference tables",
+      if (length(x$run_tables)) paste("and", length(x$run_tables), "of the run only"), "\n")
   for (l in unique(lv)) {
     cat(sprintf("  %-12s %s\n", l, paste(names(lv)[lv == l], collapse = ", ")))
   }

@@ -481,7 +481,7 @@ async function jsCase(c) {
     return { error: e && e.message ? e.message : String(e) };
   }
   const items = [];
-  const full = [...tableNames(engine), ...engine.reference.map((r) => r.name), "params", "event_log"];
+  const full = [...tableNames(engine), ...(engine.run_tables || []).map((t) => t.name), ...engine.reference.map((r) => r.name), "params", "event_log"];
   for (const t of full) {
     const cols = (await api.query("SELECT * FROM " + t + " LIMIT 0")).columns.map((name) => ({ name }));
     items.push({ name: t, sql: digestSql(t, cols) });
