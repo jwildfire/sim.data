@@ -45,31 +45,10 @@ Raw_SITE: column site_status values differ: missing ''
 Raw_STUDCOMP: column compdt not in the reference
 Raw_STUDCOMP: column compreas values differ: missing 'Physician Decision'; not in the reference 'Death', 'Study Terminated by Sponsor'
 Raw_STUDCOMP: column order differs: reference studyid, compyn, compreas, mincreated_dts, subjid, invid; sim.data studyid, invid, subjid, compyn, compreas, mincreated_dts
-Raw_SUBJ: column drv_ae_death_dt missing (position 21, Date)
-Raw_SUBJ: column drv_ae_medra_coded_terms missing (position 17, character)
-Raw_SUBJ: column drv_days_lapsed_enrl_death missing (position 14, integer)
-Raw_SUBJ: column drv_days_lapsed_enrl_discontinuation missing (position 12, integer)
-Raw_SUBJ: column drv_days_lapsed_since_enrl missing (position 7, integer)
-Raw_SUBJ: column drv_death_dt missing (position 20, Date)
-Raw_SUBJ: column drv_drg_completion missing (position 13, character)
-Raw_SUBJ: column drv_enrl_first_dose_days missing (position 6, integer)
-Raw_SUBJ: column drv_enrollment_dt missing (position 3, Date)
-Raw_SUBJ: column drv_ip_dosed missing (position 4, character)
-Raw_SUBJ: column drv_ip_first_dose_dt missing (position 5, Date)
-Raw_SUBJ: column drv_ip_nonstarter_status missing (position 8, character)
-Raw_SUBJ: column drv_kit_assigned missing (position 9, character)
-Raw_SUBJ: column drv_last_contact_dt missing (position 18, Date)
-Raw_SUBJ: column drv_premature_death_status missing (position 15, character)
-Raw_SUBJ: column drv_premature_discontinuation_reason missing (position 11, character)
-Raw_SUBJ: column drv_sae_exposure_period missing (position 24, integer)
-Raw_SUBJ: column drv_study_disposition missing (position 2, character)
-Raw_SUBJ: column drv_time_on_study missing (position 22, integer)
-Raw_SUBJ: column drv_time_on_treatment missing (position 23, integer)
-Raw_SUBJ: column drv_treatment_discontinuation_dt missing (position 10, Date)
-Raw_SUBJ: column drv_treatment_related_death missing (position 16, character)
-Raw_SUBJ: column drv_withdrawn_dt missing (position 19, Date)
-Raw_SUBJ: column order differs: reference studyid, agerep, sex, race, mincreated_dts, invid, country, subjid, subject_nsv, enrollyn, enrolldt, timeonstudy, firstparticipantdate, firstdosedate, timeontreatment; sim.data studyid, invid, country, subjid, subject_nsv, enrollyn, enrolldt, timeonstudy, firstparticipantdate, firstdosedate, timeontreatment, agerep, sex, race, mincreated_dts
-Raw_SUBJ: column rbqm_flags missing (position 25, character)
+Raw_SUBJ: column drv_ae_medra_coded_terms values differ: missing 'Cardiac arrest', 'Sepsis'; not in the reference 'Pneumonia'
+Raw_SUBJ: column drv_drg_completion values differ: missing 'Potential No'
+Raw_SUBJ: column drv_ip_nonstarter_status values differ: missing 'Potential Non-Starter within window'
+Raw_SUBJ: column drv_premature_discontinuation_reason values differ: missing 'Adverse Event', 'Lack of Efficacy', 'Lost to Follow-up, Withdrawal by Subject', 'Physician Decision', 'Progressive Disease', 'Protocol Deviation', 'Withdrawal by Subject, Adverse Event', 'Withdrawal by Subject, Lost to Follow-up' and 1 more
 Raw_VISIT: column order differs: reference studyid, visit_dt, foldername, instancename, subjid, invid; sim.data studyid, subjid, invid, foldername, instancename, visit_dt
 Raw_VISIT: column visit_dt type Date, reference character
 Raw_VS: column order differs: reference project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername; sim.data project, subjid, foldername, vs_dt, vsperf_std, weight, height, bsaentry, sysbp, diabp, pulse, temp, resp

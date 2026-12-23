@@ -1,7 +1,9 @@
 # The raw tables carry the columns the 'gsm' mapping workflows read. The
 # kept list of those columns (domain, column, type) in
 # fixtures/gsm_raw_columns.csv is taken from the mapping specifications of
-# gsm.mapping 1.1.6 (see NOTICE). This test reads only that file; the local
+# gsm.mapping 1.1.6 (see NOTICE), except the derived Raw_SUBJ columns (drv_
+# and rbqm_flags), taken from the SUBJ specification of gsm.mapping's dev
+# branch (1.3.0.9000). This test reads only that file; the local
 # script tools/gsm-mapping-check.R compares it with an installed gsm.mapping
 # and runs the mapping workflows themselves.
 
