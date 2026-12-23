@@ -124,11 +124,18 @@ test_that("visit tables are entered no earlier than the visit record", {
 })
 
 test_that("site and study status follow the dates", {
+  # A site with no status on file is blank in every snapshot; every other
+  # site is Active up to the study end and Closed after it.
+  blank <- tb("raw_site")$pi_number[tb("raw_site")$site_status == ""]
   early <- ds_snapshot(run, "2024-03-01")
-  expect_true(all(early$Raw_SITE$site_status == "Active"))
+  on_file <- !early$Raw_SITE$pi_number %in% blank
+  expect_true(all(early$Raw_SITE$site_status[on_file] == "Active"))
+  expect_true(all(early$Raw_SITE$site_status[!on_file] == ""))
   expect_equal(early$Raw_STUDY$status, "Active")
   after_end <- ds_snapshot(run, "2025-01-15")
-  expect_true(all(after_end$Raw_SITE$site_status == "Closed"))
+  on_file <- !after_end$Raw_SITE$pi_number %in% blank
+  expect_true(all(after_end$Raw_SITE$site_status[on_file] == "Closed"))
+  expect_true(all(after_end$Raw_SITE$site_status[!on_file] == ""))
   expect_equal(after_end$Raw_STUDY$status, "Active")
   after_lock <- ds_snapshot(run, "2025-02-15")
   expect_equal(after_lock$Raw_STUDY$status, "Closed")

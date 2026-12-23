@@ -102,7 +102,7 @@ test_that("every row is an event in the log, and every event's parent is too", {
     expect_equal(anyDuplicated(log$event_id), 0, info = nm)
     expect_true(all(is.na(log$parent_id) == (log$event_id == "study")), info = nm)
     expect_true(all(log$parent_id[!is.na(log$parent_id)] %in% log$event_id), info = nm)
-    for (t in c(raw_tables, "raw_site", "raw_study")) {
+    for (t in c(raw_tables, "raw_site", "raw_burden", "raw_sdrworkload", "raw_study")) {
       x <- w[[t]]
       expect_false(anyNA(x$event_id), info = paste(nm, t))
       expect_true(all(x$event_id %in% log$event_id), info = paste(nm, t))
@@ -114,7 +114,7 @@ test_that("rows are entered on or after their event, and none is dated before th
   for (nm in names(whole)) {
     w <- whole[[nm]]
     log <- w$event_log
-    for (t in c(raw_tables, "raw_site", "raw_study")) {
+    for (t in c(raw_tables, "raw_site", "raw_burden", "raw_sdrworkload", "raw_study")) {
       x <- w[[t]]
       dt <- log$event_dt[match(x$event_id, log$event_id)]
       expect_false(anyNA(x$entered_dt), info = paste(nm, t))
@@ -259,7 +259,7 @@ test_that("an earlier snapshot is part of a later one, and the study-end snapsho
       }
     }
     at_end <- snaps[[length(snaps)]]
-    for (t in c(raw_tables, "raw_site", "raw_study")) {
+    for (t in c(raw_tables, "raw_site", "raw_burden", "raw_sdrworkload", "raw_study")) {
       dom <- r$workflows$tables[[t]]$gsm
       x <- w[[t]]
       expect_setequal(at_end[[dom]]$event_id, x$event_id[x$entered_dt <= w$.end])

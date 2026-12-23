@@ -1,0 +1,36 @@
+meta:
+  Type: reference
+  ID: protocol_counts
+  Description: >-
+    How many protocols a site's investigator runs at once (the
+    active-protocol count of Raw_BURDEN), as cumulative chances: a draw u
+    picks the smallest count whose cum_p is above u. The chances are 1 plus
+    a negative binomial count with size 1.5 and mean 2.5, so most
+    investigators run 1 to 5 protocols and a few run many; the tail is cut
+    at 20.
+table:
+  name: protocol_counts
+  columns:
+    - {name: protocol_count, type: INTEGER}
+    - {name: cum_p, type: DOUBLE}
+rows:
+  - [1, 0.2296]
+  - [2, 0.4449]
+  - [3, 0.6131]
+  - [4, 0.7358]
+  - [5, 0.8220]
+  - [6, 0.8813]
+  - [7, 0.9214]
+  - [8, 0.9483]
+  - [9, 0.9661]
+  - [10, 0.9779]
+  - [11, 0.9857]
+  - [12, 0.9907]
+  - [13, 0.9940]
+  - [14, 0.9961]
+  - [15, 0.9975]
+  - [16, 0.9984]
+  - [17, 0.9990]
+  - [18, 0.9993]
+  - [19, 0.9996]
+  - [20, 1.0]

@@ -1,0 +1,29 @@
+meta:
+  Type: leaf
+  ID: raw_burden
+  Description: >-
+    The active-protocol count of a site's investigator (Raw_BURDEN), on file
+    from the day the site is activated. Its edc_site_id is the site's
+    pi_number in Raw_SITE.
+  Reads: [ev, protocol_counts]
+  Appends: [raw_burden]
+  Calls: []
+table:
+  name: raw_burden
+  gsm: Raw_BURDEN
+  columns:
+    - {name: edc_site_id, type: VARCHAR}
+    - {name: active_protocol_count, type: INTEGER}
+steps:
+  - name: sim.data::Sql
+    output: rows
+    params:
+      sql: |
+        INSERT INTO raw_burden BY NAME
+        SELECT
+          ev.invid AS edc_site_id,
+          (SELECT min(c.protocol_count) FROM protocol_counts c
+           WHERE c.cum_p > u(ev.event_id, 'protocol_count')) AS active_protocol_count,
+          ev.event_id,
+          ev.event_dt AS entered_dt
+        FROM ev

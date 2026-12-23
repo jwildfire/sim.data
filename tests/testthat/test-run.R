@@ -102,6 +102,122 @@ test_that("values follow the declared lists", {
   expect_true(all(all_rows$raw_subj$end_dt <= as.Date("2024-12-31")))
 })
 
+test_that("Raw_BURDEN has one active-protocol count per site on file", {
+  b <- all_rows$raw_burden
+  site <- all_rows$raw_site
+  # At most one row per site, keyed by the site's pi_number, entered the day
+  # the site is activated.
+  expect_equal(anyDuplicated(b$edc_site_id), 0)
+  expect_true(all(b$edc_site_id %in% site$pi_number))
+  expect_equal(b$entered_dt, site$site_active_dt[match(b$edc_site_id, site$pi_number)])
+  expect_true(is.integer(b$active_protocol_count))
+  expect_true(all(b$active_protocol_count >= 1 & b$active_protocol_count <= 20))
+  expect_equal(sub("/burden:1$", "", b$event_id), site$event_id[match(b$edc_site_id, site$pi_number)])
+  # Over many sites about burden_missing_rate (0.08) have no row, and the
+  # counts are right-skewed: about mean 3.5, most from 1 to 5.
+  r <- ds_run(list(n_participants = 10, n_sites = 400), seed = 5)
+  big <- ds_table(r, "raw_burden")
+  ds_close(r)
+  expect_gt(nrow(big), 400 * 0.86)
+  expect_lt(nrow(big), 400 * 0.98)
+  expect_gt(mean(big$active_protocol_count), 2.9)
+  expect_lt(mean(big$active_protocol_count), 4.1)
+  expect_gt(mean(big$active_protocol_count <= 5), 0.75)
+  # The rate switches coverage fully on and off.
+  r <- ds_run(list(n_participants = 10, n_sites = 6, burden_missing_rate = 0), seed = 5)
+  expect_equal(nrow(ds_table(r, "raw_burden")), 6)
+  ds_close(r)
+  r <- ds_run(list(n_participants = 10, n_sites = 6, burden_missing_rate = 1), seed = 5)
+  expect_equal(nrow(ds_table(r, "raw_burden")), 0)
+  ds_close(r)
+})
+
+test_that("site_status_missing_rate leaves a share of site statuses blank", {
+  # Over many sites about site_status_missing_rate (0.08) have a blank
+  # status, drawn once: blank in the record and in every snapshot.
+  r <- ds_run(list(n_participants = 10, n_sites = 400), seed = 5)
+  site <- ds_table(r, "raw_site")
+  expect_true(all(site$site_status %in% c("", "Closed")))
+  expect_gt(mean(site$site_status == ""), 0.03)
+  expect_lt(mean(site$site_status == ""), 0.14)
+  blank <- site$pi_number[site$site_status == ""]
+  for (d in c("2024-06-30", "2025-01-15")) {
+    s <- ds_snapshot(r, d)$Raw_SITE
+    expect_setequal(s$pi_number[s$site_status == ""], intersect(blank, s$pi_number))
+  }
+  ds_close(r)
+  # The rate switches the blank status fully on and off.
+  r <- ds_run(list(n_participants = 10, n_sites = 6, site_status_missing_rate = 0), seed = 5)
+  expect_true(all(ds_snapshot(r, "2024-06-30")$Raw_SITE$site_status == "Active"))
+  ds_close(r)
+  r <- ds_run(list(n_participants = 10, n_sites = 6, site_status_missing_rate = 1), seed = 5)
+  expect_true(all(ds_snapshot(r, "2024-06-30")$Raw_SITE$site_status == ""))
+  ds_close(r)
+})
+
+test_that("Raw_SDRWORKLOAD follows each site's IMV plan and its visits", {
+  w <- all_rows$raw_sdrworkload
+  site <- all_rows$raw_site
+  visit <- all_rows$raw_visit
+  study_end <- as.Date("2024-12-31")
+  # At most one row per site, keyed by the site's pi_number, entered the day
+  # the site is activated, as a site event.
+  expect_equal(anyDuplicated(w$site_id), 0)
+  expect_true(all(w$site_id %in% site$pi_number))
+  expect_equal(w$entered_dt, site$site_active_dt[match(w$site_id, site$pi_number)])
+  expect_equal(sub("/sdr_workload:1$", "", w$event_id), site$event_id[match(w$site_id, site$pi_number)])
+  # The plan: one IMV every 8 to 20 weeks, the first 4 weeks to one interval
+  # after activation, the last on or before the study end.
+  expect_true(all(w$imv_gap_days %% 7 == 0 & w$imv_gap_days >= 56 & w$imv_gap_days <= 140))
+  lag <- as.integer(w$imv_first_dt - w$entered_dt)
+  expect_true(all(lag >= 28 & lag <= w$imv_gap_days))
+  has_last <- !is.na(w$imv_last_dt)
+  expect_true(all(w$imv_last_dt[has_last] <= study_end))
+  expect_true(all(w$imv_last_dt[has_last] + w$imv_gap_days[has_last] > study_end))
+  expect_true(all(as.integer(w$imv_last_dt - w$imv_first_dt)[has_last] %% w$imv_gap_days[has_last] == 0))
+  # The stored row is the workload on the day of activation.
+  expect_equal(w$as_of_date, w$entered_dt)
+  expect_true(all(w$pending_sdr_visit_count == 0L))
+  # Each snapshot recomputes the workload from the plan and the visits on file.
+  for (d in as.Date(c("2024-02-15", "2024-06-30", "2024-11-30", "2025-03-01"))) {
+    d <- as.Date(d, origin = "1970-01-01")
+    s <- ds_snapshot(run, d)$Raw_SDRWORKLOAD
+    expect_equal(names(s)[1:6], c(
+      "study_id", "site_id", "pending_sdr_visit_count", "upcoming_imv_flag",
+      "next_imv_start_date", "as_of_date"
+    ))
+    expect_setequal(s$site_id, w$site_id[w$entered_dt <= d])
+    expect_true(all(s$as_of_date == d))
+    p <- w[match(s$site_id, w$site_id), ]
+    imvs <- lapply(seq_len(nrow(p)), function(i) {
+      if (is.na(p$imv_last_dt[i])) return(as.Date(character()))
+      seq(p$imv_first_dt[i], p$imv_last_dt[i], by = p$imv_gap_days[i])
+    })
+    last_imv <- as.Date(vapply(imvs, function(x) {
+      x <- x[x < d]
+      if (length(x)) as.numeric(max(x)) else NA_real_
+    }, numeric(1)), origin = "1970-01-01")
+    next_imv <- as.Date(vapply(imvs, function(x) {
+      x <- x[x >= d & x <= d + 41]
+      if (length(x)) as.numeric(min(x)) else NA_real_
+    }, numeric(1)), origin = "1970-01-01")
+    pending <- vapply(seq_len(nrow(p)), function(i) {
+      v <- visit[visit$invid == p$site_id[i] & visit$entered_dt <= d, ]
+      sum(is.na(last_imv[i]) | v$entered_dt >= last_imv[i])
+    }, integer(1))
+    expect_equal(s$pending_sdr_visit_count, pending, info = format(d))
+    expect_equal(s$next_imv_start_date, next_imv, info = format(d))
+    expect_equal(s$upcoming_imv_flag, ifelse(is.na(next_imv), "No", "Yes"), info = format(d))
+  }
+  # The rate switches coverage fully on and off.
+  r <- ds_run(list(n_participants = 10, n_sites = 6, sdr_missing_rate = 0), seed = 5)
+  expect_equal(nrow(ds_table(r, "raw_sdrworkload")), 6)
+  ds_close(r)
+  r <- ds_run(list(n_participants = 10, n_sites = 6, sdr_missing_rate = 1), seed = 5)
+  expect_equal(nrow(ds_table(r, "raw_sdrworkload")), 0)
+  ds_close(r)
+})
+
 test_that("the step trace records each step", {
   tr <- ds_trace(run)
   expect_true(all(c("seq", "workflow", "batch", "events", "step", "kind", "rows", "ms") %in% names(tr)))

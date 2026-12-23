@@ -3,8 +3,10 @@
 # fixtures/gsm_raw_columns.csv is taken from the mapping specifications of
 # gsm.mapping 1.1.6 (see NOTICE), except the derived Raw_SUBJ columns (drv_
 # and rbqm_flags), Raw_LB's lbtstnam and rptresn, Raw_AE's aeout, aereldrv,
-# aesdth and drv_sae_late_flag, and Raw_ENROLL's sfreas, taken from the SUBJ,
-# LB, AE and ENROLL specifications of gsm.mapping's dev branch (1.3.0.9000). A kept type Date is met by a Date
+# aesdth and drv_sae_late_flag, Raw_ENROLL's sfreas, Raw_BURDEN and
+# Raw_SDRWORKLOAD (read by the BURDEN and SDRWORKLOAD mappings, new in the dev
+# branch), taken from the SUBJ, LB, AE, ENROLL, BURDEN and SDRWORKLOAD
+# specifications of gsm.mapping's dev branch (1.3.0.9000). A kept type Date is met by a Date
 # or by text dates YYYY-MM-DD, which workr parses to a Date by the
 # specification (gsm.datasim writes Raw_PK pkdat as text). The other way
 # round, a kept type character is met by a Date only in the columns where
@@ -21,12 +23,14 @@ fixture_columns <- function() {
   read.csv(test_path("fixtures", "gsm_raw_columns.csv"), stringsAsFactors = FALSE, na.strings = "")
 }
 
-# The raw domains read by the mapping workflows of gsm.mapping 1.1.6.
+# The raw domains read by the mapping workflows of gsm.mapping 1.1.6, and
+# Raw_BURDEN and Raw_SDRWORKLOAD, read by the BURDEN and SDRWORKLOAD mappings
+# of gsm.mapping's dev branch.
 gsm_raw_domains <- c(
-  "Raw_AE", "Raw_AntiCancer", "Raw_Baseline", "Raw_Consents", "Raw_DATACHG",
+  "Raw_AE", "Raw_AntiCancer", "Raw_Baseline", "Raw_BURDEN", "Raw_Consents", "Raw_DATACHG",
   "Raw_DATAENT", "Raw_Death", "Raw_ENROLL", "Raw_IE", "Raw_LB",
   "Raw_OverallResponse", "Raw_PD", "Raw_PK", "Raw_QUERY", "Raw_Randomization",
-  "Raw_SDRGCOMP", "Raw_SITE", "Raw_STUDCOMP", "Raw_STUDY", "Raw_SUBJ", "Raw_VISIT"
+  "Raw_SDRGCOMP", "Raw_SDRWORKLOAD", "Raw_SITE", "Raw_STUDCOMP", "Raw_STUDY", "Raw_SUBJ", "Raw_VISIT"
 )
 
 test_that("snapshot tables have the kept raw columns and types", {

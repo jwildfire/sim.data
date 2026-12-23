@@ -1,0 +1,49 @@
+meta:
+  Type: snapshot
+  ID: snapshot_sdrworkload
+  Description: >-
+    Raw_SDRWORKLOAD on as_of: the site's IMVs before as_of come from its IMV
+    plan; visits entered by as_of and not before the last of those IMVs are
+    pending source data review; the next IMV is upcoming when it falls on or
+    before the study end and within six weeks (41 days) of as_of.
+  Reads: [ev, raw_sdrworkload, raw_visit]
+  Appends: []
+  Calls: []
+  Creates: [out_raw_sdrworkload]
+steps:
+  # n is the number of planned IMVs before as_of (k = 0, 1, ... at
+  # imv_first_dt + k * imv_gap_days); the last of them is capped at
+  # imv_last_dt, the last one in the study.
+  - name: sim.data::Sql
+    output: view
+    params:
+      sql: |
+        CREATE OR REPLACE TEMP VIEW out_raw_sdrworkload AS
+        WITH n AS (
+          SELECT t.*,
+            ev.as_of AS _as_of,
+            CASE WHEN t.imv_last_dt IS NULL OR ev.as_of <= t.imv_first_dt THEN 0
+                 ELSE CAST(floor(CAST(ev.as_of - 1 - t.imv_first_dt AS DOUBLE) / t.imv_gap_days) AS INTEGER) + 1
+            END AS _n
+          FROM raw_sdrworkload t
+          CROSS JOIN ev
+          WHERE t.entered_dt <= ev.as_of
+        ),
+        d AS (
+          SELECT n.*,
+            CASE WHEN n._n > 0
+                 THEN least(n.imv_last_dt, n.imv_first_dt + (n._n - 1) * n.imv_gap_days) END AS _last_imv,
+            CASE WHEN n.imv_first_dt + n._n * n.imv_gap_days <= n.imv_last_dt
+                  AND n.imv_first_dt + n._n * n.imv_gap_days <= n._as_of + 41
+                 THEN n.imv_first_dt + n._n * n.imv_gap_days END AS _next_imv
+          FROM n
+        )
+        SELECT d.* REPLACE (
+          CAST((SELECT count(*) FROM raw_visit v
+                WHERE v.invid = d.site_id AND v.entered_dt <= d._as_of
+                  AND (d._last_imv IS NULL OR v.entered_dt >= d._last_imv)) AS INTEGER) AS pending_sdr_visit_count,
+          CASE WHEN d._next_imv IS NULL THEN 'No' ELSE 'Yes' END AS upcoming_imv_flag,
+          d._next_imv AS next_imv_start_date,
+          d._as_of AS as_of_date
+        )
+        FROM d

@@ -8,7 +8,7 @@ meta:
     columns that depend on the date. Later domains add a Call here.
   Reads: [ev]
   Appends: []
-  Calls: [snapshot_subj, snapshot_ae, snapshot_conmeds, snapshot_study, snapshot_site, snapshot_datachg, snapshot_query]
+  Calls: [snapshot_subj, snapshot_ae, snapshot_conmeds, snapshot_study, snapshot_site, snapshot_datachg, snapshot_query, snapshot_sdrworkload]
 steps:
   - name: sim.data::Call
     output: subj_view
@@ -38,3 +38,7 @@ steps:
     output: query_view
     params:
       workflow: snapshot_query
+  - name: sim.data::Call
+    output: sdrworkload_view
+    params:
+      workflow: snapshot_sdrworkload

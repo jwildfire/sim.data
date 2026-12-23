@@ -26,6 +26,9 @@ meta:
     pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
     consent_withdrawal_share: {type: number, default: 0.4, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
     anticancer_prob: {type: number, default: 0.5, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
+    burden_missing_rate: {type: number, default: 0.08, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
+    sdr_missing_rate: {type: number, default: 0.08, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
+    site_status_missing_rate: {type: number, default: 0.08, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
 steps:
   - name: sim.data::Call
     output: study_record
