@@ -13,10 +13,11 @@
 #
 # It prints one line per difference, grouped by table, then the tables
 # sim.data makes that the reference does not and the columns it declares as
-# its own (Raw_Randomization arm), then the columns whose values are not
-# compared and why, then "N differences". It exits
-# with status 1 when N > 0. It needs only sim.data and its dependencies; the
-# test tests/testthat/test-gsm-schema.R runs the same comparison.
+# its own (Raw_AE aeterm, Raw_Randomization arm, Raw_SDRGCOMP
+# treatment_end_dt and Raw_STUDCOMP study_end_dt), then the columns whose
+# values are not compared and why, then "N differences". It exits with status
+# 1 when N > 0. It needs only sim.data and its dependencies; the test
+# tests/testthat/test-gsm-schema.R runs the same comparison.
 #
 # Run from the repository root:
 #

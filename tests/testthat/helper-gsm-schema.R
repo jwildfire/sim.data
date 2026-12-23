@@ -68,7 +68,9 @@ gsm_schema_list <- function(x, n = Inf) {
 # Columns sim.data adds on purpose to a table the reference makes, as
 # "Raw_X.column". They are extras, not differences, as long as they come after
 # all of the reference's columns; any other added column is a difference.
-gsm_schema_own_columns <- c("Raw_Randomization.arm")
+gsm_schema_own_columns <- c(
+  "Raw_AE.aeterm", "Raw_Randomization.arm", "Raw_SDRGCOMP.treatment_end_dt", "Raw_STUDCOMP.study_end_dt"
+)
 
 # The columns whose values the comparison does not check, with the reason the
 # fixture gives. Their names, order, types and missing values are checked, and

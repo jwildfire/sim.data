@@ -37,8 +37,11 @@ test_that("the raw tables match the gsm.datasim schema, apart from the known dif
   ))
   # Raw_ConMeds is a sim.data table the reference does not make.
   expect_identical(res$extras, "Raw_ConMeds")
-  # The treatment arm is a sim.data column the reference does not have.
-  expect_identical(res$extra_columns, "Raw_Randomization.arm")
+  # The columns sim.data adds to tables the reference makes: the event as the
+  # site reported it, the treatment arm and the two end dates.
+  expect_identical(res$extra_columns, c(
+    "Raw_AE.aeterm", "Raw_Randomization.arm", "Raw_SDRGCOMP.treatment_end_dt", "Raw_STUDCOMP.study_end_dt"
+  ))
 })
 
 test_that("only a declared extra column, after the reference's own, is accepted", {
