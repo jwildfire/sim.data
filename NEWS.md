@@ -1,24 +1,46 @@
 # sim.data (development version)
 
-- The homepage shows the workflow tree: every workflow, call and raw table
-  of one study, drawn in the browser from the package's own workflow graph
-  (`site/data/graph.json`), so it stays current with the workflow files. A
-  new check, `node tools/check-workflow-tree.mjs`, runs in CI and fails if
-  the drawing misses or doubles a workflow, call or raw table.
-- The site takes the rainbow-hex style (version 1.1, copied into
-  `site/vendor/rainbow-hex/`): paper and graphite, plum links, Instrument
-  Sans, Instrument Serif and IBM Plex Mono (served from `site/vendor/fonts/`),
-  and a faded honeycomb band in the shared header. Light and dark follow the
-  system.
-- The homepage opens on the workflow tree: one short title row (what
-  sim.data makes, in one sentence, and the two ways in), then the whole tree
-  on the first screen of a laptop or desktop, sized to the window. On a phone
-  the tree scrolls sideways and opens at `participant_record`. Below it, "How
-  it works" is six cards, then "Try it in R" and "Status".
-- The rainbow hex mark is the site's logo and tab icon on every page, the
-  header has one width on every page, and the link-share image
-  (`site/assets/share.png`, made by `tools/make-share.sh`) shows the new look
-  and the tree.
+## Breaking changes
+
+For anyone who reads snapshots or `site/data/prebuilt.json` from 0.2.0. The
+same seed gives different rows in the tables named here.
+
+Columns gone from snapshots (still in `ds_table()`):
+
+- Raw_STUDCOMP `compdt`.
+- Raw_SDRGCOMP `sdrgreas` and `sdrgend_dt`; `phase` now holds the end date.
+- Raw_LB `lbresu`, `lbnrlo` and `lbnrhi`.
+- Raw_QUERY `form`, `query_seq`, `answered_dt` and `closed_dt`.
+
+Renamed:
+
+- Raw_LB `lbresn` is now `rptresn`.
+
+Order:
+
+- Many tables have their columns in a new order. Read columns by name.
+
+Different types or values:
+
+- Raw_VISIT `visit_dt`, Raw_OverallResponse `rs_dt` and Raw_PK `pkdat`: text as
+  YYYY-MM-DD in R, not dates. In `prebuilt.json` they look the same as before.
+- Raw_SDRGCOMP `phase`: the date treatment ended, not the text 'Treatment'.
+- Raw_AE `aeen_dt`: never blank. Use `aeongo` to find ongoing events.
+- Raw_AE `entered_dt`: most serious events are entered within a day of onset.
+- Raw_Randomization `status`: 'Active', not 'Randomized'.
+- Raw_SITE `site_status`: can be blank.
+- Raw_DATAENT and Raw_DATACHG `form`: codes form1 to form8, not form names.
+- Raw_DATAENT, Raw_DATACHG and Raw_QUERY `visnam`: a visit name for adverse
+  event forms, not 'Adverse Events'.
+- Raw_IE `ietestcd`: codes incl1 to incl10 and excl1 to excl10; 20 rows per
+  participant, not 10.
+- Raw_IE results: a screen failure can meet every criterion. Its reason is then
+  in Raw_ENROLL `sfreas`.
+- Raw_LB `battrnam` and `lbtstnam`: two batteries and 30 tests, not 34;
+  `toxgrg_nsv` is blank for seven tests.
+- Raw_PK `pktpt` and `foldername`: seven cycle 1 samples, all under VISIT 1.
+- Raw_PD `description`: one fixed text for every deviation; `crocategory` can
+  be 'Stratification error'.
 
 ## Raw tables follow gsm.datasim's schema
 
@@ -26,22 +48,8 @@ The raw tables now have the column names, order, types and coded values of
 the raw tables gsm.datasim writes (its dev branch, 2.2.0.9000 at commit
 284398e): 7 known differences remain. Rows still come from sim.data's one
 timeline. README's "Differences from gsm.datasim" describes each table.
-
-What a reader of snapshots or of `site/data/prebuilt.json` needs to change:
-
-- Columns that left the snapshots. They are internal columns now, still in
-  `ds_table()`: Raw_Randomization `arm`; Raw_STUDCOMP `compdt`; Raw_SDRGCOMP
-  `sdrgreas` and `sdrgend_dt`; Raw_LB `lbresu`, `lbnrlo` and `lbnrhi`;
-  Raw_QUERY `form`, `query_seq`, `answered_dt` and `closed_dt`. So a snapshot
-  no longer tells the treatment arm.
-- Renamed: Raw_LB `lbresn` is `rptresn`.
-- Changed types: Raw_VISIT `visit_dt`, Raw_OverallResponse `rs_dt` and Raw_PK
-  `pkdat` are text in the form YYYY-MM-DD; Raw_SDRGCOMP `phase` is a date,
-  the day treatment ended (was the text 'Treatment').
-- Raw_AE `aeen_dt` is never blank: an ongoing event (`aeongo` Y) has the last
-  day it was observed. The day it really ended is the internal column
-  `ended_dt`.
-- The same seed gives different rows from 0.2.0 in some tables (below).
+Raw_Randomization keeps `arm`, the treatment arm: it is sim.data's own extra
+column, after gsm.datasim's columns.
 
 New tables, each with its own workflow called by `site`:
 
@@ -67,7 +75,6 @@ Changed values and rows:
 - Raw_LB: 30 tests in two batteries (was 34; the coagulation and urinalysis
   tests are gone), a blank toxicity grade for the seven tests with no grading
   scale, and a panel at the Follow-up visit.
-- Raw_IE: 20 criteria, coded incl1 to incl10 and excl1 to excl10 (was 10).
 - Raw_PK: the cycle 1 schedule, seven samples on Days 1, 2, 4, 8 and 15, all
   filed under VISIT 1 (was five samples over three visits).
 - Raw_PD: a new category, Stratification error, for some enrolled
@@ -81,7 +88,6 @@ Changed values and rows:
   `form_domain`.
 - Adverse event forms in Raw_DATAENT, Raw_DATACHG and Raw_QUERY are filed under
   the participant's latest visit on or before onset, not 'Adverse Events'.
-- Raw_Randomization: `status` is 'Active' (was 'Randomized').
 - Raw_SITE: `site_status` is blank for sites with no status on file. New
   parameter `site_status_missing_rate` (default 0.08).
 
@@ -93,7 +99,8 @@ Checks:
   rows; made by the local tool `tools/gsm-schema-build.R`). The test fails on
   any difference that is not in
   `tests/testthat/fixtures/gsm_schema_known_differences.txt`, and on a listed
-  one that is gone.
+  one that is gone. Raw_ConMeds and Raw_Randomization `arm` are declared as
+  sim.data's own; any other extra table or column fails.
 - The 7 known differences are all coded value sets:
   - Raw_OverallResponse `foldername` holds the response visit; gsm.datasim
     writes 'final response' in every row.
@@ -113,6 +120,28 @@ Checks:
 - The kept column list (`tests/testthat/fixtures/gsm_raw_columns.csv`) and
   `tools/gsm-mapping-check.R` follow gsm.mapping's dev branch (1.3.0.9000,
   commit 60ed676): 24 raw tables.
+
+## Site
+
+- The homepage shows the workflow tree: every workflow, call and raw table
+  of one study, drawn in the browser from the package's own workflow graph
+  (`site/data/graph.json`), so it stays current with the workflow files. A
+  new check, `node tools/check-workflow-tree.mjs`, runs in CI and fails if
+  the drawing misses or doubles a workflow, call or raw table.
+- The site takes the rainbow-hex style (version 1.1, copied into
+  `site/vendor/rainbow-hex/`): paper and graphite, plum links, Instrument
+  Sans, Instrument Serif and IBM Plex Mono (served from `site/vendor/fonts/`),
+  and a faded honeycomb band in the shared header. Light and dark follow the
+  system.
+- The homepage opens on the workflow tree: one short title row (what
+  sim.data makes, in one sentence, and the two ways in), then the whole tree
+  on the first screen of a laptop or desktop, sized to the window. On a phone
+  the tree scrolls sideways and opens at `participant_record`. Below it, "How
+  it works" is six cards, then "Try it in R" and "Status".
+- The rainbow hex mark is the site's logo and tab icon on every page, the
+  header has one width on every page, and the link-share image
+  (`site/assets/share.png`, made by `tools/make-share.sh`) shows the new look
+  and the tree.
 
 # sim.data 0.2.0
 
