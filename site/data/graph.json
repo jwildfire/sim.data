@@ -3,11 +3,11 @@
     {
       "id": "adverse_event",
       "level": "event",
-      "description": "One adverse event: its record, the concomitant medications that treat it (with chance conmed_prob, one to three, each its own event, started up to 3 days after onset and no later than the participant's last day) and its data entry record. The form is filed under the visit the event began after: the participant's latest visit on or before onset (the Screening visit for an event before any later visit), and entered with the adverse event record.",
-      "reads": ["ev", "raw_ae", "raw_visit", "visit_plan"],
+      "description": "One adverse event: its record, the concomitant medications that treat it and its data entry record. With chance conmed_prob the event is treated, and one to three medications are drawn, each its own event, started up to 3 days after onset and no later than the participant's last day. A term lists one or two different medications (ae_terms), so at most two are given, never the same one twice, apart from the repeat course and the copies that conmed makes. The form is filed under the visit the event began after: the participant's latest visit on or before onset (the Screening visit for an event before any later visit), and entered with the adverse event record.",
+      "reads": ["ae_terms", "ev", "raw_ae", "raw_visit", "visit_plan"],
       "appends": [],
       "creates": [],
-      "calls": ["raw_ae", "raw_conmeds", "data_entry"],
+      "calls": ["raw_ae", "conmed", "data_entry"],
       "table": null,
       "steps": [
         {
@@ -30,14 +30,18 @@
           "kind": "Call",
           "when": null,
           "call": {
-            "workflow": "raw_conmeds",
+            "workflow": "conmed",
             "as": "conmed",
-            "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob",
+            "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob AND (ev.rep = 1\n     OR (ev.rep = 2 AND EXISTS (SELECT 1 FROM ae_terms t\n                                WHERE t.term_n = ev.ae_term_n AND t.cm1 <> t.cm2)))",
             "repeat": "u_int(ev.event_id, 'n_conmed', 1, 3)",
             "from": null,
             "key": null,
             "when": null,
             "with": {
+              "cm_n": "CASE WHEN u(ev.parent_id || '/conmed:1', 'cmtrt') < 0.5 THEN ev.rep ELSE 3 - ev.rep END",
+              "cm_days": "u_int(ev.event_id, 'cm_days', 1, 14)",
+              "cm_repeats": "CASE WHEN ev.rep = 1 THEN 1 ELSE 0 END",
+              "cm_copy_lag": "0",
               "ae_entered_dt": "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)",
               "event_dt": "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
@@ -65,7 +69,7 @@
           }
         }
       ],
-      "yaml": "meta:\n  Type: event\n  ID: adverse_event\n  Description: >-\n    One adverse event: its record, the concomitant medications that treat it\n    (with chance conmed_prob, one to three, each its own event, started up to\n    3 days after onset and no later than the participant's last day) and its\n    data entry record. The form is filed under the visit the event began\n    after: the participant's latest visit on or before onset (the Screening\n    visit for an event before any later visit), and entered with the\n    adverse event record.\n  Reads: [ev, raw_ae, raw_visit, visit_plan]\n  Appends: []\n  Calls: [raw_ae, raw_conmeds, data_entry]\nsteps:\n  - name: sim.data::Call\n    output: ae_record\n    params:\n      workflow: raw_ae\n  - name: sim.data::Call\n    output: conmed_records\n    params:\n      workflow: raw_conmeds\n      as: conmed\n      repeat: \"u_int(ev.event_id, 'n_conmed', 1, 3)\"\n      where: \"u(ev.parent_id, 'conmed') < ev.conmed_prob\"\n      with:\n        ae_entered_dt: \"(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)\"\n        event_dt: \"least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))\"\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n  - name: sim.data::Call\n    output: ae_entry\n    params:\n      workflow: data_entry\n      as: entry\n      key: \"'AE'\"\n      with:\n        form: \"'AE'\"\n        visnam: >-\n          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename\n           WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid AND CAST(v.visit_dt AS DATE) <= ev.event_dt\n           ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)\n        activity_dt: ev.event_dt\n        event_dt: \"(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)\""
+      "yaml": "meta:\n  Type: event\n  ID: adverse_event\n  Description: >-\n    One adverse event: its record, the concomitant medications that treat it\n    and its data entry record. With chance conmed_prob the event is treated,\n    and one to three medications are drawn, each its own event, started up to\n    3 days after onset and no later than the participant's last day. A term\n    lists one or two different medications (ae_terms), so at most two are\n    given, never the same one twice, apart from the repeat course and the\n    copies that conmed makes. The form is filed under the visit the event\n    began after: the participant's latest visit on or before onset (the\n    Screening visit for an event before any later visit), and entered with\n    the adverse event record.\n  Reads: [ae_terms, ev, raw_ae, raw_visit, visit_plan]\n  Appends: []\n  Calls: [raw_ae, conmed, data_entry]\nsteps:\n  - name: sim.data::Call\n    output: ae_record\n    params:\n      workflow: raw_ae\n  # Medication 1 draws one of the term's two ('cmtrt'); medication 2 is the\n  # other one, when the term lists two different ones. A third is never given.\n  - name: sim.data::Call\n    output: conmed_records\n    params:\n      workflow: conmed\n      as: conmed\n      repeat: \"u_int(ev.event_id, 'n_conmed', 1, 3)\"\n      where: >-\n        u(ev.parent_id, 'conmed') < ev.conmed_prob\n        AND (ev.rep = 1\n             OR (ev.rep = 2 AND EXISTS (SELECT 1 FROM ae_terms t\n                                        WHERE t.term_n = ev.ae_term_n AND t.cm1 <> t.cm2)))\n      with:\n        cm_n: \"CASE WHEN u(ev.parent_id || '/conmed:1', 'cmtrt') < 0.5 THEN ev.rep ELSE 3 - ev.rep END\"\n        cm_days: \"u_int(ev.event_id, 'cm_days', 1, 14)\"\n        cm_repeats: \"CASE WHEN ev.rep = 1 THEN 1 ELSE 0 END\"\n        cm_copy_lag: \"0\"\n        ae_entered_dt: \"(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)\"\n        event_dt: \"least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))\"\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n  - name: sim.data::Call\n    output: ae_entry\n    params:\n      workflow: data_entry\n      as: entry\n      key: \"'AE'\"\n      with:\n        form: \"'AE'\"\n        visnam: >-\n          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename\n           WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid AND CAST(v.visit_dt AS DATE) <= ev.event_dt\n           ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)\n        activity_dt: ev.event_dt\n        event_dt: \"(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)\""
     },
     {
       "id": "adverse_events",
@@ -130,6 +134,71 @@
         }
       ],
       "yaml": "meta:\n  Type: event\n  ID: anticancer\n  Description: >-\n    New anticancer therapy of one dosed participant who left the study early:\n    one or two therapies, each its own event, started after the first dose\n    and in the last 30 days on study.\n  Reads: [ev]\n  Appends: []\n  Calls: [raw_anticancer]\nsteps:\n  - name: sim.data::Call\n    output: anticancer_records\n    params:\n      workflow: raw_anticancer\n      as: anticancer\n      repeat: \"u_int(ev.event_id, 'n_anticancer', 1, 2)\"\n      with:\n        event_dt: >-\n          u_date(ev.event_id, 'start_day',\n                 least(ev.end_dt, greatest(ev.first_dose_dt + 1, ev.end_dt - 30)), ev.end_dt)\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+    },
+    {
+      "id": "conmed",
+      "level": "event",
+      "description": "One course of a concomitant medication: its record and, by two settings, a second course and a second entry. With chance conmed_repeat_prob the first medication of an adverse event is given again: the same medication from 1 to 7 days after the first course ends, for 1 to 14 days of its own. There is no second course when it would start after the participant's last day on study, so none when the first course is still going then. With chance conmed_dup_rate a record, that of a second course included, is entered twice: the copy has an event of its own (its id ends in /dup:1), is entered 0 to 14 days after the original, and is equal to it in every other column.",
+      "reads": ["ev"],
+      "appends": [],
+      "creates": [],
+      "calls": ["raw_conmeds", "conmed"],
+      "table": null,
+      "steps": [
+        {
+          "name": "conmed_record",
+          "kind": "Call",
+          "when": null,
+          "call": {
+            "workflow": "raw_conmeds",
+            "as": null,
+            "where": null,
+            "repeat": null,
+            "from": null,
+            "key": null,
+            "when": null,
+            "with": []
+          }
+        },
+        {
+          "name": "repeat_course",
+          "kind": "Call",
+          "when": null,
+          "call": {
+            "workflow": "conmed",
+            "as": "repeat",
+            "where": "ev.cm_repeats > 0 AND u(ev.event_id, 'given_again') < ev.conmed_repeat_prob AND ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7) <= ev.end_dt",
+            "repeat": null,
+            "from": null,
+            "key": null,
+            "when": null,
+            "with": {
+              "event_dt": "ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7)",
+              "cm_days": "u_int(ev.event_id, 'cm_days', 1, 14)",
+              "cm_repeats": "0",
+              "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+            }
+          }
+        },
+        {
+          "name": "second_entry",
+          "kind": "Call",
+          "when": null,
+          "call": {
+            "workflow": "raw_conmeds",
+            "as": "dup",
+            "where": "u(ev.event_id, 'entered_twice') < ev.conmed_dup_rate",
+            "repeat": null,
+            "from": null,
+            "key": null,
+            "when": null,
+            "with": {
+              "cm_copy_lag": "u_int(ev.event_id, 'copy_lag', 0, 14)"
+            }
+          }
+        }
+      ],
+      "yaml": "meta:\n  Type: event\n  ID: conmed\n  Description: >-\n    One course of a concomitant medication: its record and, by two settings,\n    a second course and a second entry. With chance conmed_repeat_prob the\n    first medication of an adverse event is given again: the same medication\n    from 1 to 7 days after the first course ends, for 1 to 14 days of its\n    own. There is no second course when it would start after the\n    participant's last day on study, so none when the first course is still\n    going then. With chance conmed_dup_rate a record, that of a second course\n    included, is entered twice: the copy has an event of its own (its id ends\n    in /dup:1), is entered 0 to 14 days after the original, and is equal to it\n    in every other column.\n  Reads: [ev]\n  Appends: []\n  Calls: [raw_conmeds, conmed]\nsteps:\n  - name: sim.data::Call\n    output: conmed_record\n    params:\n      workflow: raw_conmeds\n  # cm_repeats: how many more courses may follow; 1 for the first medication\n  # of an event, 0 for the second one and for a repeat course.\n  - name: sim.data::Call\n    output: repeat_course\n    params:\n      workflow: conmed\n      as: repeat\n      where: >-\n        ev.cm_repeats > 0\n        AND u(ev.event_id, 'given_again') < ev.conmed_repeat_prob\n        AND ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7) <= ev.end_dt\n      with:\n        event_dt: \"ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7)\"\n        cm_days: \"u_int(ev.event_id, 'cm_days', 1, 14)\"\n        cm_repeats: \"0\"\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n  # The copy takes every column of the event it copies, dates included.\n  - name: sim.data::Call\n    output: second_entry\n    params:\n      workflow: raw_conmeds\n      as: dup\n      where: \"u(ev.event_id, 'entered_twice') < ev.conmed_dup_rate\"\n      with:\n        cm_copy_lag: \"u_int(ev.event_id, 'copy_lag', 0, 14)\""
     },
     {
       "id": "data_entry",
@@ -1028,7 +1097,7 @@
     {
       "id": "raw_conmeds",
       "level": "leaf",
-      "description": "One concomitant medication (Raw_ConMeds) given for an adverse event: one of the two listed for its term in ae_terms, taken 1 to 14 days from its start (the event date). The end date is blank when that is after the participant's last day on study (the death day for a participant who died). It is entered no earlier than the adverse event it treats.",
+      "description": "One course of a concomitant medication (Raw_ConMeds) given for an adverse event: one of the two listed for its term in ae_terms (cm_n, 1 or 2), taken for cm_days days from its start (the event date), both set by the caller. The end date is blank when that is after the participant's last day on study (the death day for a participant who died). It is entered no earlier than the adverse event it treats, and the copy of a record that was entered twice cm_copy_lag days after the original.",
       "reads": ["ae_terms", "ev"],
       "appends": ["raw_conmeds"],
       "creates": [],
@@ -1080,10 +1149,10 @@
           "name": "rows",
           "kind": "Sql",
           "when": null,
-          "sql": "INSERT INTO raw_conmeds BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN u(ev.event_id, 'cmtrt') < 0.5 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n  t.term AS cmindc,\n  ev.event_dt AS cmst_dt,\n  CASE WHEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14) <= ev.end_dt\n         THEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14)\n       WHEN ev.end_reason = 'death' THEN ev.end_dt\n  END AS cmen_dt,\n  ev.event_id,\n  greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev\nJOIN ae_terms t ON t.term_n = ev.ae_term_n"
+          "sql": "INSERT INTO raw_conmeds BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.cm_n = 1 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n  t.term AS cmindc,\n  ev.event_dt AS cmst_dt,\n  CASE WHEN ev.event_dt + ev.cm_days <= ev.end_dt THEN ev.event_dt + ev.cm_days\n       WHEN ev.end_reason = 'death' THEN ev.end_dt\n  END AS cmen_dt,\n  ev.event_id,\n  greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) + ev.cm_copy_lag AS entered_dt\nFROM ev\nJOIN ae_terms t ON t.term_n = ev.ae_term_n"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_conmeds\n  Description: >-\n    One concomitant medication (Raw_ConMeds) given for an adverse event: one\n    of the two listed for its term in ae_terms, taken 1 to 14 days from its\n    start (the event date). The end date is blank when that is after the\n    participant's last day on study (the death day for a participant who\n    died). It is entered no earlier than the adverse event it treats.\n  Reads: [ae_terms, ev]\n  Appends: [raw_conmeds]\n  Calls: []\ntable:\n  name: raw_conmeds\n  gsm: Raw_ConMeds\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: cmtrt, type: VARCHAR}\n    - {name: cmindc, type: VARCHAR}\n    - {name: cmst_dt, type: DATE}\n    - {name: cmen_dt, type: DATE, description: Blank in a snapshot dated before it.}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_conmeds BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.subjid,\n          CASE WHEN u(ev.event_id, 'cmtrt') < 0.5 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n          t.term AS cmindc,\n          ev.event_dt AS cmst_dt,\n          CASE WHEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14) <= ev.end_dt\n                 THEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14)\n               WHEN ev.end_reason = 'death' THEN ev.end_dt\n          END AS cmen_dt,\n          ev.event_id,\n          greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\n        FROM ev\n        JOIN ae_terms t ON t.term_n = ev.ae_term_n"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_conmeds\n  Description: >-\n    One course of a concomitant medication (Raw_ConMeds) given for an adverse\n    event: one of the two listed for its term in ae_terms (cm_n, 1 or 2),\n    taken for cm_days days from its start (the event date), both set by the\n    caller. The end date is blank when that is after the participant's last\n    day on study (the death day for a participant who died). It is entered no\n    earlier than the adverse event it treats, and the copy of a record that\n    was entered twice cm_copy_lag days after the original.\n  Reads: [ae_terms, ev]\n  Appends: [raw_conmeds]\n  Calls: []\ntable:\n  name: raw_conmeds\n  gsm: Raw_ConMeds\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: cmtrt, type: VARCHAR}\n    - {name: cmindc, type: VARCHAR}\n    - {name: cmst_dt, type: DATE}\n    - {name: cmen_dt, type: DATE, description: Blank in a snapshot dated before it.}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_conmeds BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.subjid,\n          CASE WHEN ev.cm_n = 1 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n          t.term AS cmindc,\n          ev.event_dt AS cmst_dt,\n          CASE WHEN ev.event_dt + ev.cm_days <= ev.end_dt THEN ev.event_dt + ev.cm_days\n               WHEN ev.end_reason = 'death' THEN ev.end_dt\n          END AS cmen_dt,\n          ev.event_id,\n          greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) + ev.cm_copy_lag AS entered_dt\n        FROM ev\n        JOIN ae_terms t ON t.term_n = ev.ae_term_n"
     },
     {
       "id": "raw_consents",
@@ -3360,7 +3429,7 @@
           }
         }
       ],
-      "yaml": "meta:\n  Type: study\n  ID: study\n  Description: >-\n    The study. Writes the study record, then opens the sites; each site\n    screens its participants.\n  Reads: [ev, geography]\n  Appends: []\n  Calls: [raw_study, site]\n  Params:\n    study_id: {type: string, default: DS-001, description: \"Study identifier, the studyid of every table.\"}\n    n_participants: {type: integer, default: 100, description: Participants screened.}\n    n_sites: {type: integer, default: 10, description: Sites.}\n    start_dt: {type: date, default: \"2024-01-01\", description: First day of the study.}\n    months: {type: integer, default: 12, description: Length of the study in calendar months; the study ends the day before start_dt plus months.}\n    enroll_months: {type: integer, default: 6, description: \"Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end.\"}\n    screen_fail_rate: {type: number, default: 0.25, description: Share of screened participants who fail screening.}\n    ae_rate: {type: number, default: 0.5, description: Adverse events per participant per 30 days on study (at most 3).}\n    conmed_prob: {type: number, default: 0.4, description: Chance that an adverse event is treated with concomitant medication.}\n    visit_gap_days: {type: integer, default: 28, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}\n    entry_lag_mean: {type: number, default: 4, description: Mean days from an activity to its data entry, before the site factor.}\n    query_rate: {type: number, default: 0.25, description: Chance that an entered form raises a data query; a re-query follows an answer with chance query_rate / 2.}\n    death_rate: {type: number, default: 0.05, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}\n    dropout_rate: {type: number, default: 0.15, description: Share of enrolled participants who leave the study early.}\n    ie_violation_rate: {type: number, default: 0.05, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}\n    pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}\n    consent_withdrawal_share: {type: number, default: 0.4, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}\n    anticancer_prob: {type: number, default: 0.5, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}\n    burden_missing_rate: {type: number, default: 0.08, description: \"Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row).\"}\n    sdr_missing_rate: {type: number, default: 0.08, description: \"Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row).\"}\n    site_status_missing_rate: {type: number, default: 0.08, description: \"Share of sites with no status on file (site_status blank in Raw_SITE).\"}\nsteps:\n  - name: sim.data::Call\n    output: study_record\n    params:\n      workflow: raw_study\n  - name: sim.data::Call\n    output: sites\n    params:\n      workflow: site\n      as: site\n      repeat: ev.n_sites\n      with:\n        site_num: ev.rep\n        invid: \"'0X' || printf('%03d', ev.rep)\"\n        geo_n: \"u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography))\"\n        country: >-\n          (SELECT g.country FROM geography g\n           WHERE g.geo_n = u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography)))\n        site_active_dt: \"ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))\"\n        event_dt: \"ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))\"\n        site_lag_factor: \"0.5 + 1.5 * u(ev.event_id, 'lag_factor')\"\n        # Most sites report serious adverse events on time; four in ten tend\n        # to report some late, each with its own chance from 0.2 to 0.7.\n        sae_late_prob: >-\n          CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0\n               ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END\n        study_end_dt: \"CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1\"\n        enroll_end_dt: \"CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1\""
+      "yaml": "meta:\n  Type: study\n  ID: study\n  Description: >-\n    The study. Writes the study record, then opens the sites; each site\n    screens its participants.\n  Reads: [ev, geography]\n  Appends: []\n  Calls: [raw_study, site]\n  Params:\n    study_id: {type: string, default: DS-001, description: \"Study identifier, the studyid of every table.\"}\n    n_participants: {type: integer, default: 100, description: Participants screened.}\n    n_sites: {type: integer, default: 10, description: Sites.}\n    start_dt: {type: date, default: \"2024-01-01\", description: First day of the study.}\n    months: {type: integer, default: 12, description: Length of the study in calendar months; the study ends the day before start_dt plus months.}\n    enroll_months: {type: integer, default: 6, description: \"Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end.\"}\n    screen_fail_rate: {type: number, default: 0.25, description: Share of screened participants who fail screening.}\n    ae_rate: {type: number, default: 0.5, description: Adverse events per participant per 30 days on study (at most 3).}\n    conmed_prob: {type: number, default: 0.4, description: Chance that an adverse event is treated with concomitant medication.}\n    conmed_repeat_prob:\n      type: number\n      default: 0.1\n      description: >-\n        Chance, from 0 to 1, that the first medication of a treated adverse event is given a second\n        time after the first course ends. There is no second course when it would start after the\n        participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings.\n    conmed_dup_rate:\n      type: number\n      default: 0\n      description: >-\n        Share, from 0 to 1, of medication records entered twice. The copy equals its original in every\n        column but event_id, which ends in /dup:1, and entered_dt.\n    visit_gap_days: {type: integer, default: 28, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}\n    entry_lag_mean: {type: number, default: 4, description: Mean days from an activity to its data entry, before the site factor.}\n    query_rate: {type: number, default: 0.25, description: Chance that an entered form raises a data query; a re-query follows an answer with chance query_rate / 2.}\n    death_rate: {type: number, default: 0.05, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}\n    dropout_rate: {type: number, default: 0.15, description: Share of enrolled participants who leave the study early.}\n    ie_violation_rate: {type: number, default: 0.05, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}\n    pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}\n    consent_withdrawal_share: {type: number, default: 0.4, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}\n    anticancer_prob: {type: number, default: 0.5, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}\n    burden_missing_rate: {type: number, default: 0.08, description: \"Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row).\"}\n    sdr_missing_rate: {type: number, default: 0.08, description: \"Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row).\"}\n    site_status_missing_rate: {type: number, default: 0.08, description: \"Share of sites with no status on file (site_status blank in Raw_SITE).\"}\nsteps:\n  - name: sim.data::Call\n    output: study_record\n    params:\n      workflow: raw_study\n  - name: sim.data::Call\n    output: sites\n    params:\n      workflow: site\n      as: site\n      repeat: ev.n_sites\n      with:\n        site_num: ev.rep\n        invid: \"'0X' || printf('%03d', ev.rep)\"\n        geo_n: \"u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography))\"\n        country: >-\n          (SELECT g.country FROM geography g\n           WHERE g.geo_n = u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography)))\n        site_active_dt: \"ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))\"\n        event_dt: \"ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))\"\n        site_lag_factor: \"0.5 + 1.5 * u(ev.event_id, 'lag_factor')\"\n        # Most sites report serious adverse events on time; four in ten tend\n        # to report some late, each with its own chance from 0.2 to 0.7.\n        sae_late_prob: >-\n          CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0\n               ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END\n        study_end_dt: \"CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1\"\n        enroll_end_dt: \"CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1\""
     }
   ],
   "edges": [
@@ -3379,16 +3448,20 @@
     },
     {
       "from": "adverse_event",
-      "to": "raw_conmeds",
+      "to": "conmed",
       "step": "conmed_records",
-      "workflow": "raw_conmeds",
+      "workflow": "conmed",
       "as": "conmed",
-      "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob",
+      "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob AND (ev.rep = 1\n     OR (ev.rep = 2 AND EXISTS (SELECT 1 FROM ae_terms t\n                                WHERE t.term_n = ev.ae_term_n AND t.cm1 <> t.cm2)))",
       "repeat": "u_int(ev.event_id, 'n_conmed', 1, 3)",
       "from_table": null,
       "key": null,
       "when": null,
       "with": {
+        "cm_n": "CASE WHEN u(ev.parent_id || '/conmed:1', 'cmtrt') < 0.5 THEN ev.rep ELSE 3 - ev.rep END",
+        "cm_days": "u_int(ev.event_id, 'cm_days', 1, 14)",
+        "cm_repeats": "CASE WHEN ev.rep = 1 THEN 1 ELSE 0 END",
+        "cm_copy_lag": "0",
         "ae_entered_dt": "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)",
         "event_dt": "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))",
         "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
@@ -3444,6 +3517,52 @@
       "with": {
         "event_dt": "u_date(ev.event_id, 'start_day',\n       least(ev.end_dt, greatest(ev.first_dose_dt + 1, ev.end_dt - 30)), ev.end_dt)",
         "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+      }
+    },
+    {
+      "from": "conmed",
+      "to": "raw_conmeds",
+      "step": "conmed_record",
+      "workflow": "raw_conmeds",
+      "as": null,
+      "where": null,
+      "repeat": null,
+      "from_table": null,
+      "key": null,
+      "when": null,
+      "with": []
+    },
+    {
+      "from": "conmed",
+      "to": "conmed",
+      "step": "repeat_course",
+      "workflow": "conmed",
+      "as": "repeat",
+      "where": "ev.cm_repeats > 0 AND u(ev.event_id, 'given_again') < ev.conmed_repeat_prob AND ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7) <= ev.end_dt",
+      "repeat": null,
+      "from_table": null,
+      "key": null,
+      "when": null,
+      "with": {
+        "event_dt": "ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7)",
+        "cm_days": "u_int(ev.event_id, 'cm_days', 1, 14)",
+        "cm_repeats": "0",
+        "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+      }
+    },
+    {
+      "from": "conmed",
+      "to": "raw_conmeds",
+      "step": "second_entry",
+      "workflow": "raw_conmeds",
+      "as": "dup",
+      "where": "u(ev.event_id, 'entered_twice') < ev.conmed_dup_rate",
+      "repeat": null,
+      "from_table": null,
+      "key": null,
+      "when": null,
+      "with": {
+        "cm_copy_lag": "u_int(ev.event_id, 'copy_lag', 0, 14)"
       }
     },
     {
