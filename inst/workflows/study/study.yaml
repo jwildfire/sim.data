@@ -64,6 +64,7 @@ meta:
     ie_violation_rate: {group: findings, type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}
     pd_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
     lab_high_grade_rate: {group: conduct, type: number, default: 0.005, min: 0, max: 1, description: "Share of lab results of grade 3 or higher, of the tests that have a grade and a result of their own; one in five of them is grade 4."}
+    liver_rate: {group: conduct, type: number, default: 0, min: 0, max: 1, description: "Share of dosed participants whose ALT, AST and total bilirubin rise together after first dose, with a related adverse event; about a third show the levels of Hy's law at a visit."}
     consent_withdrawal_share: {group: conduct, type: number, default: 0.4, min: 0, max: 1, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
     anticancer_prob: {group: conduct, type: number, default: 0.5, min: 0, max: 1, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
     burden_missing_rate: {group: findings, type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
@@ -78,6 +79,26 @@ meta:
   # Parameters whose sum has a limit: a participant dies, leaves early or completes.
   ParamSums:
     - {params: [death_rate, dropout_rate], max: 1}
+  # What a run should say about its settings: each a SELECT over params and
+  # the reference tables that gives one sentence, or no row.
+  Notes:
+    - >-
+      SELECT 'No visit from first dose on draws ' || string_agg(n.test, ' or ' ORDER BY n.k)
+             || CASE WHEN count(*) = 3 THEN ', so the liver courses of liver_rate show only as adverse events.'
+                     ELSE ' (with a normal range), so the liver courses of liver_rate do not show there.' END AS note
+      FROM (SELECT 1 AS k, 'Alanine Aminotransferase' AS test UNION ALL SELECT 2, 'Aspartate Aminotransferase'
+            UNION ALL SELECT 3, 'Total Bilirubin') n
+      CROSS JOIN params q
+      WHERE q.liver_rate > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM lab_tests t
+          CROSS JOIN visit_plan v
+          JOIN visit_forms f ON f.form_visit = v.visit_name AND f.form = 'LB'
+          WHERE t.lab_name = n.test AND t.lb_hi IS NOT NULL AND t.lb_from IS NULL
+            AND plan_offset(v.visit_day, v.visit_gaps, q.visit_gap_days) >= 0
+            AND (NOT EXISTS (SELECT 1 FROM visit_labs)
+                 OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = v.visit_name AND l.lab_name = t.lab_name)))
+      HAVING count(*) > 0
 steps:
   - name: sim.data::Call
     output: study_record

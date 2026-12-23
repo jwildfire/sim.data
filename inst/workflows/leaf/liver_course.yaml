@@ -1,0 +1,82 @@
+meta:
+  Type: leaf
+  ID: liver_course
+  Description: >-
+    One participant whose liver tests rise together after first dose (the
+    share liver_rate of those dosed). A table of the run and not of the
+    study: no snapshot has it, and it is where a study says who was given a
+    liver signal. The course is made for simulation, not taken from a source.
+    It starts 7 to 56 days after first dose (no later than a third of the
+    way through the plan) at the upper limit of normal; ALT and AST peak 10
+    to 21 days later, ALT at 4 to 24 times the upper limit, mostly the lower
+    end, and AST at 0.55 to 0.9 of that multiple. Total bilirubin peaks 5 to
+    14 days after them, at 1.3 to 8.3 times its limit and higher with a
+    higher ALT; in a little over half it reaches 2, which with ALT or AST of
+    3 is the level of Hy's law, and with visits every 28 days about a third
+    show that at a visit. All three then halve every 8 to 16 days; with
+    chance 0.15 they do not recover (recovers false) and halve every 120
+    days. raw_lb lifts the results by the course (liver_level). The adverse
+    event starts on the day ALT passes 3 times its limit and lasts until it
+    is back below: grade 2 for a peak ALT under 5, grade 3 from 5 (or
+    bilirubin from 3), grade 4 from 20, and serious at grade 4 or when
+    bilirubin reaches 2. All of it is the whole course, whether or not the
+    participant stays to its end.
+  Reads: [ev]
+  Appends: [liver_course]
+  Calls: []
+table:
+  name: liver_course
+  run_only: true
+  columns:
+    - {name: subjid, type: VARCHAR}
+    - {name: invid, type: VARCHAR}
+    - {name: start_dt, type: DATE}
+    - {name: peak_dt, type: DATE, description: The day ALT and AST peak.}
+    - {name: alt_peak, type: DOUBLE, description: Times the upper limit of normal.}
+    - {name: ast_peak, type: DOUBLE, description: Times the upper limit of normal.}
+    - {name: tb_peak_dt, type: DATE, description: The day total bilirubin peaks.}
+    - {name: tb_peak, type: DOUBLE, description: Times the upper limit of normal.}
+    - {name: half_days, type: INTEGER, description: Days in which the three halve after their peak.}
+    - {name: recovers, type: BOOLEAN}
+    - {name: ae_dt, type: DATE, description: Onset of the related adverse event.}
+    - {name: ae_days, type: INTEGER, description: How long it lasts.}
+    - {name: ae_grade, type: INTEGER}
+    - {name: ae_serious, type: VARCHAR}
+steps:
+  # The days worked out with a logarithm are rounded to 6 decimals first, so
+  # that a whole number of days is the same one on every platform.
+  - name: sim.data::Sql
+    output: rows
+    params:
+      sql: |
+        INSERT INTO liver_course BY NAME
+        SELECT
+          p.subjid, p.invid, p.start_dt, p.peak_dt, p.alt_peak, p.ast_peak, p.tb_peak_dt, p.tb_peak,
+          p.half_days, p.recovers,
+          p.start_dt + p.days_to_3 AS ae_dt,
+          CAST(p.rise_days - p.days_to_3
+               + ceil(round(p.half_days * ln(p.alt_peak / 3) / ln(2), 6)) AS INTEGER) AS ae_days,
+          CASE WHEN p.alt_peak >= 20 THEN 4 WHEN p.alt_peak >= 5 OR p.tb_peak >= 3 THEN 3 ELSE 2 END AS ae_grade,
+          CASE WHEN p.alt_peak >= 20 OR p.tb_peak >= 2 THEN 'Y' ELSE 'N' END AS ae_serious,
+          p.event_id
+        FROM (
+          SELECT c.*,
+            c.start_dt + c.rise_days AS peak_dt,
+            c.start_dt + c.rise_days + u_int(c.event_id, 'liver_tb_later', 5, 14) AS tb_peak_dt,
+            round(c.alt_peak * (0.55 + 0.35 * u(c.event_id, 'liver_ast')), 1) AS ast_peak,
+            CAST(ceil(round(c.rise_days * ln(3) / ln(c.alt_peak), 6)) AS INTEGER) AS days_to_3,
+            CASE WHEN c.recovers THEN u_int(c.event_id, 'liver_half', 8, 16) ELSE 120 END AS half_days
+          FROM (
+            SELECT
+              ev.event_id, ev.subjid, ev.invid,
+              ev.first_dose_dt + u_int(ev.event_id, 'liver_start', 7,
+                greatest(7, least(56, CAST(floor(ev.course_days / 3) AS INTEGER)))) AS start_dt,
+              u_int(ev.event_id, 'liver_rise', 10, 21) AS rise_days,
+              round(4 + 20 * u(ev.event_id, 'liver_size') * u(ev.event_id, 'liver_size'), 1) AS alt_peak,
+              round(1.3 + 7 * (0.6 * u(ev.event_id, 'liver_size') + 0.4 * u(ev.event_id, 'liver_tb'))
+                            * (0.6 * u(ev.event_id, 'liver_size') + 0.4 * u(ev.event_id, 'liver_tb'))
+                            * (0.6 * u(ev.event_id, 'liver_size') + 0.4 * u(ev.event_id, 'liver_tb')), 1) AS tb_peak,
+              u(ev.event_id, 'liver_recovers') >= 0.15 AS recovers
+            FROM ev
+          ) c
+        ) p

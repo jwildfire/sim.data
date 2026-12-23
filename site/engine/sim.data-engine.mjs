@@ -19,7 +19,7 @@
 // No dependencies. All data is simulated.
 
 import { configParts, GROUPS, STUDY_FORMAT, withoutProtocolPart } from "./config.mjs";
-import { brief, byCodePoint, isReadProtocol, isRecord, readProtocol, storable } from "./protocol.mjs";
+import { brief, byCodePoint, isReadProtocol, isRecord, oneLine, readProtocol, storable } from "./protocol.mjs";
 
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
 
@@ -337,6 +337,16 @@ async function checkReference(db, engine) {
   }
 }
 
+// R: study_notes(). What the study says about its settings.
+async function studyNotes(db, engine) {
+  const out = [];
+  for (const sql of engine.notes || []) {
+    const { columns, rows } = await db.query(sql);
+    out.push(...rows.map((r) => oneLine(r[columns[0]])));
+  }
+  return out;
+}
+
 // R: create_tables()
 async function createTables(db, engine) {
   await db.exec(
@@ -557,7 +567,7 @@ export async function runStudy(db, engine, options = {}) {
   }
   const study = studySettings(engine, { ...options, protocol, config });
   const run = await newRun(db, study.engine, study.values, { ...options, seed: options.seed === undefined ? config?.seed : options.seed });
-  run.notes = study.notes;
+  run.notes = [...study.notes, ...(await studyNotes(db, study.engine))];
   const root = run.root;
   const dt = "start_dt" in run.params ? "CAST(start_dt AS DATE)" : "CAST(NULL AS DATE)";
   await db.exec(

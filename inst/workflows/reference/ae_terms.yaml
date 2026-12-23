@@ -7,7 +7,9 @@ meta:
     Those with a fatal_n are drawn only for the fatal adverse event of a
     death caused by one, which has no medication. Those with a screen_n are
     drawn for events before first dose: common complaints, and what a
-    screening visit finds or causes.
+    screening visit finds or causes. Those with a liver_n are for the
+    adverse event of a liver course (liver_course), 2 when total bilirubin
+    reaches twice its limit.
 table:
   name: ae_terms
   columns:
@@ -19,20 +21,23 @@ table:
     - {name: fatal_n, type: INTEGER}
     - {name: study_n, type: INTEGER}
     - {name: screen_n, type: INTEGER}
+    - {name: liver_n, type: INTEGER}
 rows:
-  - [1, Headache, Nervous system disorders, ACETAMINOPHEN, IBUPROFEN, ~, 1, 1]
-  - [2, Nausea, Gastrointestinal disorders, ONDANSETRON, METOCLOPRAMIDE, ~, 2, ~]
-  - [3, Fatigue, General disorders and administration site conditions, DEXAMETHASONE, METHYLPHENIDATE, ~, 3, 2]
-  - [4, Diarrhea, Gastrointestinal disorders, LOPERAMIDE, DIPHENOXYLATE/ATROPINE, ~, 4, ~]
-  - [5, Rash, Skin and subcutaneous tissue disorders, HYDROCORTISONE, DIPHENHYDRAMINE, ~, 5, ~]
-  - [6, Cough, "Respiratory, thoracic and mediastinal disorders", DEXTROMETHORPHAN, BENZONATATE, ~, 6, 3]
-  - [7, Arthralgia, Musculoskeletal and connective tissue disorders, IBUPROFEN, ACETAMINOPHEN, ~, 7, 4]
-  - [8, Dizziness, Nervous system disorders, MECLIZINE, MECLIZINE, ~, 8, 5]
-  - [9, Pyrexia, General disorders and administration site conditions, ACETAMINOPHEN, IBUPROFEN, ~, 9, ~]
-  - [10, Insomnia, Psychiatric disorders, ZOLPIDEM, MELATONIN, ~, 10, 6]
-  - [11, Sepsis, Infections and infestations, ~, ~, 1, ~, ~]
-  - [12, Pneumonia, Infections and infestations, ~, ~, 2, ~, ~]
-  - [13, Febrile neutropenia, Blood and lymphatic system disorders, ~, ~, 3, ~, ~]
-  - [14, Nasopharyngitis, Infections and infestations, ACETAMINOPHEN, PSEUDOEPHEDRINE, ~, ~, 7]
-  - [15, Hypertension, Vascular disorders, AMLODIPINE, LISINOPRIL, ~, ~, 8]
-  - [16, Vessel puncture site bruise, General disorders and administration site conditions, IBUPROFEN, ACETAMINOPHEN, ~, ~, 9]
+  - [1, Headache, Nervous system disorders, ACETAMINOPHEN, IBUPROFEN, ~, 1, 1, ~]
+  - [2, Nausea, Gastrointestinal disorders, ONDANSETRON, METOCLOPRAMIDE, ~, 2, ~, ~]
+  - [3, Fatigue, General disorders and administration site conditions, DEXAMETHASONE, METHYLPHENIDATE, ~, 3, 2, ~]
+  - [4, Diarrhea, Gastrointestinal disorders, LOPERAMIDE, DIPHENOXYLATE/ATROPINE, ~, 4, ~, ~]
+  - [5, Rash, Skin and subcutaneous tissue disorders, HYDROCORTISONE, DIPHENHYDRAMINE, ~, 5, ~, ~]
+  - [6, Cough, "Respiratory, thoracic and mediastinal disorders", DEXTROMETHORPHAN, BENZONATATE, ~, 6, 3, ~]
+  - [7, Arthralgia, Musculoskeletal and connective tissue disorders, IBUPROFEN, ACETAMINOPHEN, ~, 7, 4, ~]
+  - [8, Dizziness, Nervous system disorders, MECLIZINE, MECLIZINE, ~, 8, 5, ~]
+  - [9, Pyrexia, General disorders and administration site conditions, ACETAMINOPHEN, IBUPROFEN, ~, 9, ~, ~]
+  - [10, Insomnia, Psychiatric disorders, ZOLPIDEM, MELATONIN, ~, 10, 6, ~]
+  - [11, Sepsis, Infections and infestations, ~, ~, 1, ~, ~, ~]
+  - [12, Pneumonia, Infections and infestations, ~, ~, 2, ~, ~, ~]
+  - [13, Febrile neutropenia, Blood and lymphatic system disorders, ~, ~, 3, ~, ~, ~]
+  - [14, Nasopharyngitis, Infections and infestations, ACETAMINOPHEN, PSEUDOEPHEDRINE, ~, ~, 7, ~]
+  - [15, Hypertension, Vascular disorders, AMLODIPINE, LISINOPRIL, ~, ~, 8, ~]
+  - [16, Vessel puncture site bruise, General disorders and administration site conditions, IBUPROFEN, ACETAMINOPHEN, ~, ~, 9, ~]
+  - [17, Hepatic enzyme increased, Investigations, URSODEOXYCHOLIC ACID, ACETYLCYSTEINE, ~, ~, ~, 1]
+  - [18, Drug-induced liver injury, Hepatobiliary disorders, ACETYLCYSTEINE, URSODEOXYCHOLIC ACID, ~, ~, ~, 2]

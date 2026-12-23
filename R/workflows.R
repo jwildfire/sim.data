@@ -157,8 +157,8 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   for (id in names(workflows)) {
     problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, c(tables, run_tables)))
   }
-  # SQL that runs before the workflows: the checks of reference tables and
-  # the `work_out` of parameters.
+  # SQL that runs before the workflows: the checks of reference tables, the
+  # `work_out` of parameters and the study's `Notes`.
   bad_select <- function(sql) {
     c(
       if (!grepl("^\\s*(select|with)\\b", sql, ignore.case = TRUE)) "something other than SELECT",
@@ -182,6 +182,10 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   } else {
     study_meta <- workflows[[names(lv)[lv == "study"]]]$meta
     problems <- c(problems, check_params(study_meta$Params), check_param_sums(study_meta$ParamSums, study_meta$Params))
+    for (sql in study_meta$Notes) {
+      bad <- if (is.character(sql)) bad_select(sql) else "something other than SELECT"
+      if (length(bad)) problems <- c(problems, sprintf("study: a note uses %s", paste(bad, collapse = ", ")))
+    }
     declared <- study_meta$Params
     for (nm in names(declared)) {
       rule <- if (is.list(declared[[nm]])) declared[[nm]]$work_out
@@ -221,8 +225,8 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
 print.sim_data_workflows <- function(x, ...) {
   lv <- vapply(x$workflows, function(w) w$level, character(1))
   cat("<sim_data_workflows>", length(x$workflows), "workflows,",
-      length(x$tables), "tables,", length(x$reference), "reference tables",
-      if (length(x$run_tables)) paste("and", length(x$run_tables), "of the run only"), "\n")
+      length(x$tables), "tables,", length(x$reference),
+      if (length(x$run_tables)) paste("reference tables,", length(x$run_tables), "tables of the run only\n") else "reference tables\n")
   for (l in unique(lv)) {
     cat(sprintf("  %-12s %s\n", l, paste(names(lv)[lv == l], collapse = ", ")))
   }

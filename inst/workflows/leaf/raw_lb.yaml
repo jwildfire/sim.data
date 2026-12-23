@@ -17,8 +17,12 @@ meta:
     follows from how far the result lies beyond the normal range on the
     abnormal side. A test with no grading scale (lb_graded false) has a
     blank grade, whatever its result. A test listed with no normal range has
-    a record but no result: rptresn and the grade are blank.
-  Reads: [ev, lab_tests]
+    a record but no result: rptresn and the grade are blank. In a participant
+    with a liver course (liver_course), ALT, AST and total bilirubin report
+    the level of the course on the day, give or take 8%, when that is above
+    the drawn result; the grade then follows from how far it lies beyond the
+    normal range, as for a test worked out from another.
+  Reads: [ev, lab_tests, liver_course]
   Appends: [raw_lb]
   Calls: []
 table:
@@ -49,7 +53,7 @@ steps:
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,
           CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
-            WHEN r.lb_from IS NULL THEN r.b_grade
+            WHEN r.lb_from IS NULL AND r.value = r.b_value THEN r.b_grade
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
               THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi
@@ -61,7 +65,10 @@ steps:
           -- The reported result: the measured one, or the derived one,
           -- rounded down so that parts never add up to more than the whole.
           SELECT v.*,
-            CASE WHEN v.lb_from IS NULL THEN v.b_value
+            CASE WHEN v.lb_from IS NULL AND v.liver_level > 0
+                   THEN greatest(v.b_value, least(v.lb_max, round(
+                          v.lb_hi * v.liver_level * (0.92 + 0.16 * u(v.event_id, 'liver_noise')), v.lb_dec)))
+                 WHEN v.lb_from IS NULL THEN v.b_value
                  ELSE floor(least(v.lb_max, greatest(v.lb_min,
                         v.b_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))
                         * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value
@@ -95,6 +102,15 @@ steps:
                   ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
                   ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
                   ev.lab_high_grade_rate AS high_grade_rate,
+                  -- Times the upper limit of normal; NULL without a course.
+                  CASE ev.lab_name
+                    WHEN 'Alanine Aminotransferase'
+                      THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.alt_peak, l.half_days)
+                    WHEN 'Aspartate Aminotransferase'
+                      THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.ast_peak, l.half_days)
+                    WHEN 'Total Bilirubin'
+                      THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)
+                  END AS liver_level,
                   b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                   b.lb_min AS b_min, b.lb_max AS b_max,
                   CASE WHEN ev.lb_from IS NULL THEN ev.event_id
@@ -103,6 +119,7 @@ steps:
                   ev.event_dt + ev.entry_lag AS entered_dt
                 FROM ev
                 JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)
+                LEFT JOIN liver_course l ON l.subjid = ev.subjid
               ) d
             ) g
           ) v

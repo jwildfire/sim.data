@@ -6,7 +6,9 @@ meta:
     Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise
     with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event
     before first dose (event type screening_ae) is milder: grades 1 to 4 at
-    60/28/9/3%, so about one in ten is serious. An event
+    60/28/9/3%, so about one in ten is serious. The event of a liver course
+    (liver_ae) takes its grade, seriousness and length from liver_course and
+    is related. An event
     whose term is one kept for fatal events (the fatal adverse event of a
     death caused by one) is grade 5, serious, ends on the day of death, has
     outcome Fatal and resulted in death (aesdth Yes). An event before the
@@ -31,7 +33,7 @@ meta:
     nothing else: mdrpt_nsv holds the coded term, the true event. aeterm is
     sim.data's own extra column, which gsm.datasim's table does not have, so
     it comes after gsm.datasim's columns.
-  Reads: [ae_reported_terms, ae_terms, ev]
+  Reads: [ae_reported_terms, ae_terms, ev, liver_course]
   Appends: [raw_ae]
   Calls: []
 table:
@@ -92,7 +94,8 @@ steps:
           FROM (
             SELECT
               s.*,
-              CASE WHEN s.aetoxgr >= 4 THEN 'Y'
+              CASE WHEN s.liver_serious IS NOT NULL THEN s.liver_serious
+                   WHEN s.aetoxgr >= 4 THEN 'Y'
                    WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'
                    WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'
                    WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'
@@ -112,7 +115,9 @@ steps:
                 t.soc AS mdrsoc_nsv,
                 coalesce(w.reported_term, t.term) AS aeterm,
                 t.fatal_n IS NOT NULL AS fatal,
+                l.ae_serious AS liver_serious,
                 CASE WHEN t.fatal_n IS NOT NULL THEN 5
+                     WHEN l.ae_grade IS NOT NULL THEN l.ae_grade
                      WHEN ev.event_type = 'screening_ae'
                        THEN CASE WHEN u(ev.event_id, 'grade') < 0.60 THEN 1
                                  WHEN u(ev.event_id, 'grade') < 0.88 THEN 2
@@ -123,9 +128,10 @@ steps:
                      WHEN u(ev.event_id, 'grade') < 0.90 THEN 3
                      ELSE 4 END AS aetoxgr,
                 CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'
+                     WHEN l.subjid IS NOT NULL THEN 'Y'
                      WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,
                 ev.event_dt AS aest_dt,
-                u_int(ev.event_id, 'duration', 1, 30) AS duration,
+                coalesce(l.ae_days, u_int(ev.event_id, 'duration', 1, 30)) AS duration,
                 ev.end_dt AS last_dt,
                 ev.end_reason,
                 ev.event_id,
@@ -141,6 +147,7 @@ steps:
                                     WHEN u(ev.event_id, 'aeterm') < 0.87 THEN 4
                                     WHEN u(ev.event_id, 'aeterm') < 0.95 THEN 5
                                     ELSE 6 END
+              LEFT JOIN liver_course l ON l.subjid = ev.subjid AND ev.event_type = 'liver_ae'
             ) s
           ) o
         ) a

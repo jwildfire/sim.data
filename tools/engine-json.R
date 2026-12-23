@@ -104,6 +104,7 @@ engine_json <- function(wfs) {
     root = root,
     params = params,
     param_sums = param_sums,
+    notes = I(trimws(as.character(unlist(wfs$workflows[[root]]$meta$Notes)))),
     macros = macros,
     macro_statements = I(sql_split(macros)),
     tables = tables,

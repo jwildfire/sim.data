@@ -56,7 +56,7 @@ test_that("a study follows its protocol, and what the caller gives wins", {
   r <- ds_run(list(n_participants = 60, n_sites = 4), seed = 2, protocol = small)
   on.exit(ds_close(r))
   expect_length(r$notes, 10)
-  expect_output(print(r), "notes on the protocol: 10")
+  expect_output(print(r), "notes: 10")
   p <- ds_protocol(small)
   s <- ds_table(r, "raw_subj")
   v <- ds_table(r, "raw_visit")

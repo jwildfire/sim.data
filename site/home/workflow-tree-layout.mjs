@@ -19,7 +19,7 @@ const ROW_HINTS = [
   { boxes: [["study", "c0"]], chips: ["raw_study"] },
   { boxes: [["site", "c1"]], chips: ["raw_site", "site_profile"] },
   { boxes: [["participant", "c2"]], chips: [], after: 20 },
-  { boxes: [["participant_record", "c2"]], chips: ["raw_subj"] },
+  { boxes: [["participant_record", "c2"]], chips: ["raw_subj", "liver_course"] },
   { boxes: [["screening", "e1"]], chips: ["raw_ie", "raw_baseline"] },
   { boxes: [["enrollment", "e1"]], chips: ["raw_enroll", "raw_randomization"] },
   { boxes: [["deviations", "e1"]], chips: ["raw_pd"] },
