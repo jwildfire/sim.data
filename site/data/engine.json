@@ -941,7 +941,7 @@
           "name": "arm",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": true
+          "internal": false
         }
       ]
     },
@@ -4211,7 +4211,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_randomization",
-        "Description": "The randomization record (Raw_Randomization) of one enrolled participant, dated the day of enrollment and entered no earlier than the enrollment record (enroll_entered_dt). Its status is Active, as in gsm.datasim, where every randomization record is Active. The arm is one of two, each with chance one half; it is an internal column (in ds_table(), not in snapshots), since gsm.datasim's table has no arm.",
+        "Description": "The randomization record (Raw_Randomization) of one enrolled participant, dated the day of enrollment and entered no earlier than the enrollment record (enroll_entered_dt). Its status is Active, as in gsm.datasim, where every randomization record is Active. The arm is one of two, each with chance one half. It is sim.data's own extra column, which gsm.datasim's table does not have, so it comes after gsm.datasim's columns.",
         "Reads": ["ev"],
         "Appends": ["raw_randomization"],
         "Calls": []

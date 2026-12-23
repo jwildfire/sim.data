@@ -56,11 +56,17 @@ gsm_schema_list <- function(x, n = 8L) {
   paste0(paste(x, collapse = ", "), if (more > 0) paste0(" and ", more, " more") else "")
 }
 
+# Columns sim.data adds on purpose to a table the reference makes, as
+# "Raw_X.column". They are extras, not differences, as long as they come after
+# all of the reference's columns; any other added column is a difference.
+gsm_schema_own_columns <- c("Raw_Randomization.arm")
+
 # Compare a list of snapshots (as from gsm_schema_snapshots()) with the
 # schema. Returns list(differences = <lines "Raw_X: ...">, extras = <table
-# names>), both sorted.
-gsm_schema_compare <- function(schema, snaps) {
+# names>, extra_columns = <the own columns found, "Raw_X.column">), all sorted.
+gsm_schema_compare <- function(schema, snaps, own_columns = gsm_schema_own_columns) {
   diffs <- character()
+  extra_columns <- character()
   add <- function(tb, msg) diffs <<- c(diffs, paste0(tb, ": ", msg))
   made <- sort(unique(unlist(lapply(snaps, names))), method = "radix")
   want <- names(schema$tables)
@@ -83,7 +89,16 @@ gsm_schema_compare <- function(schema, snaps) {
                         paste(unlist(cl$type), collapse = "|")))
       }
     }
-    for (cn in setdiff(got, want_cols)) add(tb, sprintf("column %s not in the reference", cn))
+    for (cn in setdiff(got, want_cols)) {
+      if (!paste(tb, cn, sep = ".") %in% own_columns) {
+        add(tb, sprintf("column %s not in the reference", cn))
+        next
+      }
+      extra_columns <- c(extra_columns, paste(tb, cn, sep = "."))
+      if (any(match(intersect(want_cols, got), got) > match(cn, got))) {
+        add(tb, sprintf("own column %s comes before a column of the reference", cn))
+      }
+    }
     common_want <- want_cols[want_cols %in% got]
     common_got <- got[got %in% want_cols]
     if (!identical(common_want, common_got)) {
@@ -148,5 +163,6 @@ gsm_schema_compare <- function(schema, snaps) {
       }
     }
   }
-  list(differences = sort(diffs, method = "radix"), extras = extras)
+  list(differences = sort(diffs, method = "radix"), extras = extras,
+       extra_columns = sort(extra_columns, method = "radix"))
 }

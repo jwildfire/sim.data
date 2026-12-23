@@ -6,8 +6,9 @@ meta:
     dated the day of enrollment and entered no earlier than the enrollment
     record (enroll_entered_dt). Its status is Active, as in gsm.datasim,
     where every randomization record is Active. The arm is one of two, each
-    with chance one half; it is an internal column (in ds_table(), not in
-    snapshots), since gsm.datasim's table has no arm.
+    with chance one half. It is sim.data's own extra column, which
+    gsm.datasim's table does not have, so it comes after gsm.datasim's
+    columns.
   Reads: [ev]
   Appends: [raw_randomization]
   Calls: []
@@ -21,7 +22,7 @@ table:
     - {name: subjid, type: VARCHAR}
     - {name: invid, type: VARCHAR}
     - {name: country, type: VARCHAR}
-    - {name: arm, type: VARCHAR, internal: true, description: "Treatment arm, Arm A or Arm B (kept for checks and later study results; not a gsm.datasim column)."}
+    - {name: arm, type: VARCHAR, description: "Treatment arm, Arm A or Arm B. sim.data's own extra column; gsm.datasim's table does not have it."}
 steps:
   - name: sim.data::Sql
     output: rows

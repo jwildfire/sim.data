@@ -11,7 +11,8 @@
 # seed and snapshot), date formats and key columns.
 #
 # It prints one line per difference, grouped by table, then the tables
-# sim.data makes that the reference does not, then "N differences". It exits
+# sim.data makes that the reference does not and the columns it declares as
+# its own (Raw_Randomization arm), then "N differences". It exits
 # with status 1 when N > 0. It needs only sim.data and its dependencies; the
 # test tests/testthat/test-gsm-schema.R runs the same comparison.
 #
@@ -45,6 +46,10 @@ for (tb in unique(tb_of)) {
 if (length(res$extras)) {
   cat("\nTables not in the reference (extras, not differences):\n")
   for (x in res$extras) cat("  ", x, "\n", sep = "")
+}
+if (length(res$extra_columns)) {
+  cat("\nsim.data's own columns, declared in helper-gsm-schema.R (extras, not differences):\n")
+  for (x in res$extra_columns) cat("  ", x, "\n", sep = "")
 }
 n <- length(res$differences)
 cat("\n", n, " differences\n", sep = "")

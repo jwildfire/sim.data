@@ -13,7 +13,9 @@
 # fixtures/gsm_schema_known_differences.txt. The test fails when a
 # difference appears that is not listed, and when a listed difference is
 # gone (remove its line). The list only shrinks; when it is empty this is a
-# strict zero-difference test.
+# strict zero-difference test. The tables and columns sim.data adds on purpose
+# (Raw_ConMeds, and gsm_schema_own_columns in helper-gsm-schema.R) are extras,
+# not differences; any other added table or column fails.
 
 test_that("the raw tables match the gsm.datasim schema, apart from the known differences", {
   schema <- gsm_schema_read(test_path("fixtures", "gsm_datasim_schema.json"))
@@ -32,6 +34,33 @@ test_that("the raw tables match the gsm.datasim schema, apart from the known dif
   ))
   # Raw_ConMeds is a sim.data table the reference does not make.
   expect_identical(res$extras, "Raw_ConMeds")
+  # The treatment arm is a sim.data column the reference does not have.
+  expect_identical(res$extra_columns, "Raw_Randomization.arm")
+})
+
+test_that("only a declared extra column, after the reference's own, is accepted", {
+  schema <- gsm_schema_read(test_path("fixtures", "gsm_datasim_schema.json"))
+  schema$tables <- schema$tables["Raw_Randomization"]
+  run <- ds_run(list(n_participants = 20, n_sites = 2), seed = 1)
+  on.exit(ds_close(run))
+  rand <- ds_snapshot(run, "2024-12-31", engine_columns = FALSE)$Raw_Randomization
+  # A study this small need not draw every coded value (such as each country),
+  # so the value-set lines are left out: this test is about columns.
+  compare <- function(df, ...) {
+    res <- gsm_schema_compare(schema, list(list(Raw_Randomization = df)), ...)
+    res$differences <- grep("values differ", res$differences, invert = TRUE, value = TRUE)
+    res
+  }
+  expect_identical(compare(rand)$differences, character())
+  expect_identical(compare(rand)$extra_columns, "Raw_Randomization.arm")
+  # Not declared: a difference.
+  expect_identical(compare(rand, own_columns = character())$differences,
+                   "Raw_Randomization: column arm not in the reference")
+  expect_identical(compare(cbind(rand, other = 1L))$differences,
+                   "Raw_Randomization: column other not in the reference")
+  # Declared, but not last: a difference.
+  expect_identical(compare(rand[c("arm", setdiff(names(rand), "arm"))])$differences,
+                   "Raw_Randomization: own column arm comes before a column of the reference")
 })
 
 test_that("the schema fixture records its reference", {
