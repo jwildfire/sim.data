@@ -17,6 +17,19 @@ meta:
     screen_fail_rate: {type: number, default: 0.25, description: Share of screened participants who fail screening.}
     ae_rate: {type: number, default: 0.5, description: Adverse events per participant per 30 days on study (at most 3).}
     conmed_prob: {type: number, default: 0.4, description: Chance that an adverse event is treated with concomitant medication.}
+    conmed_repeat_prob:
+      type: number
+      default: 0.1
+      description: >-
+        Chance, from 0 to 1, that the first medication of a treated adverse event is given a second
+        time after the first course ends. There is no second course when it would start after the
+        participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings.
+    conmed_dup_rate:
+      type: number
+      default: 0
+      description: >-
+        Share, from 0 to 1, of medication records entered twice. The copy equals its original in every
+        column but event_id, which ends in /dup:1, and entered_dt.
     visit_gap_days: {type: integer, default: 28, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}
     entry_lag_mean: {type: number, default: 4, description: Mean days from an activity to its data entry, before the site factor.}
     query_rate: {type: number, default: 0.25, description: Chance that an entered form raises a data query; a re-query follows an answer with chance query_rate / 2.}

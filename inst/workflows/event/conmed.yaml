@@ -1,0 +1,48 @@
+meta:
+  Type: event
+  ID: conmed
+  Description: >-
+    One course of a concomitant medication: its record and, by two settings,
+    a second course and a second entry. With chance conmed_repeat_prob the
+    first medication of an adverse event is given again: the same medication
+    from 1 to 7 days after the first course ends, for 1 to 14 days of its
+    own. There is no second course when it would start after the
+    participant's last day on study, so none when the first course is still
+    going then. With chance conmed_dup_rate a record, that of a second course
+    included, is entered twice: the copy has an event of its own (its id ends
+    in /dup:1), is entered 0 to 14 days after the original, and is equal to it
+    in every other column.
+  Reads: [ev]
+  Appends: []
+  Calls: [raw_conmeds, conmed]
+steps:
+  - name: sim.data::Call
+    output: conmed_record
+    params:
+      workflow: raw_conmeds
+  # cm_repeats: how many more courses may follow; 1 for the first medication
+  # of an event, 0 for the second one and for a repeat course.
+  - name: sim.data::Call
+    output: repeat_course
+    params:
+      workflow: conmed
+      as: repeat
+      where: >-
+        ev.cm_repeats > 0
+        AND u(ev.event_id, 'given_again') < ev.conmed_repeat_prob
+        AND ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7) <= ev.end_dt
+      with:
+        event_dt: "ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7)"
+        cm_days: "u_int(ev.event_id, 'cm_days', 1, 14)"
+        cm_repeats: "0"
+        entry_lag: >-
+          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)
+  # The copy takes every column of the event it copies, dates included.
+  - name: sim.data::Call
+    output: second_entry
+    params:
+      workflow: raw_conmeds
+      as: dup
+      where: "u(ev.event_id, 'entered_twice') < ev.conmed_dup_rate"
+      with:
+        cm_copy_lag: "u_int(ev.event_id, 'copy_lag', 0, 14)"

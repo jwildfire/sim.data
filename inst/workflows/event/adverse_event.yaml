@@ -3,28 +3,41 @@ meta:
   ID: adverse_event
   Description: >-
     One adverse event: its record, the concomitant medications that treat it
-    (with chance conmed_prob, one to three, each its own event, started up to
-    3 days after onset and no later than the participant's last day) and its
-    data entry record. The form is filed under the visit the event began
-    after: the participant's latest visit on or before onset (the Screening
-    visit for an event before any later visit), and entered with the
-    adverse event record.
-  Reads: [ev, raw_ae, raw_visit, visit_plan]
+    and its data entry record. With chance conmed_prob the event is treated,
+    and one to three medications are drawn, each its own event, started up to
+    3 days after onset and no later than the participant's last day. A term
+    lists one or two different medications (ae_terms), so at most two are
+    given, never the same one twice, apart from the repeat course and the
+    copies that conmed makes. The form is filed under the visit the event
+    began after: the participant's latest visit on or before onset (the
+    Screening visit for an event before any later visit), and entered with
+    the adverse event record.
+  Reads: [ae_terms, ev, raw_ae, raw_visit, visit_plan]
   Appends: []
-  Calls: [raw_ae, raw_conmeds, data_entry]
+  Calls: [raw_ae, conmed, data_entry]
 steps:
   - name: sim.data::Call
     output: ae_record
     params:
       workflow: raw_ae
+  # Medication 1 draws one of the term's two ('cmtrt'); medication 2 is the
+  # other one, when the term lists two different ones. A third is never given.
   - name: sim.data::Call
     output: conmed_records
     params:
-      workflow: raw_conmeds
+      workflow: conmed
       as: conmed
       repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)"
-      where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"
+      where: >-
+        u(ev.parent_id, 'conmed') < ev.conmed_prob
+        AND (ev.rep = 1
+             OR (ev.rep = 2 AND EXISTS (SELECT 1 FROM ae_terms t
+                                        WHERE t.term_n = ev.ae_term_n AND t.cm1 <> t.cm2)))
       with:
+        cm_n: "CASE WHEN u(ev.parent_id || '/conmed:1', 'cmtrt') < 0.5 THEN ev.rep ELSE 3 - ev.rep END"
+        cm_days: "u_int(ev.event_id, 'cm_days', 1, 14)"
+        cm_repeats: "CASE WHEN ev.rep = 1 THEN 1 ELSE 0 END"
+        cm_copy_lag: "0"
         ae_entered_dt: "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)"
         event_dt: "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))"
         entry_lag: >-

@@ -42,6 +42,32 @@ Different types or values:
 - Raw_PK `pktpt` and `foldername`: seven cycle 1 samples, all under VISIT 1.
 - Raw_PD `description`: one fixed text for every deviation; `crocategory` can
   be 'Stratification error'.
+- Raw_ConMeds: fewer rows (122, not 150, in the default study), and some name the
+  other medication listed for the event. See "Medications" below.
+- The event log, also in `prebuilt.json`: two new event types, `repeat` for a
+  second course and `dup` for a copy (only when asked for). A second course's id
+  ends in `/repeat:1` and its parent is the first course, not the adverse event.
+
+## Medications
+
+- The medications given for one adverse event are different ones. Before, the
+  same one could come up two or three times for one event, now and then with the
+  same dates, so that whole rows of Raw_ConMeds were repeated. An event now has
+  one or two medications, never three. Events without a repeat keep their rows,
+  and no other table changes. Reported in
+  [issue 7](https://github.com/jwildfire/sim.data/issues/7); thank you,
+  elong0527.
+- Repeats are common in real data, so they are now made on purpose, and you
+  choose how many:
+  - `conmed_repeat_prob`, 0.1 by default: the chance that the first medication of
+    a treated event is given again, 1 to 7 days after the first course ends. In
+    the default study 9 of 72 treated events have a second course.
+  - `conmed_dup_rate`, 0 by default: the share of medication records entered
+    twice, to try out a check for duplicates. The copy differs from its original
+    only in `event_id`, which ends in `/dup:1`, and in the date it was entered.
+- A new workflow, `conmed`, makes the record, the second course and the copy. The
+  event log names it as the workflow of a record and of a second course; a copy
+  still names `raw_conmeds`.
 
 ## Raw tables follow gsm.datasim's schema
 

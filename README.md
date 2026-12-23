@@ -77,7 +77,7 @@ appends the rows and the event workflow that calls it.
 | Raw_PK | `raw_pk`, from `visit` | 448 |
 | Raw_OverallResponse | `raw_overallresponse`, from `visit` | 189 |
 | Raw_AE | `raw_ae`, from `adverse_event` | 204 |
-| Raw_ConMeds | `raw_conmeds`, from `adverse_event` | 150 |
+| Raw_ConMeds | `raw_conmeds`, from `conmed` | 122 |
 | Raw_PD | `raw_pd`, from `deviations` | 113 |
 | Raw_AntiCancer | `raw_anticancer`, from `anticancer` | 7 |
 | Raw_SDRGCOMP | `raw_sdrgcomp`, from `treatment_end` | 64 |
@@ -101,6 +101,18 @@ appends the rows and the event workflow that calls it.
   (drawn once per site) enter some late, 2 to 5 days after onset, each with
   its own chance from 0.2 to 0.7, so about 15 to 20% of serious events are
   late (`drv_sae_late_flag` Y) and most sites have none.
+- The medications given for one adverse event are different ones, one or two
+  of them. Repeats within one event are there on purpose, and two settings of
+  `ds_run()` say how many:
+  - `conmed_repeat_prob` (default 0.1) is the chance that the first medication
+    of a treated event is given a second time, starting 1 to 7 days after the
+    first course ends. Its `event_id` ends in `/repeat:1`. There is no second
+    course when no time on study is left for it, so a little fewer are given
+    again: 96 of every 100 drawn, in studies at the default settings.
+  - `conmed_dup_rate` (default 0) is the share of records entered twice, to
+    try out a check for duplicates. The copy equals its original in every
+    column but `event_id`, which ends in `/dup:1`, and `entered_dt`, 0 to 14
+    days later.
 - The tests check the 24 raw tables that the 'gsm' mapping workflows read
   against a kept list of the columns and types they read
   (`tests/testthat/fixtures/gsm_raw_columns.csv`, taken from the mapping
@@ -232,7 +244,7 @@ appends the rows and the event workflow that calls it.
 - Records of one death arrive on their own days, as at a real site: the fatal adverse event can be entered before the death record. Until the death record is in, `drv_ae_death_dt` is filled while `drv_death_dt` is blank and `drv_study_disposition` can still be 'Ongoing'.
 - Raw_SUBJ's derived columns (`drv_study_disposition`, the nonstarter, treatment discontinuation and premature death columns, last contact, exposure days, `rbqm_flags`) are worked out by the snapshot from the records in it, so they agree with Raw_STUDCOMP, Raw_SDRGCOMP, Raw_Consents, Raw_Death and Raw_AE of the same date; gsm.datasim draws most of them from the subject id. Treatment ends only at the end of treatment record, so the discontinuation reason is one of the reasons sim.data has (withdrawal, lost to follow-up, a death from an adverse event or progressive disease); a nonstarter is confirmed by the site (40% of them) with the end of study record; a kit is assigned to everyone dosed and to half of the nonstarters.
 - Raw_AE has gsm.datasim's columns in its order. Outcome (`aeout`), death (`aesdth`), relatedness in words (`aereldrv`) and the late flag of a serious event (`drv_sae_late_flag`) follow each event: Fatal only for the fatal adverse event of a death, Recovering/Resolving or Not Recovered/Not Resolved while the event is ongoing, Recovered/Resolved (sometimes with sequelae) once it ends, Not Recovered/Not Resolved when the participant died with it ongoing; `aereldrv` says what `aerel` says; a serious event is late when entered more than one day after onset. gsm.datasim draws relatedness and outcome apart from each other and from the dates. An ongoing event has `aeongo` Y and, as in gsm.datasim, an end date: the last day it was observed (the snapshot date, or the participant's last day if earlier). The day it really ended is the internal column `ended_dt` (in `ds_table()`, not in snapshots).
-- Raw_ConMeds draws each medication from two listed for its adverse event term, and a snapshot blanks end dates after its date.
+- Raw_ConMeds draws the medications of an adverse event from the two listed for its term, each at most once apart from a repeat course and the copies described above, and a snapshot blanks end dates after its date.
 - Raw_DATACHG has gsm.datasim's columns in its order (studyid, n_changes, visit_date, form, field, subjectname, visnam), with one row per field of each entered form; its changes stop at the study end, and a snapshot counts only the changes made by its date. gsm.datasim writes 32 fields in eight placeholder forms (form1 to form8) for every visit of a sample of participants. `form` carries gsm.datasim's codes from the reference table `form_codes`: the ten forms share the eight codes, and two forms share one only when no visit collects both (EX and DS, PK and RS). The form itself (AE, DM, ... VS) is the internal column `form_domain`, in `ds_table()` but not in snapshots.
 - Raw_QUERY has one row per query, with re-queries up to three per form; status and age are worked out from the open, answer and close dates as of the snapshot (the answer and close dates, the form and the query count are internal columns, in `ds_table()` but not in snapshots). gsm.datasim draws status and age apart from any dates.
 - An adverse event form (in Raw_DATAENT, Raw_DATACHG and Raw_QUERY) is filed under the participant's latest visit on or before the event's onset.

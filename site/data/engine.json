@@ -48,6 +48,16 @@
       "default": 0.4,
       "description": "Chance that an adverse event is treated with concomitant medication."
     },
+    "conmed_repeat_prob": {
+      "type": "number",
+      "default": 0.1,
+      "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
+    },
+    "conmed_dup_rate": {
+      "type": "number",
+      "default": 0,
+      "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
+    },
     "visit_gap_days": {
       "type": "integer",
       "default": 28,
@@ -3213,10 +3223,10 @@
       "meta": {
         "Type": "event",
         "ID": "adverse_event",
-        "Description": "One adverse event: its record, the concomitant medications that treat it (with chance conmed_prob, one to three, each its own event, started up to 3 days after onset and no later than the participant's last day) and its data entry record. The form is filed under the visit the event began after: the participant's latest visit on or before onset (the Screening visit for an event before any later visit), and entered with the adverse event record.",
-        "Reads": ["ev", "raw_ae", "raw_visit", "visit_plan"],
+        "Description": "One adverse event: its record, the concomitant medications that treat it and its data entry record. With chance conmed_prob the event is treated, and one to three medications are drawn, each its own event, started up to 3 days after onset and no later than the participant's last day. A term lists one or two different medications (ae_terms), so at most two are given, never the same one twice, apart from the repeat course and the copies that conmed makes. The form is filed under the visit the event began after: the participant's latest visit on or before onset (the Screening visit for an event before any later visit), and entered with the adverse event record.",
+        "Reads": ["ae_terms", "ev", "raw_ae", "raw_visit", "visit_plan"],
         "Appends": [],
-        "Calls": ["raw_ae", "raw_conmeds", "data_entry"]
+        "Calls": ["raw_ae", "conmed", "data_entry"]
       },
       "steps": [
         {
@@ -3230,11 +3240,15 @@
           "name": "sim.data::Call",
           "output": "conmed_records",
           "params": {
-            "workflow": "raw_conmeds",
+            "workflow": "conmed",
             "as": "conmed",
             "repeat": "u_int(ev.event_id, 'n_conmed', 1, 3)",
-            "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob",
+            "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob AND (ev.rep = 1\n     OR (ev.rep = 2 AND EXISTS (SELECT 1 FROM ae_terms t\n                                WHERE t.term_n = ev.ae_term_n AND t.cm1 <> t.cm2)))",
             "with": {
+              "cm_n": "CASE WHEN u(ev.parent_id || '/conmed:1', 'cmtrt') < 0.5 THEN ev.rep ELSE 3 - ev.rep END",
+              "cm_days": "u_int(ev.event_id, 'cm_days', 1, 14)",
+              "cm_repeats": "CASE WHEN ev.rep = 1 THEN 1 ELSE 0 END",
+              "cm_copy_lag": "0",
               "ae_entered_dt": "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)",
               "event_dt": "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
@@ -3312,6 +3326,55 @@
             "with": {
               "event_dt": "u_date(ev.event_id, 'start_day',\n       least(ev.end_dt, greatest(ev.first_dose_dt + 1, ev.end_dt - 30)), ev.end_dt)",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+            }
+          }
+        }
+      ]
+    },
+    "conmed": {
+      "id": "conmed",
+      "level": "event",
+      "file": "inst/workflows/event/conmed.yaml",
+      "meta": {
+        "Type": "event",
+        "ID": "conmed",
+        "Description": "One course of a concomitant medication: its record and, by two settings, a second course and a second entry. With chance conmed_repeat_prob the first medication of an adverse event is given again: the same medication from 1 to 7 days after the first course ends, for 1 to 14 days of its own. There is no second course when it would start after the participant's last day on study, so none when the first course is still going then. With chance conmed_dup_rate a record, that of a second course included, is entered twice: the copy has an event of its own (its id ends in /dup:1), is entered 0 to 14 days after the original, and is equal to it in every other column.",
+        "Reads": ["ev"],
+        "Appends": [],
+        "Calls": ["raw_conmeds", "conmed"]
+      },
+      "steps": [
+        {
+          "name": "sim.data::Call",
+          "output": "conmed_record",
+          "params": {
+            "workflow": "raw_conmeds"
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "repeat_course",
+          "params": {
+            "workflow": "conmed",
+            "as": "repeat",
+            "where": "ev.cm_repeats > 0 AND u(ev.event_id, 'given_again') < ev.conmed_repeat_prob AND ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7) <= ev.end_dt",
+            "with": {
+              "event_dt": "ev.event_dt + ev.cm_days + u_int(ev.event_id, 'days_between', 1, 7)",
+              "cm_days": "u_int(ev.event_id, 'cm_days', 1, 14)",
+              "cm_repeats": "0",
+              "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+            }
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "second_entry",
+          "params": {
+            "workflow": "raw_conmeds",
+            "as": "dup",
+            "where": "u(ev.event_id, 'entered_twice') < ev.conmed_dup_rate",
+            "with": {
+              "cm_copy_lag": "u_int(ev.event_id, 'copy_lag', 0, 14)"
             }
           }
         }
@@ -3935,7 +3998,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_conmeds",
-        "Description": "One concomitant medication (Raw_ConMeds) given for an adverse event: one of the two listed for its term in ae_terms, taken 1 to 14 days from its start (the event date). The end date is blank when that is after the participant's last day on study (the death day for a participant who died). It is entered no earlier than the adverse event it treats.",
+        "Description": "One course of a concomitant medication (Raw_ConMeds) given for an adverse event: one of the two listed for its term in ae_terms (cm_n, 1 or 2), taken for cm_days days from its start (the event date), both set by the caller. The end date is blank when that is after the participant's last day on study (the death day for a participant who died). It is entered no earlier than the adverse event it treats, and the copy of a record that was entered twice cm_copy_lag days after the original.",
         "Reads": ["ae_terms", "ev"],
         "Appends": ["raw_conmeds"],
         "Calls": []
@@ -3945,9 +4008,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_conmeds BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN u(ev.event_id, 'cmtrt') < 0.5 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n  t.term AS cmindc,\n  ev.event_dt AS cmst_dt,\n  CASE WHEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14) <= ev.end_dt\n         THEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14)\n       WHEN ev.end_reason = 'death' THEN ev.end_dt\n  END AS cmen_dt,\n  ev.event_id,\n  greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev\nJOIN ae_terms t ON t.term_n = ev.ae_term_n"
+            "sql": "INSERT INTO raw_conmeds BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.cm_n = 1 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n  t.term AS cmindc,\n  ev.event_dt AS cmst_dt,\n  CASE WHEN ev.event_dt + ev.cm_days <= ev.end_dt THEN ev.event_dt + ev.cm_days\n       WHEN ev.end_reason = 'death' THEN ev.end_dt\n  END AS cmen_dt,\n  ev.event_id,\n  greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) + ev.cm_copy_lag AS entered_dt\nFROM ev\nJOIN ae_terms t ON t.term_n = ev.ae_term_n"
           },
-          "statements": ["INSERT INTO raw_conmeds BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN u(ev.event_id, 'cmtrt') < 0.5 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n  t.term AS cmindc,\n  ev.event_dt AS cmst_dt,\n  CASE WHEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14) <= ev.end_dt\n         THEN ev.event_dt + u_int(ev.event_id, 'cm_days', 1, 14)\n       WHEN ev.end_reason = 'death' THEN ev.end_dt\n  END AS cmen_dt,\n  ev.event_id,\n  greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev\nJOIN ae_terms t ON t.term_n = ev.ae_term_n"]
+          "statements": ["INSERT INTO raw_conmeds BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.cm_n = 1 THEN t.cm1 ELSE t.cm2 END AS cmtrt,\n  t.term AS cmindc,\n  ev.event_dt AS cmst_dt,\n  CASE WHEN ev.event_dt + ev.cm_days <= ev.end_dt THEN ev.event_dt + ev.cm_days\n       WHEN ev.end_reason = 'death' THEN ev.end_dt\n  END AS cmen_dt,\n  ev.event_id,\n  greatest(ev.ae_entered_dt, ev.event_dt + ev.entry_lag) + ev.cm_copy_lag AS entered_dt\nFROM ev\nJOIN ae_terms t ON t.term_n = ev.ae_term_n"]
         }
       ]
     },
@@ -4928,6 +4991,16 @@
             "type": "number",
             "default": 0.4,
             "description": "Chance that an adverse event is treated with concomitant medication."
+          },
+          "conmed_repeat_prob": {
+            "type": "number",
+            "default": 0.1,
+            "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
+          },
+          "conmed_dup_rate": {
+            "type": "number",
+            "default": 0,
+            "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
           },
           "visit_gap_days": {
             "type": "integer",

@@ -30,8 +30,8 @@ test_that("keys are unique", {
   for (t in tables) {
     expect_equal(anyDuplicated(all_rows[[t]]$event_id), 0, info = t)
   }
-  # A conmed is a child of its adverse event.
-  cm_parent <- sub("/conmed:[0-9]+$", "", all_rows$raw_conmeds$event_id)
+  # A conmed, and its repeat course, is of an adverse event.
+  cm_parent <- sub("/conmed:[0-9]+(/repeat:1)?$", "", all_rows$raw_conmeds$event_id)
   expect_true(all(cm_parent %in% all_rows$raw_ae$event_id))
 })
 
@@ -75,7 +75,7 @@ test_that("rows across tables tie together", {
   # A conmed starts by the participant's last day and is entered no earlier
   # than the adverse event it treats.
   cm <- all_rows$raw_conmeds
-  cm_ae <- ae[match(sub("/conmed:[0-9]+$", "", cm$event_id), ae$event_id), ]
+  cm_ae <- ae[match(sub("/conmed:[0-9]+(/repeat:1)?$", "", cm$event_id), ae$event_id), ]
   expect_true(all(cm$cmst_dt >= cm_ae$aest_dt))
   expect_true(all(cm$cmst_dt <= subj$end_dt[match(cm$subjid, subj$subjid)]))
   expect_true(all(cm$entered_dt >= cm_ae$entered_dt))
