@@ -229,7 +229,7 @@ g2.edges.push(edge("snapshot", "snapshot_extra", "extra_view", null));
 
 // 3. cases found in review, each on its own copy of the graph
 const cases = [];
-const variant = (name, change) => { const g = clone(graph); change(g); cases.push([name, g]); };
+const variant = (name, change, base = graph) => { const g = clone(base); change(g); cases.push([name, g]); };
 const leafNode = (id, table) => node(id, "leaf", { appends: [table || id], table: { name: table || id } });
 variant("A: visit calls raw_vs twice and raw_pk twice", (g) => g.edges.push(edge("visit", "raw_vs", "vs2", null), edge("visit", "raw_pk", "pk2", "pk")));
 variant("B: visit calls itself", (g) => g.edges.push(edge("visit", "visit", "revisit", "visit")));
@@ -337,8 +337,10 @@ const crossCalls = (n) => (g) => {
   const ev = g.nodes.filter((x) => x.level === "event").map((x) => x.id);
   for (let i = 0; i < n; i++) { const a = ev[(i * 7 + 3) % ev.length], b = ev[(i * 3 + 1) % ev.length]; if (a !== b) g.edges.push(edge(a, b, "up" + i, null)); }
 };
-// (the layout holds to 38 on this graph; past that a "×N" label finds no room)
-for (const n of [10, 20, 30, 35]) variant(`S${n}: everything at once plus ${n} cross calls`, crossCalls(n));
+// These crowd the picture far past the real one, so they run on a kept graph:
+// on the real graph they would fail each time a workflow is added.
+const stressGraph = JSON.parse(readFileSync(join(ROOT, "tools/fixtures/stress-graph.json"), "utf8"));
+for (const n of [10, 20, 30, 40]) variant(`S${n}: everything at once plus ${n} cross calls`, crossCalls(n), stressGraph);
 
 const all = [
   ...check("site/data/graph.json", graph),

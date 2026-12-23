@@ -44,6 +44,9 @@ Different types or values:
   be 'Stratification error'.
 - Raw_ConMeds: fewer rows (122, not 150, in the default study), and some name the
   other medication listed for the event. See "Medications" below.
+- The event log, also in `prebuilt.json`: two new event types, `repeat` for a
+  second course and `dup` for a copy (only when asked for). A second course's id
+  ends in `/repeat:1` and its parent is the first course, not the adverse event.
 
 ## Medications
 
@@ -63,7 +66,8 @@ Different types or values:
     twice, to try out a check for duplicates. The copy differs from its original
     only in `event_id`, which ends in `/dup:1`, and in the date it was entered.
 - A new workflow, `conmed`, makes the record, the second course and the copy. The
-  event log names it, not `raw_conmeds`, as the workflow of these events.
+  event log names it as the workflow of a record and of a second course; a copy
+  still names `raw_conmeds`.
 
 ## Raw tables follow gsm.datasim's schema
 

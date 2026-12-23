@@ -102,7 +102,7 @@ appends the rows and the event workflow that calls it.
   its own chance from 0.2 to 0.7, so about 15 to 20% of serious events are
   late (`drv_sae_late_flag` Y) and most sites have none.
 - The medications given for one adverse event are different ones, one or two
-  of them. Repeats in Raw_ConMeds are there on purpose, and two settings of
+  of them. Repeats within one event are there on purpose, and two settings of
   `ds_run()` say how many:
   - `conmed_repeat_prob` (default 0.1) is the chance that the first medication
     of a treated event is given a second time, starting 1 to 7 days after the
