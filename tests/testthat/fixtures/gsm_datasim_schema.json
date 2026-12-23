@@ -1,5 +1,5 @@
 {
-  "note": "Schema facts of the raw tables gsm.datasim writes, derived from gsm.datasim 2.2.0.9000 at commit 284398e of its dev branch (Apache License). Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default participants, sites, snapshots and interval, every raw domain of get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 to 20 (set.seed before each study), every snapshot. Types are R classes. 'missing' is true when any value is NA in any snapshot or seed. A character or logical column is coded (values listed, the union over every snapshot and seed) when it is not a key, a date or a free-text column ( pi_first_name, pi_last_name, city, state, subjectname, ietest, lbtstnam, mdrpt_nsv, mdrsoc_nsv ), its table has more than one row in a snapshot (the values of a one-row study table are single draws, not a value set), and it has at most 12 distinct non-missing values or is one of Raw_IE.ietestcd, Raw_SUBJ.drv_premature_discontinuation_reason . 'references' names the column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of a column named studyid, study_id, protocol, project, subjid, subjectid, subjectenrollmentnumber, subjectname, invid, site_id, edc_site_id in every snapshot; 'key' marks a column so referenced. No data rows.",
+  "note": "Schema facts of the raw tables gsm.datasim writes, derived from gsm.datasim 2.2.0.9000 at commit 284398e of its dev branch (Apache License). Made by tools/gsm-schema-build.R: create_longitudinal_study() with its default participants, sites, snapshots and interval, every raw domain of get_domain_registry() plus STUDY, SITE, SUBJ and ENROLL, seeds 1 to 20 (set.seed before each study), every snapshot. Types are R classes. 'missing' is true when any value is NA in any snapshot or seed. A character or logical column is coded (values listed, the union over every snapshot and seed) when it is not a key, a date or a free-text column ( pi_first_name, pi_last_name, city, state, subjectname, ietest, lbtstnam, mdrpt_nsv, mdrsoc_nsv ), its table has more than one row in a snapshot (the values of a one-row study table are single draws, not a value set), and it has at most 12 distinct non-missing values or is one of Raw_IE.ietestcd, Raw_SUBJ.drv_premature_discontinuation_reason . 'references' names the column of Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of a column named studyid, study_id, protocol, project, subjid, subjectid, subjectenrollmentnumber, subjectname, invid, site_id, edc_site_id in every snapshot; 'key' marks a column so referenced. No data rows. 'not_compared' gives the reason for each column whose values are not listed (a key, a reference to a key, a date, a number, or text that is not coded).",
   "reference": {
     "package": "gsm.datasim",
     "version": "2.2.0.9000",
@@ -119,7 +119,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -129,7 +130,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "aeser",
@@ -146,19 +148,22 @@
           "name": "mdrpt_nsv",
           "position": 4,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "mdrsoc_nsv",
           "position": 5,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "aetoxgr",
           "position": 6,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "aeongo",
@@ -224,7 +229,8 @@
           "type": "POSIXct",
           "missing": false,
           "tz": "UTC",
-          "format": "POSIXct"
+          "format": "POSIXct",
+          "not_compared": "date"
         },
         {
           "name": "drv_sae_late_flag",
@@ -242,14 +248,16 @@
           "position": 14,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "aeen_dt",
           "position": 15,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         }
       ]
     },
@@ -267,7 +275,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -277,7 +286,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "cmtrt",
@@ -295,7 +305,8 @@
           "position": 4,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         }
       ]
     },
@@ -313,13 +324,15 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "active_protocol_count",
           "position": 2,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         }
       ]
     },
@@ -337,7 +350,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -347,14 +361,16 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "scan_dt",
           "position": 3,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         }
       ]
     },
@@ -372,7 +388,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -382,14 +399,16 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "cons_dt",
           "position": 3,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "constype",
@@ -427,20 +446,23 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "n_changes",
           "position": 2,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "visit_date",
           "position": 3,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "form",
@@ -463,7 +485,8 @@
           "name": "field",
           "position": 5,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, more than 12 values"
         },
         {
           "name": "subjectname",
@@ -473,7 +496,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subject_nsv"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "visnam",
@@ -508,20 +532,23 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "data_entry_lag",
           "position": 2,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "visit_date",
           "position": 3,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "form",
@@ -548,7 +575,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subject_nsv"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "visnam",
@@ -583,7 +611,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -593,14 +622,16 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "death_dt",
           "position": 3,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "deathcls",
@@ -632,14 +663,16 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "enroll_dt",
           "position": 2,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "sfreas",
@@ -664,7 +697,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "invid",
@@ -674,7 +708,8 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "country",
@@ -703,7 +738,8 @@
           "name": "subjectid",
           "position": 8,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, more than 12 values"
         }
       ]
     },
@@ -721,7 +757,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -731,7 +768,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "tiver",
@@ -776,7 +814,8 @@
           "name": "ietest",
           "position": 5,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "ieorres",
@@ -816,7 +855,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "toxgrg_nsv",
@@ -838,19 +878,22 @@
           "position": 3,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "lbtstnam",
           "position": 4,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "rptresn",
           "position": 5,
           "type": "numeric",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "battrnam",
@@ -871,7 +914,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "visnam",
@@ -906,7 +950,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "foldername",
@@ -940,14 +985,16 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "rs_dt",
           "position": 5,
           "type": "character",
           "missing": false,
-          "format": "%Y-%m-%d"
+          "format": "%Y-%m-%d",
+          "not_compared": "date"
         }
       ]
     },
@@ -965,7 +1012,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjectenrollmentnumber",
@@ -975,7 +1023,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "deemedimportant",
@@ -1019,7 +1068,8 @@
           "type": "POSIXct",
           "missing": false,
           "tz": "UTC",
-          "format": "POSIXct"
+          "format": "POSIXct",
+          "not_compared": "date"
         }
       ]
     },
@@ -1037,7 +1087,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "pktpt",
@@ -1072,7 +1123,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "foldername",
@@ -1096,7 +1148,8 @@
           "position": 6,
           "type": "character",
           "missing": false,
-          "format": "%Y-%m-%d"
+          "format": "%Y-%m-%d",
+          "not_compared": "date"
         }
       ]
     },
@@ -1114,7 +1167,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "querystatus",
@@ -1132,14 +1186,16 @@
           "name": "queryage",
           "position": 3,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "created",
           "position": 4,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "subjectname",
@@ -1149,7 +1205,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subject_nsv"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "visnam",
@@ -1184,14 +1241,16 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "rgmn_dt",
           "position": 2,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "status",
@@ -1211,7 +1270,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "invid",
@@ -1221,7 +1281,8 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "country",
@@ -1251,7 +1312,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "subjid",
@@ -1261,7 +1323,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "sdrgyn",
@@ -1279,7 +1342,8 @@
           "position": 4,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "mincreated_dts",
@@ -1287,7 +1351,8 @@
           "type": "POSIXct",
           "missing": false,
           "tz": "UTC",
-          "format": "POSIXct"
+          "format": "POSIXct",
+          "not_compared": "date"
         }
       ]
     },
@@ -1305,7 +1370,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "site_id",
@@ -1315,13 +1381,15 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "pending_sdr_visit_count",
           "position": 3,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "upcoming_imv_flag",
@@ -1339,14 +1407,16 @@
           "position": 5,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "as_of_date",
           "position": 6,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         }
       ]
     },
@@ -1364,26 +1434,30 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "pi_number",
           "position": 2,
           "type": "character",
           "missing": false,
-          "key": true
+          "key": true,
+          "not_compared": "key"
         },
         {
           "name": "pi_first_name",
           "position": 3,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "pi_last_name",
           "position": 4,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "site_status",
@@ -1402,19 +1476,22 @@
           "position": 6,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "city",
           "position": 7,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "state",
           "position": 8,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "free text"
         },
         {
           "name": "country",
@@ -1444,7 +1521,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "compyn",
@@ -1477,7 +1555,8 @@
           "type": "POSIXct",
           "missing": false,
           "tz": "UTC",
-          "format": "POSIXct"
+          "format": "POSIXct",
+          "not_compared": "date"
         },
         {
           "name": "subjid",
@@ -1487,7 +1566,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "invid",
@@ -1497,7 +1577,8 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         }
       ]
     },
@@ -1512,96 +1593,111 @@
           "position": 1,
           "type": "character",
           "missing": false,
-          "key": true
+          "key": true,
+          "not_compared": "key"
         },
         {
           "name": "nickname",
           "position": 2,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         },
         {
           "name": "protocol_title",
           "position": 3,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         },
         {
           "name": "status",
           "position": 4,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         },
         {
           "name": "num_plan_site",
           "position": 5,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "num_plan_subj",
           "position": 6,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "act_fpfv",
           "position": 7,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "est_fpfv",
           "position": 8,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "est_lplv",
           "position": 9,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "est_lpfv",
           "position": 10,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "db_lock_dt",
           "position": 11,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "therapeutic_area",
           "position": 12,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         },
         {
           "name": "protocol_indication",
           "position": 13,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         },
         {
           "name": "phase",
           "position": 14,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         },
         {
           "name": "product",
           "position": 15,
           "type": "character",
-          "missing": false
+          "missing": false,
+          "not_compared": "text, one row per study"
         }
       ]
     },
@@ -1619,7 +1715,8 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "drv_study_disposition",
@@ -1642,7 +1739,8 @@
           "position": 3,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_ip_dosed",
@@ -1660,19 +1758,22 @@
           "position": 5,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_enrl_first_dose_days",
           "position": 6,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "drv_days_lapsed_since_enrl",
           "position": 7,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "drv_ip_nonstarter_status",
@@ -1703,7 +1804,8 @@
           "position": 10,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_premature_discontinuation_reason",
@@ -1756,7 +1858,8 @@
           "name": "drv_days_lapsed_enrl_discontinuation",
           "position": 12,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "drv_drg_completion",
@@ -1775,7 +1878,8 @@
           "name": "drv_days_lapsed_enrl_death",
           "position": 14,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "drv_premature_death_status",
@@ -1816,58 +1920,67 @@
           "position": 18,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_withdrawn_dt",
           "position": 19,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_death_dt",
           "position": 20,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_ae_death_dt",
           "position": 21,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "drv_time_on_study",
           "position": 22,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "drv_time_on_treatment",
           "position": 23,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "drv_sae_exposure_period",
           "position": 24,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "rbqm_flags",
           "position": 25,
           "type": "character",
-          "missing": true
+          "missing": true,
+          "not_compared": "text, never filled"
         },
         {
           "name": "agerep",
           "position": 26,
           "type": "integer",
-          "missing": false
+          "missing": false,
+          "not_compared": "number"
         },
         {
           "name": "sex",
@@ -1899,7 +2012,8 @@
           "type": "POSIXct",
           "missing": false,
           "tz": "UTC",
-          "format": "POSIXct"
+          "format": "POSIXct",
+          "not_compared": "date"
         },
         {
           "name": "invid",
@@ -1909,7 +2023,8 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "country",
@@ -1928,14 +2043,16 @@
           "position": 32,
           "type": "character",
           "missing": false,
-          "key": true
+          "key": true,
+          "not_compared": "key"
         },
         {
           "name": "subject_nsv",
           "position": 33,
           "type": "character",
           "missing": false,
-          "key": true
+          "key": true,
+          "not_compared": "key"
         },
         {
           "name": "enrollyn",
@@ -1953,33 +2070,38 @@
           "position": 35,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "timeonstudy",
           "position": 36,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "firstparticipantdate",
           "position": 37,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "firstdosedate",
           "position": 38,
           "type": "Date",
           "missing": true,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "timeontreatment",
           "position": 39,
           "type": "integer",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         }
       ]
     },
@@ -1997,14 +2119,16 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "visit_dt",
           "position": 2,
           "type": "character",
           "missing": false,
-          "format": "%Y-%m-%d"
+          "format": "%Y-%m-%d",
+          "not_compared": "date"
         },
         {
           "name": "foldername",
@@ -2048,7 +2172,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "invid",
@@ -2058,7 +2183,8 @@
           "references": {
             "table": "Raw_SITE",
             "column": "pi_number"
-          }
+          },
+          "not_compared": "reference to a key"
         }
       ]
     },
@@ -2076,14 +2202,16 @@
           "references": {
             "table": "Raw_STUDY",
             "column": "protocol_number"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "vs_dt",
           "position": 2,
           "type": "Date",
           "missing": false,
-          "format": "Date"
+          "format": "Date",
+          "not_compared": "date"
         },
         {
           "name": "vsperf_std",
@@ -2100,49 +2228,57 @@
           "name": "weight",
           "position": 4,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "height",
           "position": 5,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "sysbp",
           "position": 6,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "diabp",
           "position": 7,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "pulse",
           "position": 8,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "temp",
           "position": 9,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "resp",
           "position": 10,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "bsaentry",
           "position": 11,
           "type": "numeric",
-          "missing": true
+          "missing": true,
+          "not_compared": "number"
         },
         {
           "name": "subjid",
@@ -2152,7 +2288,8 @@
           "references": {
             "table": "Raw_SUBJ",
             "column": "subjid"
-          }
+          },
+          "not_compared": "reference to a key"
         },
         {
           "name": "foldername",

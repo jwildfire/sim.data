@@ -41,14 +41,22 @@
 # Needs gsm.datasim (and its dependencies) installed. Not run in CI.
 #
 #   Rscript tools/gsm-schema-build.R [output.json]
+#
+# Columns whose values are not compared: every column that is not coded gets
+# not_compared, the reason (see not_compared_reason below), so that the check
+# can list them. To write only these marks into the existing fixture, without
+# gsm.datasim and without any new study:
+#
+#   Rscript tools/gsm-schema-build.R --mark
 
 Sys.setenv(TZ = "UTC")
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-suppressMessages(library(gsm.datasim))
 
 `%||%` <- function(a, b) if (is.null(a) || (length(a) == 1 && (is.na(a) || !nzchar(a)))) b else a
 
 args <- commandArgs(trailingOnly = TRUE)
+mark_only <- "--mark" %in% args
+args <- setdiff(args, "--mark")
 out_path <- if (length(args)) args[[1]] else
   file.path("tests", "testthat", "fixtures", "gsm_datasim_schema.json")
 
@@ -69,6 +77,45 @@ free_text <- c(
 # criterion codes, and the reasons for premature discontinuation (single
 # reasons and their combinations).
 coded_always <- c("Raw_IE.ietestcd", "Raw_SUBJ.drv_premature_discontinuation_reason")
+
+# Why the values of a column are not compared. filled: whether it ever holds a
+# value.
+not_compared_reason <- function(entry, one_row, filled = TRUE) {
+  if (isTRUE(entry$coded)) return(NULL)
+  if (isTRUE(entry$key)) return("key")
+  if (!is.null(entry$references)) return("reference to a key")
+  if (!is.null(entry$format)) return("date")
+  if (all(unlist(entry$type) %in% c("integer", "numeric"))) return("number")
+  if (one_row) return("text, one row per study")
+  if (entry$name %in% free_text) return("free text")
+  if (!filled) return("text, never filled")
+  paste("text, more than", max_coded, "values")
+}
+not_compared_note <- paste(
+  "'not_compared' gives the reason for each column whose values are not listed",
+  "(a key, a reference to a key, a date, a number, or text that is not coded)."
+)
+
+if (mark_only) {
+  # Without gsm.datasim, whether a column is ever filled cannot be worked out
+  # here: this one was blank in all twenty studies when the fixture was built
+  # (gsm.datasim fills it only for duplicate screening ids).
+  never_filled <- "Raw_SUBJ.rbqm_flags"
+  schema <- jsonlite::read_json(out_path, simplifyVector = FALSE)
+  if (!grepl("'not_compared'", schema$note, fixed = TRUE)) schema$note <- paste(schema$note, not_compared_note)
+  for (tb in names(schema$tables)) {
+    one_row <- isTRUE(schema$tables[[tb]]$one_row_per_study)
+    schema$tables[[tb]]$columns <- lapply(schema$tables[[tb]]$columns, function(entry) {
+      entry$not_compared <- not_compared_reason(entry, one_row, !paste(tb, entry$name, sep = ".") %in% never_filled)
+      entry
+    })
+  }
+  jsonlite::write_json(schema, out_path, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")
+  cat("Marked", out_path, "\n")
+  quit(status = 0)
+}
+
+suppressMessages(library(gsm.datasim))
 fm <- formals(gsm.datasim::create_longitudinal_study)
 design <- list(
   participants = eval(fm$participants),
@@ -256,6 +303,7 @@ for (tb in tables) {
       entry$coded <- TRUE
       entry$values <- as.list(distinct)
     }
+    entry$not_compared <- not_compared_reason(entry, inf$max_rows <= 1, length(distinct) > 0)
     cols_out[[i]] <- entry
   }
   schema[[tb]] <- list(
@@ -286,7 +334,7 @@ note <- paste(
   paste(coded_always, collapse = ", "), ". 'references' names the column of",
   "Raw_STUDY, Raw_SITE or Raw_SUBJ whose values hold every value of a column named",
   paste(key_columns, collapse = ", "), "in every snapshot; 'key' marks a column so",
-  "referenced. No data rows."
+  "referenced. No data rows.", not_compared_note
 )
 
 out <- list(
