@@ -17,9 +17,9 @@ export const TREE_TITLE = "sim.data: one study as a tree of workflows";
 // chip sits in the row of the workflow that calls its leaf.
 const ROW_HINTS = [
   { boxes: [["study", "c0"]], chips: ["raw_study"] },
-  { boxes: [["site", "c1"]], chips: ["raw_site", "site_profile"] },
+  { boxes: [["site", "c1"]], chips: ["raw_site"] },
   { boxes: [["participant", "c2"]], chips: [], after: 20 },
-  { boxes: [["participant_record", "c2"]], chips: ["raw_subj", "liver_course"] },
+  { boxes: [["participant_record", "c2"]], chips: ["raw_subj"] },
   { boxes: [["screening", "e1"]], chips: ["raw_ie", "raw_baseline"] },
   { boxes: [["enrollment", "e1"]], chips: ["raw_enroll", "raw_randomization"] },
   { boxes: [["deviations", "e1"]], chips: ["raw_pd"] },
@@ -316,7 +316,8 @@ function decompose(list, problems) {
 // its row; a repeated call whose "×N" label finds no free stretch of line asks
 // for a path of its own. The layout is then run again with that. Today's graph
 // needs neither.
-export function layoutWorkflowTree(graph) {
+export function layoutWorkflowTree(whole) {
+  const graph = treeGraph(whole);
   const room = { above: new Set(), below: new Set(), ownPath: new Set() };
   let L = layoutOnce(graph, room);
   for (let k = 0; k < 6 && (L.needRoom.length || L.needPath.length); k++) {
@@ -334,6 +335,15 @@ export function layoutWorkflowTree(graph) {
 }
 
 const loopLabelOf = (e) => (e.step === "requery" ? "re-query" : String(e.step || "calls itself").replace(/_/g, " "));
+
+// The graph without the leaves whose table is kept with the run (run_only),
+// and without the calls to them: such a table is no raw table of the study.
+export function treeGraph(graph) {
+  const nodes = graph && Array.isArray(graph.nodes) ? graph.nodes : [];
+  const edges = graph && Array.isArray(graph.edges) ? graph.edges : [];
+  const out = new Set(nodes.filter((n) => n && n.table && n.table.run_only).map((n) => n.id));
+  return out.size ? { ...graph, nodes: nodes.filter((n) => !n || !out.has(n.id)), edges: edges.filter((e) => !out.has(e.from) && !out.has(e.to)) } : graph;
+}
 
 function layoutOnce(graph, room) {
   const problems = [];

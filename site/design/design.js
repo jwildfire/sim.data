@@ -485,7 +485,7 @@ function detailView() {
   d.appendChild(facts);
 
   if (n.table && arr(n.table.columns).length) {
-    d.appendChild(el("h4", { text: `Table ${n.table.name}` + (n.table.gsm ? `, returned as ${n.table.gsm}` : "") }));
+    d.appendChild(el("h4", { text: `Table ${n.table.name}` + (n.table.gsm ? `, returned as ${n.table.gsm}` : n.table.run_only ? ", kept with the run" : "") }));
     const t = el("table", { class: "cols" });
     t.appendChild(el("thead", null, el("tr", null, el("th", { text: "Column" }), el("th", { text: "Type" }), el("th", { text: "Name in snapshots" }), el("th", { text: "Note" }))));
     const tb = el("tbody");
@@ -494,13 +494,15 @@ function detailView() {
         el("tr", null,
           el("td", null, code(c.name)),
           el("td", { text: c.type || "" }),
-          el("td", null, c.internal ? "" : code(c.gsm || c.name)),
+          el("td", null, c.internal || n.table.run_only ? "" : code(c.gsm || c.name)),
           el("td", { text: c.internal ? "internal, left out of snapshots" : "" })),
       );
     }
     t.appendChild(tb);
     d.appendChild(el("div", { class: "table-wrap" }, t));
-    d.appendChild(el("p", { class: "hint", text: "The engine adds event_id and entered_dt to every table." }));
+    d.appendChild(el("p", { class: "hint", text: n.table.run_only
+      ? "This table is kept with the run and is in no snapshot. The engine adds event_id to it."
+      : "The engine adds event_id and entered_dt to every table." }));
   }
 
   d.appendChild(el("h4", { text: `Steps (${n.steps.length})` }));
@@ -534,31 +536,42 @@ function tablesView() {
   const root = document.getElementById("tables-app");
   if (!root) return;
   root.replaceChildren();
-  const leaves = [...model.nodes.values()]
+  const all = [...model.nodes.values()]
     .filter((n) => n.table && n.table.name)
     .sort((a, b) => model.order.get(a.id) - model.order.get(b.id));
   const snapFor = new Map();
   for (const n of model.nodes.values()) for (const v of n.creates) snapFor.set(v, n.id);
-  root.appendChild(el("h3", { text: `Output tables (${leaves.length})` }));
-  const ul = el("ul", { class: "tbl-list" });
-  for (const n of leaves) {
-    const t = n.table;
-    const li = el("li", { id: "table-" + t.name });
-    li.appendChild(el("h3", null, t.name, " ", t.gsm ? el("span", { class: "sub", text: `returned as ${t.gsm}` }) : null));
-    // Internal columns are kept out of the output, so they are counted apart.
-    const cols = arr(t.columns);
-    const internal = cols.filter((c) => c.internal).length;
-    const colText =
-      `${cols.length - internal} columns` +
-      (internal ? ` (and ${internal} internal, kept out of snapshots)` : "") +
-      ", appended by ";
-    li.appendChild(el("p", null, colText, wfLink(n.id), "."));
-    li.appendChild(chainList(chainTo(model, n.id)));
-    const snap = snapFor.get("out_" + t.name);
-    if (snap) li.appendChild(el("p", null, "Its snapshot view is reshaped for the date by ", wfLink(snap), "."));
-    ul.appendChild(li);
+  // One list of tables: those of the study, then those kept with the run.
+  const list = (leaves) => {
+    const ul = el("ul", { class: "tbl-list" });
+    for (const n of leaves) {
+      const t = n.table;
+      const li = el("li", { id: "table-" + t.name });
+      li.appendChild(el("h3", null, t.name, " ", t.gsm ? el("span", { class: "sub", text: `returned as ${t.gsm}` }) : null));
+      // Internal columns are kept out of the output, so they are counted apart.
+      const cols = arr(t.columns);
+      const internal = cols.filter((c) => c.internal).length;
+      const colText =
+        `${cols.length - internal} columns` +
+        (internal ? ` (and ${internal} internal, kept out of snapshots)` : "") +
+        ", appended by ";
+      li.appendChild(el("p", null, colText, wfLink(n.id), "."));
+      li.appendChild(chainList(chainTo(model, n.id)));
+      const snap = snapFor.get("out_" + t.name);
+      if (snap) li.appendChild(el("p", null, "Its snapshot view is reshaped for the date by ", wfLink(snap), "."));
+      ul.appendChild(li);
+    }
+    return ul;
+  };
+  const study = all.filter((n) => !n.table.run_only);
+  const kept = all.filter((n) => n.table.run_only);
+  root.appendChild(el("h3", { text: `Output tables (${study.length})` }));
+  root.appendChild(list(study));
+  if (kept.length) {
+    root.appendChild(el("h3", { text: `Tables kept with the run (${kept.length})` }));
+    root.appendChild(el("p", { text: "They say how the study was made, such as which sites were made to differ. They are not data of the study, and no snapshot has them." }));
+    root.appendChild(list(kept));
   }
-  root.appendChild(ul);
   root.appendChild(el("h3", { text: `Reference tables (${model.reference.length})` }));
   const ur = el("ul", { class: "tbl-list" });
   for (const r of model.reference) {
@@ -579,9 +592,10 @@ function examples() {
   const counts = document.getElementById("design-counts");
   if (counts) {
     const parts = model.levels.map((l) => `${[...model.nodes.values()].filter((n) => n.level === l).length} ${l}`);
-    const tables = [...model.nodes.values()].filter((n) => n.table).length;
+    const tables = [...model.nodes.values()].filter((n) => n.table && !n.table.run_only).length;
+    const kept = [...model.nodes.values()].filter((n) => n.table && n.table.run_only).length;
     counts.className = "";
-    counts.textContent = `Today there are ${model.nodes.size} workflows (${parts.join(", ")}), writing ${tables} output tables, with ${model.reference.length} reference tables.`;
+    counts.textContent = `Today there are ${model.nodes.size} workflows (${parts.join(", ")}), writing ${tables} output tables${kept ? ` and ${kept} kept with the run` : ""}, with ${model.reference.length} reference tables.`;
   }
 
   const sqlBox = document.getElementById("example-sql");

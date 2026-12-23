@@ -7,7 +7,8 @@
 #' @return A list with
 #'   * `nodes`: one entry per workflow: `id`, `level`, `description`,
 #'     `reads`, `appends`, `creates`, `calls` (the ids), `table` (for a leaf:
-#'     its name, gsm name and columns), `steps` (each step's `name` (its
+#'     its name, gsm name, whether it is kept with the run and in no snapshot
+#'     (`run_only`), and columns), `steps` (each step's `name` (its
 #'     output), `kind` (`Sql` or `Call`), `when`, and for an Sql step its
 #'     `sql`, for a Call step its parameters) and `yaml` (the file text);
 #'   * `edges`: one entry per Call step: `from`, `to`, `step` and the Call
@@ -44,6 +45,7 @@ ds_graph <- function(workflows = ds_workflows()) {
       table = if (is.null(w$table)) NULL else list(
         name = w$table$name,
         gsm = w$table$gsm %||% NA_character_,
+        run_only = isTRUE(w$table$run_only),
         columns = lapply(w$table$columns, function(c) {
           list(
             name = c$name, type = c$type, gsm = c$gsm %||% NA_character_,

@@ -5,7 +5,10 @@
 - Some workflows run on their own with `ds_run_workflow()` need new event
   columns: `site`, `participant`, `participant_record`, `adverse_events` and
   `adverse_event` need `ae_factor`; `site`, `participant`, `participant_record`,
-  `deviations` and `raw_pd` need `pd_factor` and `pd_last_dt`.
+  `deviations` and `raw_pd` need `pd_factor` and `pd_last_dt`; all of these but
+  `raw_pd` need `lag_factor`, for deviations. `adverse_event` also needs
+  `sae_late_prob`: it now draws `entry_lag` and `sae_entry_lag` itself, and does
+  not use values its events carry.
 
 ## Unusual sites and planted signals
 

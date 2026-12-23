@@ -256,12 +256,13 @@ const run = await runStudy(db, engine, {
 | `lab_factor` | 0 to 100 | fewer results of grade 3 or higher | more of them (up to all) |
 | `lag_factor` | 0 to 10 | forms entered sooner | forms entered later |
 
-- `pd_last_day` is the last study day on which `pd_factor` holds; day 1 is the
-  first day of the study. Without it the factor holds throughout.
+- `pd_last_day` (1 to 36500) is the last study day on which `pd_factor` holds;
+  day 1 is the first day of the study. Without it the factor holds throughout.
 - An event a site does not write down still happened. It stays in the run's
-  tables with no entry date: `ds_table(run, "raw_ae")` has it, with `entered_dt`
-  empty, and so are its medications; it has no form. No snapshot shows any of
-  them, since a snapshot is what was entered. A death and the event that caused
+  tables with no entry date: `ds_table(run, "raw_ae")` has it with an empty
+  `entered_dt`. Its medications are kept in `raw_conmeds` the same way, and it
+  has no data entry form. No snapshot shows any of them, since a snapshot is what
+  was entered. A death and the event that caused
   it are always written down.
 - `site_profile` says how each site was made. It belongs to the run, not to the
   study: `ds_table()` reads it and no snapshot has it.
@@ -282,7 +283,9 @@ const run = await runStudy(db, engine, {
 `ae_screen_rate` is the expected number of adverse events per screened
 participant per 30 days from screening to first dose, or to the day before a
 screen failure leaves. They are mostly mild, about one in ten is serious, and
-none is related to study drug.
+none is related to study drug. They are drawn apart from the reason for a screen
+failure: a participant who fails screening for an 'Adverse event' (`sfreas`) need
+not have one on record.
 
 ### High-grade labs
 
@@ -303,12 +306,16 @@ shares. `lab_factor` multiplies it at one site.
 - Each has one adverse event related to study drug, if still on study when ALT
   passes 3 times its limit; its grade follows the peak, and it is serious at
   Hy's law levels.
+- A result the course has raised is graded by multiples of the upper limit, as
+  the event is: ALT and AST grade 2, 3 and 4 from 3, 5 and 20 times, bilirubin
+  from 1.5, 3 and 10. Every other result keeps the usual scale, by its distance
+  from the normal range, on which 2 times the limit of ALT is already grade 4.
 - The run-only table `liver_course` says who has one, with days and peaks.
 - The course is made for simulation, not taken from a source, and it does not
   depend on the arm or change whether a participant stays on treatment.
 
-It needs the three tests under the names of `lab_tests`. When no visit from
-first dose on draws one of them, as in a protocol that lists no bilirubin,
+It needs the three tests under the names of `lab_tests`. When no visit a week or
+more after first dose draws one of them, as in a protocol that lists no bilirubin,
 `run$notes` says so and the run does the rest.
 
 ```r

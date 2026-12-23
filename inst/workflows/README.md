@@ -294,7 +294,8 @@ steps:
   which differs between the two.
 - A table with `run_only: true` belongs to the run and not to the study: it says
   how something was made (`site_profile`, `liver_course`). It has no `gsm` name
-  and no `entered_dt` column, `ds_table()` reads it, and no snapshot has it. Put
+  and no `entered_dt` column, `ds_table()` reads it, and no snapshot has it; the
+  homepage tree leaves it out. Put
   the truth behind a planted signal in one, and let other workflows read it.
 - Write `INSERT INTO <table> BY NAME`: it matches columns by name, and columns left
   out are NULL. `ds_workflows()` refuses a positional insert into a declared table,
@@ -357,7 +358,8 @@ checks:
 ### Traits of sites
 
 `site_traits` is such a table, empty as shipped. `study` reads a site's row and
-puts its factors on the site's event (`ae_factor`, `pd_factor`, `pd_last_dt`),
+puts its factors on the site's event (`ae_factor`, `pd_factor`, `pd_last_dt`,
+`lag_factor`),
 or into a column that is there already (`site_lag_factor`,
 `lab_high_grade_rate`), so they reach everything below the site. To add a trait:
 

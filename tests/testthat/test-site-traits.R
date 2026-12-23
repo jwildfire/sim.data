@@ -133,6 +133,18 @@ test_that("a slow site enters everything later, and changes nothing else", {
   expect_true(all(forms(now)$data_entry_lag >= forms(was)$data_entry_lag))
   expect_gt(mean(now$data_entry_lag), 3 * mean(was$data_entry_lag))
   expect_identical(at(x, "raw_ae", 2)$aest_dt, at(plain, "raw_ae", 2)$aest_dt)
+  # Deviations found late, those on eligibility and stratification, too.
+  late <- function(d) {
+    d <- d[grepl("/pd:(eligibility|stratification)$", d$event_id), ]
+    as.integer(d$entered_dt - as.Date(d$deviationdate))
+  }
+  p <- utils::modifyList(params, list(ie_violation_rate = 1))
+  r <- lapply(c(1, 2.5), function(f) study(trait_site = 1:10, lag_factor = f, p = p))
+  on.exit(lapply(r, ds_close))
+  lag <- lapply(r, function(x) late(ds_table(x, "raw_pd")))
+  expect_gt(length(lag[[1]]), 50)
+  expect_true(all(lag[[1]] >= 7 & lag[[1]] <= 60))
+  expect_equal(lag[[2]], floor(lag[[1]] * 2.5 + 0.5))
 })
 
 high <- function(x) x$toxgrg_nsv %in% c("3", "4")
@@ -206,7 +218,8 @@ test_that("rows that cannot be used stop the run with one sentence", {
   no(trait_site = 3L, lab_factor = 101, msg = "^In site_traits, lab_factor of site 3 must be from 0 to 100\\.$")
   no(trait_site = 3L, lag_factor = 11, msg = "^In site_traits, lag_factor of site 3 must be from 0 to 10\\.$")
   no(trait_site = 3L, size = 101, msg = "^In site_traits, size of site 3 must be from 0 to 100\\.$")
-  no(trait_site = 3L, pd_factor = 2, pd_last_day = 0L, msg = "^In site_traits, pd_last_day of site 3 must be 1 or more")
+  no(trait_site = 3L, pd_factor = 2, pd_last_day = 0L, msg = "^In site_traits, pd_last_day of site 3 must be from 1 to 36500\\.$")
+  no(trait_site = 3L, pd_factor = 2, pd_last_day = 2147483647L, msg = "^In site_traits, pd_last_day of site 3 must be from 1 to 36500\\.$")
   no(trait_site = 3L, pd_last_day = 9L, msg = "needs a pd_factor to end\\.$")
   no(trait_site = 1:10, size = 0, msg = "every site has size 0")
   no(trait_site = 3L, factor = 2, msg = "^Reference table site_traits has no column named factor\\.$")

@@ -63,9 +63,17 @@ test_that("the labs show the course: up together, most down again, some at Hy's 
   late <- x$lbtstnam == tests[1] & x$lb_dt >= k$peak_dt + 56 & x$rptresn > was$rptresn[match(x$event_id, was$event_id)]
   expect_true(any(late & k$recovers) && all((x$times / k$alt_peak)[late & k$recovers] < 0.1))
   expect_gt(min((x$times / k$alt_peak)[late & !k$recovers]), 0.25)
-  # Grades follow the results.
-  expect_true(all((x$toxgrg_nsv == "0") == (x$rptresn >= x$lbnrlo & x$rptresn <= x$lbnrhi)))
-  expect_true(all(x$toxgrg_nsv[x$times >= 3] == "4"))
+  # A raised result is graded by multiples of the limit, any other as ever.
+  before <- was[match(x$event_id, was$event_id), ]
+  up <- x$rptresn > before$rptresn
+  expect_identical(x$toxgrg_nsv[!up], before$toxgrg_nsv[!up])
+  grade <- function(v, hi, cuts) as.character((v > hi) + (v >= cuts[1] * hi) + (v >= cuts[2] * hi) + (v >= cuts[3] * hi))
+  bili <- x$lbtstnam == tests[3]
+  expect_identical(x$toxgrg_nsv[up & bili], grade(x$rptresn, x$lbnrhi, c(1.5, 3, 10))[up & bili])
+  expect_identical(x$toxgrg_nsv[up & !bili], grade(x$rptresn, x$lbnrhi, c(3, 5, 20))[up & !bili])
+  expect_setequal(x$toxgrg_nsv[up & !bili], as.character(0:4))
+  # So no lab says grade 4 while the event of a course that peaks below 10 times is milder.
+  expect_false(any(x$toxgrg_nsv[up] == "4" & k$alt_peak[up] < 10))
 })
 
 test_that("each course has one related adverse event, while the participant is on study", {
@@ -104,18 +112,18 @@ test_that("labs that lack a liver test get a note, and the rest of the course", 
     ds_run(list(n_participants = 60, n_sites = 2, liver_rate = 1, ...), seed = 2, reference = ref)
   }
   no_tb <- run(labs$lbtstnam != tests[3])
-  expect_identical(no_tb$notes, "No visit from first dose on draws Total Bilirubin (with a normal range), so the liver courses of liver_rate do not show there.")
+  expect_identical(no_tb$notes, "No visit a week or more after first dose draws Total Bilirubin (with a normal range), so the liver courses of liver_rate do not show there.")
   x <- ds_table(no_tb, "raw_lb")
   expect_gt(max((x$rptresn / x$lbnrhi)[x$lbtstnam == tests[1]]), 5)
   expect_true(any(grepl("/liver_ae:", ds_table(no_tb, "raw_ae")$event_id)))
   expect_output(print(no_tb), "notes: 1")
   ds_close(no_tb)
   none <- run(!labs$lbtstnam %in% tests)
-  expect_match(none$notes, "^No visit from first dose on draws .* or .* or .*, so .* show only as adverse events\\.$")
+  expect_match(none$notes, "^No visit a week or more after first dose draws .* or .* or .*, so .* show only as adverse events\\.$")
   ds_close(none)
-  # Drawn at screening only is not enough.
-  screening <- run(TRUE, visits = data.frame(lab_visit = c("Screening", "Screening", "VISIT 2"), lab_n = c(5L, 1L, 1L)))
-  expect_match(screening$notes, "^No visit from first dose on draws Aspartate Aminotransferase or Total Bilirubin \\(")
+  # Drawn before a course can start, at screening and first dose, is not enough.
+  screening <- run(TRUE, visits = data.frame(lab_visit = c("Screening", "VISIT 1", "VISIT 1", "VISIT 2"), lab_n = c(5L, 5L, 1L, 1L)))
+  expect_match(screening$notes, "^No visit a week or more after first dose draws Aspartate Aminotransferase or Total Bilirubin \\(")
   ds_close(screening)
 })
 
@@ -128,7 +136,7 @@ test_that("a protocol's own notes come first", {
   ))
   on.exit(ds_close(r))
   expect_identical(r$notes[seq_along(small$notes)], small$notes)
-  expect_match(r$notes[length(small$notes) + 1], "^No visit from first dose on draws Alanine Aminotransferase")
+  expect_match(r$notes[length(small$notes) + 1], "^No visit a week or more after first dose draws Alanine Aminotransferase")
 })
 
 test_that("the study's Notes are checked as other SQL is", {

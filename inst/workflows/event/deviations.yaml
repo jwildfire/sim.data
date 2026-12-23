@@ -62,7 +62,7 @@ steps:
                        ELSE 'Enrolled although exclusion criterion ' || c.ietestcd || ' applied: ' END
                   || c.ietest
            FROM ie_criteria c WHERE c.crit_n = ev.ie_failed_n)
-        entry_lag: "u_int(ev.event_id, 'entry_lag', 7, 60)"
+        entry_lag: "CAST(floor(u_int(ev.event_id, 'entry_lag', 7, 60) * ev.lag_factor + 0.5) AS INTEGER)"
   - name: sim.data::Call
     output: stratification_deviation
     params:
@@ -77,4 +77,4 @@ steps:
           CASE WHEN u(ev.event_id, 'stratification_term') < 0.5
                THEN 'Randomized in the wrong stratum: stratification factor entered incorrectly'
                ELSE 'Randomized in the wrong stratum: stratification factor not checked against the source' END
-        entry_lag: "u_int(ev.event_id, 'stratification_entry_lag', 7, 60)"
+        entry_lag: "CAST(floor(u_int(ev.event_id, 'stratification_entry_lag', 7, 60) * ev.lag_factor + 0.5) AS INTEGER)"

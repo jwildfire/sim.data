@@ -20,6 +20,8 @@ meta:
     failure leaves) has one with chance ae_screen_rate / 30, times the
     site's ae_factor when that is above 1, so ae_screen_rate is the expected
     number per 30 days. Their term is one of the ae_terms with a screen_n.
+    They are drawn apart from the reason of a screen failure: one who fails
+    for an adverse event (sfreas) need not have one on record.
     With liver_rate, which is 0 unless set, that share of dosed participants
     has a liver course, drawn first (liver_course): the labs show it, and an
     adverse event related to study drug starts when ALT passes 3 times its

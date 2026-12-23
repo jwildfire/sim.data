@@ -20,8 +20,10 @@ meta:
     a record but no result: rptresn and the grade are blank. In a participant
     with a liver course (liver_course), ALT, AST and total bilirubin report
     the level of the course on the day, give or take 8%, when that is above
-    the drawn result; the grade then follows from how far it lies beyond the
-    normal range, as for a test worked out from another.
+    the drawn result. Such a result has the grade of the course's own scale,
+    in multiples of the upper limit, as the adverse event of the course has:
+    ALT and AST grade 1 above it, then 2, 3 and 4 from 3, 5 and 20 times;
+    bilirubin from 1.5, 3 and 10 times.
   Reads: [ev, lab_tests, liver_course]
   Appends: [raw_lb]
   Calls: []
@@ -54,6 +56,14 @@ steps:
           r.lb_hi AS lbnrhi,
           CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
             WHEN r.lb_from IS NULL AND r.value = r.b_value THEN r.b_grade
+            -- Lifted by a liver course.
+            WHEN r.lb_from IS NULL AND r.value <= r.lb_hi THEN 0
+            WHEN r.lb_from IS NULL AND r.lbtstnam = 'Total Bilirubin'
+              THEN CASE WHEN r.value < 1.5 * r.lb_hi THEN 1 WHEN r.value < 3 * r.lb_hi THEN 2
+                        WHEN r.value < 10 * r.lb_hi THEN 3 ELSE 4 END
+            WHEN r.lb_from IS NULL
+              THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2
+                        WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
               THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi

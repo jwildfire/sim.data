@@ -3,7 +3,9 @@
 //
 // It runs the layout (site/home/workflow-tree-layout.mjs) on site/data/graph.json
 // and fails unless:
-//  - every workflow in the graph is drawn exactly once, as a box or a chip;
+//  - every workflow in the graph is drawn exactly once, as a box or a chip, but
+//    for the leaves whose table is kept with the run (run_only), which are not
+//    drawn or counted (nor are the calls to them);
 //  - every Call edge is routed exactly once, from its caller's box to its
 //    callee's box, and every stretch of its route is drawn;
 //  - every raw table a leaf appends is shown on a chip;
@@ -45,11 +47,13 @@ const onEdge = (pt, b, tol = 0.6) => {
   return (inY && (Math.abs(x - b.x) <= tol || Math.abs(x - (b.x + b.w)) <= tol)) || (inX && (Math.abs(y - b.y) <= tol || Math.abs(y - (b.y + b.h)) <= tol));
 };
 
-function check(name, g) {
+function check(name, whole) {
   const fails = [];
   const fail = (s) => fails.push(s);
+  const kept = new Set(whole.nodes.filter((n) => n.table && n.table.run_only).map((n) => n.id));
+  const g = { ...whole, nodes: whole.nodes.filter((n) => !kept.has(n.id)), edges: whole.edges.filter((e) => !kept.has(e.from) && !kept.has(e.to)) };
   let L;
-  try { L = layoutWorkflowTree(g); } catch (err) { return [`${name}: the layout threw: ${err.message}`]; }
+  try { L = layoutWorkflowTree(whole); } catch (err) { return [`${name}: the layout threw: ${err.message}`]; }
   const W = L.width, H = L.height;
 
   for (const p of L.problems) fail(`layout problem: ${p}`);

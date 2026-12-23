@@ -54,5 +54,28 @@ test_that("their forms are filed under a visit that has taken place", {
   expect_true(all(de$visnam == "Screening"))
 })
 
+test_that("a site's ae_factor holds for them too", {
+  p <- list(n_participants = 200, n_sites = 4, ae_screen_rate = 1)
+  a <- ds_run(p, seed = 4)
+  b <- ds_run(p, seed = 4, reference = list(site_traits = data.frame(trait_site = 1:2, ae_factor = c(5, 0.3))))
+  on.exit({
+    ds_close(a)
+    ds_close(b)
+  })
+  rows <- function(r, site) {
+    x <- ds_table(r, "raw_ae")
+    x <- x[grepl(paste0("^study/site:", site, "/.*/screening_ae:"), x$event_id), ]
+    rownames(x) <- NULL
+    x
+  }
+  # Five times as many, none lost; the same ones with some not written down; no change.
+  expect_true(all(rows(a, 1)$event_id %in% rows(b, 1)$event_id))
+  expect_equal(nrow(rows(b, 1)) / nrow(rows(a, 1)), 5, tolerance = 0.3)
+  expect_false(anyNA(rows(b, 1)$entered_dt))
+  expect_identical(rows(b, 2)$event_id, rows(a, 2)$event_id)
+  expect_true(anyNA(rows(b, 2)$entered_dt) && !all(is.na(rows(b, 2)$entered_dt)))
+  for (s in 3:4) expect_identical(rows(b, s), rows(a, s))
+})
+
 ds_close(r)
 ds_close(plain)

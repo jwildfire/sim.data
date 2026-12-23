@@ -374,6 +374,7 @@ const CASES = [
       [{ trait_site: 3, ae_factor: -0.1 }], [{ trait_site: 3, pd_factor: 10.01 }], [{ trait_site: 3, lab_factor: 101 }],
       [{ trait_site: 3, lag_factor: 11 }], [{ trait_site: 4, size: 100.5 }, { trait_site: 2, size: -1 }],
       [{ trait_site: 3, pd_last_day: 9 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 0 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 9.5 }],
+      [{ trait_site: 3, pd_factor: 2, pd_last_day: 36501 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 2147483647 }],
       [{ trait_site: 3, size: "2" }], [{ trait_site: 3, zz: 1 }], Array.from({ length: 10 }, (_, i) => ({ trait_site: i + 1, size: 0 })),
     ].map((site_traits) => ({ site_traits })),
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },

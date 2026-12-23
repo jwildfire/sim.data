@@ -659,7 +659,8 @@ async function sqlStep(frame, st) {
     addTrace(frame, step, "Sql", null, s, n);
     total += n;
   }
-  if (frame.trace) run.rows += total;
+  // The rows of the study: a table kept with the run does not count.
+  if (frame.trace && !(run.engine.run_tables || []).some((t) => t.leaf === frame.workflow)) run.rows += total;
   return total;
 }
 
