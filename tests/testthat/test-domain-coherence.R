@@ -113,7 +113,7 @@ test_that("related lab results of one sample agree", {
     lb <- coherence[[nm]]$raw_lb
     wide <- function(test) {
       x <- lb[lb$lbtstnam == test, ]
-      setNames(x$lbresn, paste(x$subjid, x$visnam))
+      setNames(x$rptresn, paste(x$subjid, x$visnam))
     }
     wbc <- wide("Leukocytes")
     k <- names(wbc)

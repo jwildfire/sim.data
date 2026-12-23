@@ -6,12 +6,19 @@ meta:
     Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise
     with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event
     whose term is one kept for fatal events (the fatal adverse event of a
-    death caused by one) is grade 5, serious, and ends on the day of death.
-    An event before the first dose, or of a participant never dosed, is not
-    related to study drug; otherwise it is with chance 0.5. An event that
-    has not ended by the participant's last day on study has no end date
-    (it is still ongoing), unless the participant died, when it ends that
-    day.
+    death caused by one) is grade 5, serious, ends on the day of death, has
+    outcome Fatal and resulted in death (aesdth Yes). An event before the
+    first dose, or of a participant never dosed, is not related to study
+    drug; otherwise it is with chance 0.5 (aereldrv says the same in words).
+    An event that has not ended by the participant's last day on study is
+    still ongoing (aeongo Y): its end date is the last day it was observed,
+    the participant's last day, and its outcome is Recovering/Resolving
+    (chance 0.6) or Not Recovered/Not Resolved. An event still going on when
+    the participant died ends that day, Not Recovered/Not Resolved. An event
+    that ended is Recovered/Resolved, or Recovered/Resolved with Sequelae
+    with chance 0.05/0.1/0.2/0.3 at grade 1/2/3/4. A serious event is late
+    (drv_sae_late_flag Y) when it was entered more than one day after
+    onset, else N; blank for an event that is not serious.
   Reads: [ae_terms, ev]
   Appends: [raw_ae]
   Calls: []
@@ -27,9 +34,15 @@ table:
     - {name: aetoxgr, type: INTEGER}
     - {name: aeongo, type: VARCHAR, description: Recomputed by the snapshot for its date.}
     - {name: aerel, type: VARCHAR}
+    - {name: aeout, type: VARCHAR, description: Outcome; recomputed by the snapshot for its date.}
+    - {name: aereldrv, type: VARCHAR, description: "Relatedness to study drug in words (Yes, No), from aerel."}
+    - {name: aesdth, type: VARCHAR, description: "Resulted in death (Yes, No), from the outcome; recomputed by the snapshot."}
     - {name: mincreated_dts, type: TIMESTAMP}
+    - {name: drv_sae_late_flag, type: VARCHAR, description: "Serious event entered more than one day after onset (Y, N); blank when not serious."}
     - {name: aest_dt, type: DATE}
-    - {name: aeen_dt, type: DATE, description: Blank while the event is ongoing, and in a snapshot dated before it ends.}
+    - {name: aeen_dt, type: DATE, description: "End date; for an event still ongoing, the last day it was observed (the participant's last day, or the snapshot date)."}
+    - {name: ended_dt, type: DATE, internal: true, description: The day the event ended (resolved or the day of death); blank when still ongoing on the participant's last day.}
+    - {name: aeout_ongoing, type: VARCHAR, internal: true, description: The outcome shown while the event is ongoing.}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -37,40 +50,67 @@ steps:
       sql: |
         INSERT INTO raw_ae BY NAME
         SELECT
-          a.studyid, a.subjid,
-          CASE WHEN a.aetoxgr >= 4 THEN 'Y'
-               WHEN a.aetoxgr = 3 AND u(a.event_id, 'serious') < 0.3 THEN 'Y'
-               WHEN a.aetoxgr = 2 AND u(a.event_id, 'serious') < 0.1 THEN 'Y'
-               WHEN a.aetoxgr = 1 AND u(a.event_id, 'serious') < 0.03 THEN 'Y'
-               ELSE 'N' END AS aeser,
-          a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr, a.aeongo, a.aerel, a.mincreated_dts,
-          a.aest_dt, a.aeen_dt, a.event_id, a.entered_dt
+          a.studyid, a.subjid, a.aeser,
+          a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,
+          CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,
+          a.aerel,
+          a.aeout,
+          CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,
+          CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,
+          a.mincreated_dts,
+          CASE WHEN a.aeser = 'Y' AND a.entered_dt - a.aest_dt > 1 THEN 'Y'
+               WHEN a.aeser = 'Y' THEN 'N' END AS drv_sae_late_flag,
+          a.aest_dt,
+          coalesce(a.ended_dt, a.last_dt) AS aeen_dt,
+          a.ended_dt, a.aeout_ongoing, a.event_id, a.entered_dt
         FROM (
           SELECT
-            ev.study_id AS studyid,
-            ev.subjid,
-            t.term AS mdrpt_nsv,
-            t.soc AS mdrsoc_nsv,
-            CASE WHEN t.fatal_n IS NOT NULL THEN 5
-                 WHEN u(ev.event_id, 'grade') < 0.45 THEN 1
-                 WHEN u(ev.event_id, 'grade') < 0.75 THEN 2
-                 WHEN u(ev.event_id, 'grade') < 0.90 THEN 3
-                 ELSE 4 END AS aetoxgr,
-            CASE WHEN t.fatal_n IS NOT NULL THEN 'N'
-                 WHEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30) > ev.end_dt
-                      AND ev.end_reason <> 'death'
-                 THEN 'Y' ELSE 'N' END AS aeongo,
-            CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'
-                 WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,
-            CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,
-            ev.event_dt AS aest_dt,
-            CASE WHEN t.fatal_n IS NOT NULL THEN ev.end_dt
-                 WHEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30) <= ev.end_dt
-                   THEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30)
-                 WHEN ev.end_reason = 'death' THEN ev.end_dt
-            END AS aeen_dt,
-            ev.event_id,
-            ev.event_dt + ev.entry_lag AS entered_dt
-          FROM ev
-          JOIN ae_terms t ON t.term_n = ev.ae_term_n
+            o.*,
+            CASE WHEN o.fatal THEN 'Fatal'
+                 WHEN o.ended_dt IS NULL THEN o.aeout_ongoing
+                 WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'
+                 WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1
+                                                                WHEN 3 THEN 0.2 ELSE 0.3 END
+                   THEN 'Recovered/Resolved with Sequelae'
+                 ELSE 'Recovered/Resolved' END AS aeout
+          FROM (
+            SELECT
+              s.*,
+              CASE WHEN s.aetoxgr >= 4 THEN 'Y'
+                   WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'
+                   WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'
+                   WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'
+                   ELSE 'N' END AS aeser,
+              CASE WHEN s.fatal THEN s.last_dt
+                   WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration
+                   WHEN s.end_reason = 'death' THEN s.last_dt
+              END AS ended_dt,
+              NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,
+              CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'
+                   ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing
+            FROM (
+              SELECT
+                ev.study_id AS studyid,
+                ev.subjid,
+                t.term AS mdrpt_nsv,
+                t.soc AS mdrsoc_nsv,
+                t.fatal_n IS NOT NULL AS fatal,
+                CASE WHEN t.fatal_n IS NOT NULL THEN 5
+                     WHEN u(ev.event_id, 'grade') < 0.45 THEN 1
+                     WHEN u(ev.event_id, 'grade') < 0.75 THEN 2
+                     WHEN u(ev.event_id, 'grade') < 0.90 THEN 3
+                     ELSE 4 END AS aetoxgr,
+                CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'
+                     WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,
+                CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,
+                ev.event_dt AS aest_dt,
+                u_int(ev.event_id, 'duration', 1, 30) AS duration,
+                ev.end_dt AS last_dt,
+                ev.end_reason,
+                ev.event_id,
+                ev.event_dt + ev.entry_lag AS entered_dt
+              FROM ev
+              JOIN ae_terms t ON t.term_n = ev.ae_term_n
+            ) s
+          ) o
         ) a

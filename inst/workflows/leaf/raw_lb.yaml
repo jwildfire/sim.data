@@ -20,16 +20,16 @@ table:
   gsm: Raw_LB
   columns:
     - {name: studyid, type: VARCHAR}
+    - {name: toxgrg_nsv, type: VARCHAR}
+    - {name: lb_dt, type: DATE}
+    - {name: lbtstnam, type: VARCHAR}
+    - {name: rptresn, type: DOUBLE, description: "The reported numeric result, in the unit lbresu."}
+    - {name: battrnam, type: VARCHAR}
     - {name: subjid, type: VARCHAR}
     - {name: visnam, type: VARCHAR}
-    - {name: lb_dt, type: DATE}
-    - {name: battrnam, type: VARCHAR}
-    - {name: lbtstnam, type: VARCHAR}
-    - {name: lbresn, type: DOUBLE}
-    - {name: lbresu, type: VARCHAR}
-    - {name: lbnrlo, type: DOUBLE}
-    - {name: lbnrhi, type: DOUBLE}
-    - {name: toxgrg_nsv, type: VARCHAR}
+    - {name: lbresu, type: VARCHAR, internal: true, description: Unit of the result (kept for checks; not a gsm.datasim column).}
+    - {name: lbnrlo, type: DOUBLE, internal: true, description: Low end of the normal range (kept for checks; not a gsm.datasim column).}
+    - {name: lbnrhi, type: DOUBLE, internal: true, description: High end of the normal range (kept for checks; not a gsm.datasim column).}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -38,7 +38,7 @@ steps:
         INSERT INTO raw_lb BY NAME
         SELECT
           r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,
-          r.value AS lbresn,
+          r.value AS rptresn,
           r.lb_unit AS lbresu,
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,

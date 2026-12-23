@@ -70,6 +70,17 @@ subjid_of <- function(w, t) {
 
 raw_tables <- names(subject_col)
 
+# A date column as a Date: a timestamp's day, or a text date YYYY-MM-DD (as
+# gsm.datasim writes some dates, Raw_PK pkdat). Other columns as they are.
+as_date_col <- function(v) {
+  if (inherits(v, "POSIXct")) return(as.Date(v))
+  if (is.character(v) && any(!is.na(v)) &&
+      all(is.na(v) | grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", v))) {
+    return(as.Date(v, format = "%Y-%m-%d"))
+  }
+  v
+}
+
 test_that("every table names known participants and sites", {
   for (nm in names(whole)) {
     w <- whole[[nm]]
@@ -110,8 +121,7 @@ test_that("rows are entered on or after their event, and none is dated before th
       expect_true(all(x$entered_dt >= dt), info = paste(nm, t))
       expect_true(all(dt >= w$.start), info = paste(nm, t))
       for (col in names(x)) {
-        v <- x[[col]]
-        if (inherits(v, "POSIXct")) v <- as.Date(v)
+        v <- as_date_col(x[[col]])
         if (!inherits(v, "Date")) next
         expect_true(all(v[!is.na(v)] >= w$.start), info = paste(nm, t, col))
       }
@@ -133,8 +143,8 @@ test_that("nothing happens after a participant's last day", {
       end <- subj$end_dt[match(subjid_of(w, t), subj$subjid)]
       col <- activity_col[[t]]
       if (!is.null(col)) {
-        v <- x[[col]]
-        if (inherits(v, "POSIXct")) v <- as.Date(v)
+        v <- as_date_col(x[[col]])
+        expect_true(inherits(v, "Date"), info = paste(nm, t, col))
         expect_true(all(v <= end), info = paste(nm, t, col))
       }
       if (!t %in% entry_tables) {

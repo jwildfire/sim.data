@@ -232,10 +232,11 @@ run seed, an id and a draw name:
   (cap them with `least(ev.end_dt, ...)`), or filter with `where: ev.event_dt <= ev.end_dt`
   in the callee or a later Call (a `where` does not see the `event_dt` that its own
   Call sets in `with`). Nothing is undone later.
-- Start dates stay inside the time on study, and so do end dates: an adverse
-  event or medication that would end after the participant's last day has no
-  end date (it is still ongoing), except for a participant who died, whose
-  events end on the day of death.
+- Start dates stay inside the time on study, and so do end dates: a
+  medication that would end after the participant's last day has no end date
+  (it is still ongoing); an adverse event that would has `aeongo` Y and the
+  participant's last day as its end date (the last day it was observed).
+  A participant who died has every event end on the day of death.
 - Screening ends by the end of enrollment, and the first dose comes by the end of the
   study (`participant` caps both), so a short study never enrolls or doses anyone
   after it ends.
@@ -314,7 +315,7 @@ gets its own snapshot workflow that replaces its view, for example:
 
 ```sql
 CREATE OR REPLACE TEMP VIEW out_raw_ae AS
-SELECT a.* REPLACE (CASE WHEN a.aeen_dt IS NULL OR a.aeen_dt > ev.as_of THEN 'Y' ELSE 'N' END AS aeongo)
+SELECT a.* REPLACE (CASE WHEN a.ended_dt <= ev.as_of THEN 'N' ELSE 'Y' END AS aeongo)
 FROM raw_ae a
 CROSS JOIN ev
 WHERE a.entered_dt <= ev.as_of

@@ -2,8 +2,11 @@
 # kept list of those columns (domain, column, type) in
 # fixtures/gsm_raw_columns.csv is taken from the mapping specifications of
 # gsm.mapping 1.1.6 (see NOTICE), except the derived Raw_SUBJ columns (drv_
-# and rbqm_flags), taken from the SUBJ specification of gsm.mapping's dev
-# branch (1.3.0.9000). This test reads only that file; the local
+# and rbqm_flags), Raw_LB's lbtstnam and rptresn, and Raw_AE's aeout, aereldrv,
+# aesdth and drv_sae_late_flag, taken from the SUBJ, LB and AE specifications
+# of gsm.mapping's dev branch (1.3.0.9000). A kept type Date is met by a Date
+# or by text dates YYYY-MM-DD, which workr parses to a Date by the
+# specification (gsm.datasim writes Raw_PK pkdat as text). This test reads only that file; the local
 # script tools/gsm-mapping-check.R compares it with an installed gsm.mapping
 # and runs the mapping workflows themselves.
 
@@ -39,7 +42,11 @@ test_that("snapshot tables have the kept raw columns and types", {
     if (!col %in% names(df) || is.na(type)) next
     x <- df[[col]]
     ok <- switch(type,
-      Date = inherits(x, "Date"),
+      # A Date may also be text YYYY-MM-DD, as gsm.datasim writes some dates
+      # (Raw_PK pkdat); workr's RunQuery parses it to a Date by the spec.
+      Date = inherits(x, "Date") ||
+        (is.character(x) && all(is.na(x) | (grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", x) &
+                                             !is.na(as.Date(x, format = "%Y-%m-%d"))))),
       timestamp = inherits(x, "POSIXct"),
       integer = is.integer(x),
       numeric = is.numeric(x),

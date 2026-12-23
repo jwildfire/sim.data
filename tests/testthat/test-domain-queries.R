@@ -64,6 +64,27 @@ test_that("data changes and queries belong to entered forms; screen failures hav
   expect_true(all(datachg$n_changes[datachg$entered_dt > study_end] == 0))
 })
 
+test_that("an adverse event form is filed under the latest visit on or before onset", {
+  visit <- ds_table(run, "raw_visit")
+  plan <- ds_table(run, "visit_plan")
+  ae_forms <- dataent[dataent$form == "AE", ]
+  expect_gt(nrow(ae_forms), 0)
+  expect_true(all(ae_forms$visnam %in% plan$visnam))
+  subjid <- sub("-XXXX$", "", ae_forms$subjectname)
+  for (k in seq_len(nrow(ae_forms))) {
+    v <- visit[visit$subjid == subjid[[k]] & visit$visit_dt <= ae_forms$visit_date[[k]], ]
+    o <- order(v$visit_dt, match(v$instancename, plan$visnam), decreasing = TRUE)
+    expect_equal(ae_forms$visnam[[k]], v$instancename[o[1]], info = ae_forms$event_id[[k]])
+  }
+  # Its changes and queries carry the same visit.
+  ch <- datachg[datachg$form == "AE", ]
+  expect_equal(ch$visnam, dataent$visnam[match(parent_of(ch$event_id), dataent$event_id)])
+  aq <- query[query$form == "AE", ]
+  expect_gt(nrow(aq), 0)
+  de_id <- sub("(/query:1)+$", "", aq$event_id)
+  expect_equal(aq$visnam, dataent$visnam[match(de_id, dataent$event_id)])
+})
+
 test_that("query dates follow the entry and each other", {
   # The first query is raised after its form is entered, by the study end.
   first <- query[query$query_seq == 1, ]
@@ -100,8 +121,12 @@ test_that("query status, age and changes are worked out for the snapshot date", 
     ))
     expect_equal(q$queryage, as.integer(pmin(d, full$closed_dt) - full$created))
     expect_true(all(q$queryage >= 0))
-    expect_true(all(is.na(q$answered_dt) == (full$answered_dt > d)))
-    expect_true(all(is.na(q$closed_dt) == (full$closed_dt > d)))
+    # gsm.datasim's columns in its order; the dates behind status and age,
+    # the form and the query count are internal.
+    expect_equal(names(q), c(
+      "studyid", "querystatus", "queryage", "created", "subjectname", "visnam",
+      "event_id", "entered_dt"
+    ))
     expect_false("chg_gap" %in% names(s$Raw_DATACHG))
     ch <- s$Raw_DATACHG
     stored <- datachg$n_changes[match(ch$event_id, datachg$event_id)]

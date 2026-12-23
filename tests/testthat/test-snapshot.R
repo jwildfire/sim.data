@@ -48,9 +48,10 @@ test_that("date-dependent columns are worked out for the snapshot date", {
   expect_true(all(is.na(y$firstdosedate) | y$firstdosedate <= d))
   expect_true(all(is.na(subj$timeonstudy[subj$enrollyn == "N"])))
   ae <- s$Raw_AE
-  expect_true(all(ae$aeongo[is.na(ae$aeen_dt)] == "Y"))
-  expect_true(all(ae$aeongo[!is.na(ae$aeen_dt)] == "N"))
-  expect_true(all(ae$aeen_dt <= d, na.rm = TRUE))
+  expect_false(anyNA(ae$aeen_dt))
+  expect_true(all(ae$aeen_dt <= d))
+  expect_true(all(ae$aeongo %in% c("Y", "N")))
+  expect_true(all(ae$aeout[ae$aeongo == "Y"] %in% c("Recovering/Resolving", "Not Recovered/Not Resolved")))
   expect_equal(s$Raw_STUDY$act_fpfv, min(subj$firstparticipantdate, na.rm = TRUE))
   expect_s3_class(subj$mincreated_dts, "POSIXct")
   expect_type(subj$timeonstudy, "integer")

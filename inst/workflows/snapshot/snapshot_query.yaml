@@ -4,7 +4,7 @@ meta:
   Description: >-
     Raw_QUERY on as_of: a query is Open until it is answered, Answered until
     it is closed, then Closed; its age runs to as_of until it is closed.
-    Answer and close dates after as_of are blank.
+    The answer and close dates are internal columns, not in the snapshot.
   Reads: [ev, raw_query]
   Appends: []
   Calls: []
@@ -19,9 +19,7 @@ steps:
           CASE WHEN q.closed_dt <= ev.as_of THEN 'Closed'
                WHEN q.answered_dt <= ev.as_of THEN 'Answered'
                ELSE 'Open' END AS querystatus,
-          CAST(least(ev.as_of, q.closed_dt) - q.created AS INTEGER) AS queryage,
-          CASE WHEN q.answered_dt <= ev.as_of THEN q.answered_dt END AS answered_dt,
-          CASE WHEN q.closed_dt <= ev.as_of THEN q.closed_dt END AS closed_dt
+          CAST(least(ev.as_of, q.closed_dt) - q.created AS INTEGER) AS queryage
         )
         FROM raw_query q
         CROSS JOIN ev

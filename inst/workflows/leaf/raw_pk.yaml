@@ -2,8 +2,10 @@ meta:
   Type: leaf
   ID: raw_pk
   Description: >-
-    One pharmacokinetic sample (Raw_PK), dated the day of its visit.
-    Performed (pkperf Yes) 95% of the time.
+    One pharmacokinetic sample (Raw_PK), filed under the folder of its
+    visit and dated the day it is taken (pkdat, text in the form
+    YYYY-MM-DD, as gsm.datasim writes it). Performed (pkperf Yes) 95% of
+    the time.
   Reads: [ev]
   Appends: [raw_pk]
   Calls: []
@@ -12,11 +14,12 @@ table:
   gsm: Raw_PK
   columns:
     - {name: studyid, type: VARCHAR}
-    - {name: subjid, type: VARCHAR}
-    - {name: foldername, type: VARCHAR, gsm: visit}
-    - {name: pkdat, type: DATE}
     - {name: pktpt, type: VARCHAR}
     - {name: pkperf, type: VARCHAR}
+    - {name: subjid, type: VARCHAR}
+    - {name: foldername, type: VARCHAR, gsm: visit}
+    - {name: pkdat, type: VARCHAR, description: "The day the sample is taken, as text YYYY-MM-DD."}
+    - {name: pk_time, type: VARCHAR, internal: true, description: "Nominal time of the sample (Pre-dose, 1 Hour Post-dose, ...); tells apart the samples of one day (kept for checks; not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -25,11 +28,12 @@ steps:
         INSERT INTO raw_pk BY NAME
         SELECT
           ev.study_id AS studyid,
-          ev.subjid,
-          ev.visnam AS foldername,
-          ev.event_dt AS pkdat,
           ev.pktpt,
           CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,
+          ev.subjid,
+          ev.visnam AS foldername,
+          strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,
+          ev.pk_time,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

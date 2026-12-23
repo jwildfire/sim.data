@@ -6,8 +6,8 @@ meta:
     record; when its cause is an adverse event, also the fatal adverse event
     (grade 5, serious, a term kept for fatal events) that began up to 14
     days before and ended on the day of death, and the data entry of its
-    form.
-  Reads: [ae_terms, ev, raw_death]
+    form, filed under the participant's latest visit on or before onset.
+  Reads: [ae_terms, ev, raw_death, raw_visit, visit_plan]
   Appends: []
   Calls: [data_entry, raw_ae, raw_death]
 steps:
@@ -47,7 +47,12 @@ steps:
                 WHERE d.event_id = ev.parent_id AND d.deathcls = 'Adverse Event')
       with:
         form: "'AE'"
-        visnam: "'Adverse Events'"
+        visnam: >-
+          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename
+           WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid
+             AND v.visit_dt <= greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
+                                        ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))
+           ORDER BY v.visit_dt DESC, p.visit_n DESC LIMIT 1)
         activity_dt: >-
           greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
                    ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))

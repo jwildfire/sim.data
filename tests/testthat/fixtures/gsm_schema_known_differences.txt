@@ -1,39 +1,15 @@
-Raw_AE: column aeen_dt has missing values; the reference never does
-Raw_AE: column aeout missing (position 9, character)
-Raw_AE: column aereldrv missing (position 10, character)
-Raw_AE: column aesdth missing (position 11, character)
-Raw_AE: column drv_sae_late_flag missing (position 13, character)
 Raw_BURDEN: table missing (2 columns)
 Raw_DATACHG: column form values differ: missing 'form1', 'form2', 'form3', 'form4', 'form5', 'form6', 'form7', 'form8'; not in the reference 'AE', 'DM', 'DS', 'EX', 'IE', 'LB', 'PK', 'RS' and 2 more
 Raw_DATACHG: column order differs: reference studyid, n_changes, visit_date, form, field, subjectname, visnam; sim.data studyid, subjectname, visnam, form, field, visit_date, n_changes
-Raw_DATACHG: column visnam values differ: not in the reference 'Adverse Events'
 Raw_DATAENT: column form values differ: missing 'form1', 'form2', 'form3', 'form4', 'form5', 'form6', 'form7', 'form8'; not in the reference 'AE', 'DM', 'DS', 'EX', 'IE', 'LB', 'PK', 'RS' and 2 more
 Raw_DATAENT: column order differs: reference studyid, data_entry_lag, visit_date, form, subjectname, visnam; sim.data studyid, subjectname, visnam, form, visit_date, data_entry_lag
-Raw_DATAENT: column visnam values differ: not in the reference 'Adverse Events'
 Raw_Death: column deathcls values differ: missing 'Disease Recurrence', 'Not related to disease', 'Progressive Disease'; not in the reference 'Related to long-term follow-up and not related to study drug'
 Raw_ENROLL: column order differs: reference studyid, enroll_dt, subjid, invid, country, enrollyn, subjectid; sim.data studyid, invid, country, subjid, subjectid, enrollyn, enroll_dt
 Raw_ENROLL: column sfreas missing (position 3, character)
-Raw_LB: column battrnam values differ: missing 'CHEMISTRY PANEL', 'HEMATOLOGY&DIFFERENTIAL PANEL'; not in the reference 'CHEMISTRY', 'COAGULATION', 'HEMATOLOGY', 'URINALYSIS'
-Raw_LB: column lbnrhi not in the reference
-Raw_LB: column lbnrlo not in the reference
-Raw_LB: column lbresn not in the reference
-Raw_LB: column lbresu not in the reference
-Raw_LB: column order differs: reference studyid, toxgrg_nsv, lb_dt, lbtstnam, battrnam, subjid, visnam; sim.data studyid, subjid, visnam, lb_dt, battrnam, lbtstnam, toxgrg_nsv
-Raw_LB: column rptresn missing (position 5, numeric)
-Raw_LB: column visnam values differ: missing 'Follow-up'
 Raw_OverallResponse: column order differs: reference studyid, foldername, ovrlresp, subjid, rs_dt; sim.data studyid, subjid, foldername, ovrlresp, rs_dt
 Raw_OverallResponse: column rs_dt type Date, reference character
 Raw_PD: column crocategory values differ: missing 'Stratification error'
 Raw_PD: column description values differ: missing 'Inclusion/Exclusion description'; not in the reference 'Assessments done in the wrong order', 'Consent obtained by staff not delegated for the task', 'Consent page missing the participant's initials', 'Consent signed after the first study procedure', 'Copy of the signed consent not given to the participant', 'Diary pages not returned', 'Dose not taken as instructed', 'Electrocardiogram not performed' and 15 more
-Raw_PK: column order differs: reference studyid, pktpt, pkperf, subjid, foldername, pkdat; sim.data studyid, subjid, foldername, pkdat, pktpt, pkperf
-Raw_PK: column pkdat type Date, reference character
-Raw_PK: column pktpt values differ: missing 'Cycle 1 Day 1', 'Cycle 1 Day 15', 'Cycle 1 Day 2', 'Cycle 1 Day 4', 'Cycle 1 Day 8'; not in the reference 'Cycle 1 Day 1 1 Hour Post-dose', 'Cycle 1 Day 1 4 Hours Post-dose', 'Cycle 1 Day 1 Pre-dose', 'Cycle 2 Day 1 Pre-dose', 'Cycle 3 Day 1 Pre-dose'
-Raw_QUERY: column answered_dt not in the reference
-Raw_QUERY: column closed_dt not in the reference
-Raw_QUERY: column form not in the reference
-Raw_QUERY: column order differs: reference studyid, querystatus, queryage, created, subjectname, visnam; sim.data studyid, subjectname, visnam, querystatus, queryage, created
-Raw_QUERY: column query_seq not in the reference
-Raw_QUERY: column visnam values differ: not in the reference 'Adverse Events'
 Raw_Randomization: column arm not in the reference
 Raw_Randomization: column order differs: reference studyid, rgmn_dt, status, subjid, invid, country; sim.data studyid, invid, country, subjid, rgmn_dt, status
 Raw_Randomization: column status values differ: missing 'Active'; not in the reference 'Randomized'

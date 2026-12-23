@@ -20,7 +20,9 @@ steps:
   # happened); f adds the facts other tables hold on that date; d adds the
   # disposition and the end of time on study; the last SELECT fills the
   # drv_ columns. Helper columns (named _x) stay in the view; a snapshot
-  # returns only the declared columns.
+  # returns only the declared columns. An ongoing adverse event's end date is
+  # the last day it was observed, not a contact or a death: last contact and
+  # the adverse event death date read aeen_dt only when aeongo is N.
   - name: sim.data::Sql
     output: view
     params:
@@ -55,7 +57,7 @@ steps:
             UNION ALL SELECT r.subjid, TRY_CAST(r.rgmn_dt AS DATE) FROM out_raw_randomization r
             UNION ALL SELECT l.subjid, TRY_CAST(l.lb_dt AS DATE) FROM out_raw_lb l
             UNION ALL SELECT a.subjid, TRY_CAST(a.aest_dt AS DATE) FROM out_raw_ae a
-            UNION ALL SELECT a.subjid, TRY_CAST(a.aeen_dt AS DATE) FROM out_raw_ae a
+            UNION ALL SELECT a.subjid, TRY_CAST(a.aeen_dt AS DATE) FROM out_raw_ae a WHERE a.aeongo = 'N'
             UNION ALL SELECT d.subjid, TRY_CAST(d.death_dt AS DATE) FROM out_raw_death d
             UNION ALL SELECT o.subjid, TRY_CAST(o.rs_dt AS DATE) FROM out_raw_overallresponse o
             UNION ALL SELECT t.subjid, TRY_CAST(t.cmst_dt AS DATE) FROM out_raw_anticancer t
@@ -66,7 +68,7 @@ steps:
         ),
         fatal AS (
           SELECT a.subjid, a.mdrpt_nsv, a.aerel, TRY_CAST(a.aest_dt AS DATE) AS st_dt,
-                 TRY_CAST(a.aeen_dt AS DATE) AS en_dt
+                 CASE WHEN a.aeongo = 'N' THEN TRY_CAST(a.aeen_dt AS DATE) END AS en_dt
           FROM out_raw_ae a
           WHERE CAST(a.aetoxgr AS VARCHAR) IN ('5', 'Grade 5')
         ),

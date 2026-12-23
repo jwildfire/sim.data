@@ -37,8 +37,12 @@ test_that("visit tables have sane row counts in the default run", {
   expect_equal(nrow(lb), lab_visits * nrow(lab_tests))
   expect_gt(nrow(lb), 5000)
   expect_lt(nrow(lb), 40000)
-  pk_per_visit <- table(pk_samples$pk_visit)
-  expect_equal(nrow(pk), sum(pk_per_visit[visit$foldername], na.rm = TRUE))
+  # A sample is taken when its day of the cycle is on or before the
+  # participant's last day and the study's end.
+  pv <- merge(visit, pk_samples, by.x = "foldername", by.y = "pk_visit")
+  pend <- pmin(subj$end_dt[match(pv$subjid, subj$subjid)], study_end)
+  expect_equal(nrow(pk), sum(pv$visit_dt + (pv$pk_day - 1L) <= pend))
+  expect_gt(nrow(pk), 0)
   expect_equal(nrow(rs), sum(forms_of(visit$foldername, "RS")))
   per_visit <- table(forms$form_visit)
   expect_equal(sum(dataent$form != "AE"), sum(per_visit[visit$foldername]))
@@ -50,7 +54,7 @@ test_that("visit keys are unique", {
   expect_equal(anyDuplicated(paste(visit$subjid, visit$foldername)), 0)
   expect_equal(anyDuplicated(paste(lb$subjid, lb$visnam, lb$lbtstnam)), 0)
   expect_equal(anyDuplicated(paste(vs$subjid, vs$foldername)), 0)
-  expect_equal(anyDuplicated(paste(pk$subjid, pk$foldername, pk$pktpt)), 0)
+  expect_equal(anyDuplicated(paste(pk$subjid, pk$foldername, pk$pktpt, pk$pk_time)), 0)
   expect_equal(anyDuplicated(paste(rs$subjid, rs$foldername)), 0)
   de <- dataent[dataent$form != "AE", ]
   expect_equal(anyDuplicated(paste(de$subjectname, de$visnam, de$form)), 0)
@@ -76,8 +80,16 @@ test_that("every visit row has an event and is entered on or after it", {
   i <- match(visit_of(lb$event_id), visit$event_id)
   expect_equal(lb$lb_dt, visit$visit_dt[i])
   expect_equal(lb$visnam, visit$foldername[i])
+  # A sample is dated its day of the cycle, day 1 being the visit's day,
+  # never after the participant's last day; pkdat is text YYYY-MM-DD.
   i <- match(visit_of(pk$event_id), visit$event_id)
-  expect_equal(pk$pkdat, visit$visit_dt[i])
+  expect_true(is.character(pk$pkdat))
+  expect_true(all(grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", pk$pkdat)))
+  pk_day <- pk_samples$pk_day[match(sub("^.*/pk:", "", pk$event_id), pk_samples$pk_n)]
+  expect_equal(as.Date(pk$pkdat), visit$visit_dt[i] + (pk_day - 1L))
+  expect_equal(pk$foldername, visit$foldername[i])
+  expect_true(all(as.Date(pk$pkdat) <= subj$end_dt[match(pk$subjid, subj$subjid)]))
+  expect_true(all(as.Date(pk$pkdat) <= study_end))
   i <- match(rs$event_id, visit$event_id)
   expect_equal(rs$rs_dt, visit$visit_dt[i])
 })
@@ -132,19 +144,19 @@ test_that("visit values follow the declared lists", {
   expect_true(all(lb$toxgrg_nsv %in% as.character(0:4)))
   expect_gt(mean(lb$toxgrg_nsv == "0"), 0.9)
   expect_gt(sum(lb$toxgrg_nsv != "0"), 0)
-  expect_false(anyNA(lb$lbresn))
+  expect_false(anyNA(lb$rptresn))
   # A measured test: grade 0 inside the normal range, graded outside it.
   measured <- lb$lbtstnam %in% lab_tests$lbtstnam[is.na(lab_tests$lb_from)]
   g0 <- lb$toxgrg_nsv == "0"
   m0 <- measured & g0
   m1 <- measured & !g0
-  expect_true(all(lb$lbresn[m0] >= lb$lbnrlo[m0] - 1e-9 & lb$lbresn[m0] <= lb$lbnrhi[m0] + 1e-9))
-  expect_true(all(lb$lbresn[m1] > lb$lbnrhi[m1] | lb$lbresn[m1] < lb$lbnrlo[m1]))
+  expect_true(all(lb$rptresn[m0] >= lb$lbnrlo[m0] - 1e-9 & lb$rptresn[m0] <= lb$lbnrhi[m0] + 1e-9))
+  expect_true(all(lb$rptresn[m1] > lb$lbnrhi[m1] | lb$rptresn[m1] < lb$lbnrlo[m1]))
   # A derived test is graded exactly when it lies beyond its abnormal side.
   side <- lab_tests$lb_side[match(lb$lbtstnam, lab_tests$lbtstnam)]
-  beyond <- ifelse(side == "L", lb$lbresn < lb$lbnrlo, lb$lbresn > lb$lbnrhi)
+  beyond <- ifelse(side == "L", lb$rptresn < lb$lbnrlo, lb$rptresn > lb$lbnrhi)
   expect_equal(!g0[!measured], beyond[!measured])
-  expect_true(all(lb$lbresn > 0))
+  expect_true(all(lb$rptresn > 0))
   expect_true(all(lb$lbtstnam %in% lab_tests$lbtstnam))
   expect_true(all(vs$vsperf_std %in% c("Y", "N")))
   expect_equal(is.na(vs$sysbp), vs$vsperf_std == "N")
@@ -156,6 +168,8 @@ test_that("visit values follow the declared lists", {
   expect_true(all(pk$pkperf %in% c("Yes", "No")))
   expect_gt(mean(pk$pkperf == "Yes"), 0.85)
   expect_true(all(pk$pktpt %in% pk_samples$pktpt))
+  expect_equal(pk$pk_time, pk_samples$pk_time[match(sub("^.*/pk:", "", pk$event_id), pk_samples$pk_n)])
+  expect_equal(pk$pktpt, pk_samples$pktpt[match(sub("^.*/pk:", "", pk$event_id), pk_samples$pk_n)])
   expect_true(all(rs$ovrlresp %in% c("CR", "PR", "SD", "PD", "NE")))
 })
 
@@ -181,7 +195,10 @@ test_that("visit forms are entered with the tables they record", {
   expect_equal(visit$entered_dt, entered("VISIT", visit$subjid, visit$foldername))
   expect_equal(vs$entered_dt, entered("VS", vs$subjid, vs$foldername))
   expect_equal(lb$entered_dt, entered("LB", lb$subjid, lb$visnam))
-  expect_equal(pk$entered_dt, entered("PK", pk$subjid, pk$foldername))
+  # A sample is entered the PK form's lag after it is taken: the samples of
+  # the visit's day with the form, later ones as many days after their day.
+  pk_lag <- entered("PK", pk$subjid, pk$foldername) - visit$visit_dt[match(paste(pk$subjid, pk$foldername), vkey)]
+  expect_equal(pk$entered_dt, as.Date(pk$pkdat) + pk_lag)
   expect_equal(rs$entered_dt, entered("RS", rs$subjid, rs$foldername))
 })
 

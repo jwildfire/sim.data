@@ -5,8 +5,10 @@ meta:
     One adverse event: its record, the concomitant medications that treat it
     (with chance conmed_prob, one to three, each its own event, started up to
     3 days after onset and no later than the participant's last day) and its
-    data entry record.
-  Reads: [ev]
+    data entry record. The form is filed under the visit the event began
+    after: the participant's latest visit on or before onset (the Screening
+    visit for an event before any later visit).
+  Reads: [ev, raw_visit, visit_plan]
   Appends: []
   Calls: [raw_ae, raw_conmeds, data_entry]
 steps:
@@ -34,6 +36,9 @@ steps:
       key: "'AE'"
       with:
         form: "'AE'"
-        visnam: "'Adverse Events'"
+        visnam: >-
+          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename
+           WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid AND v.visit_dt <= ev.event_dt
+           ORDER BY v.visit_dt DESC, p.visit_n DESC LIMIT 1)
         activity_dt: ev.event_dt
         event_dt: ev.event_dt + ev.entry_lag
