@@ -40,7 +40,7 @@ steps:
       repeat: ev.n_participants
       where: "u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num"
       with:
-        subjid: "'S' || lpad(CAST(ev.rep AS VARCHAR), 4, '0')"
+        subjid: "'S' || printf('%04d', ev.rep)"
         event_dt: >-
           ev.site_active_dt + u_int(ev.event_id, 'screen_day', 0,
             greatest(0, CAST(ev.enroll_end_dt - 35 - ev.site_active_dt AS INTEGER)))

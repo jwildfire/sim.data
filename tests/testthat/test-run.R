@@ -277,3 +277,29 @@ test_that("short studies never enroll or dose after the end", {
 })
 
 ds_close(run)
+
+test_that("ids keep every digit past 999 sites and 9,999 participants", {
+  run <- ds_run(list(n_participants = 30, n_sites = 1100, months = 2, ae_rate = 0), seed = 1)
+  site <- ds_table(run, "raw_site")
+  ds_close(run)
+  expect_equal(nrow(site), 1100)
+  expect_setequal(site$pi_number, sprintf("0X%03d", 1:1100))
+  # Everyone fails screening, so this large study stays small.
+  run <- ds_run(list(n_participants = 10010, n_sites = 3, months = 1, screen_fail_rate = 1, query_rate = 0), seed = 1)
+  subj <- ds_table(run, "raw_subj")
+  ds_close(run)
+  expect_equal(nrow(subj), 10010)
+  expect_setequal(subj$subjid, sprintf("S%04d", 1:10010))
+})
+
+test_that("the estimated last participant's first visit is never past the study end", {
+  for (p in list(list(months = 3), list(months = 9), list())) {
+    run <- ds_run(c(list(n_participants = 5, n_sites = 2), p), seed = 1)
+    study <- ds_table(run, "raw_study")
+    end <- seq(as.Date("2024-01-01"), by = "month", length.out = 13) - 1
+    m <- run$params$months
+    ds_close(run)
+    expect_equal(study$est_lpfv, end[[min(6, m) + 1]])
+    expect_equal(study$est_lplv, end[[m + 1]])
+  }
+})

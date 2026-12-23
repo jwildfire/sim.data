@@ -8,6 +8,14 @@ dates_d <- as.Date(c("2024-03-31", "2024-06-30", "2024-08-15", "2025-03-31"))
 snaps_d <- lapply(dates_d, function(d) ds_snapshot(run_d, d))
 # The end of treatment reason is an internal column (not in snapshots).
 sdrg_d <- ds_table(run_d, "raw_sdrgcomp")
+death_d <- ds_table(run_d, "raw_death")
+fatal_d <- subset(ds_table(run_d, "raw_ae"), aetoxgr == 5)
+# Every date from a fatal adverse event's entry to a week after its end, for
+# the first three events entered before the death.
+early_d <- utils::head(subset(fatal_d, entered_dt < ended_dt), 3)
+fatal_dates_d <- as.Date(sort(unique(unlist(Map(seq, early_d$entered_dt, early_d$ended_dt + 7, by = 1)))),
+                         origin = "1970-01-01")
+fatal_snaps_d <- lapply(fatal_dates_d, function(d) ds_snapshot(run_d, d)$Raw_AE)
 ds_close(run_d)
 
 test_that("enrollment and dosing columns follow Raw_SUBJ", {
@@ -48,6 +56,7 @@ test_that("enrollment and dosing columns follow Raw_SUBJ", {
 })
 
 test_that("disposition follows the end of study, consent withdrawal and death records", {
+  n_ahead <- 0
   for (k in seq_along(snaps_d)) {
     sn <- snaps_d[[k]]
     s <- sn$Raw_SUBJ
@@ -57,7 +66,10 @@ test_that("disposition follows the end of study, consent withdrawal and death re
     dead <- s$subjid %in% sn$Raw_Death$subjid
     wd <- s$subjid %in% sn$Raw_Consents$subjid[sn$Raw_Consents$constype == "WITHDRAWAL OF CONSENT"]
     y <- s$enrollyn == "Y"
-    expect_true(all(s$drv_study_disposition[!y] == "Screen Failure"), info = format(d))
+    # Not enrolled: a screen failure once Raw_ENROLL says so, in screening until then.
+    failed <- s$subjid %in% sn$Raw_ENROLL$subjid[sn$Raw_ENROLL$enrollyn == "N"]
+    expect_false(any(failed & y), info = format(d))
+    expect_equal(s$drv_study_disposition[!y], ifelse(failed[!y], "Screen Failure", "In Screening"), info = format(d))
     expect_true(all(s$drv_study_disposition[y & wd] == "Withdrawal by Participant"), info = format(d))
     expect_true(all(s$drv_study_disposition[y & dead & !wd] == "Death"), info = format(d))
     open <- y & is.na(c$compyn) & !wd & !dead
@@ -72,13 +84,24 @@ test_that("disposition follows the end of study, consent withdrawal and death re
     expect_equal(s$drv_death_dt, sn$Raw_Death$death_dt[match(s$subjid, sn$Raw_Death$subjid)], info = format(d))
     cw <- sn$Raw_Consents[sn$Raw_Consents$constype == "WITHDRAWAL OF CONSENT", ]
     expect_equal(s$drv_withdrawn_dt, cw$cons_dt[match(s$subjid, cw$subjid)], info = format(d))
-    # The fatal adverse event ends on the day of death.
-    fae <- !is.na(s$drv_ae_death_dt)
-    expect_true(all(s$drv_ae_death_dt[fae] == s$drv_death_dt[fae], na.rm = TRUE), info = format(d))
+    # The fatal adverse event ends on the day of death. Its record can be in
+    # before the death record: then only drv_ae_death_dt is known.
+    fae <- s$subjid %in% sn$Raw_AE$subjid[sn$Raw_AE$aetoxgr == 5]
+    expect_identical(!is.na(s$drv_ae_death_dt), fae, info = format(d))
+    expect_equal(s$drv_ae_death_dt[fae & dead], s$drv_death_dt[fae & dead], info = format(d))
+    ahead <- fae & !dead
+    expect_true(all(is.na(s$drv_death_dt[ahead])), info = format(d))
+    expect_equal(s$drv_ae_death_dt[ahead], death_d$death_dt[match(s$subjid[ahead], death_d$subjid)], info = format(d))
+    expect_true(all(death_d$entered_dt[match(s$subjid[ahead], death_d$subjid)] > d), info = format(d))
+    expect_true(all(s$drv_study_disposition[ahead & is.na(c$compyn)] == "Ongoing"), info = format(d))
+    n_ahead <- n_ahead + sum(ahead & is.na(c$compyn))
     # Last contact: never blank, never after the snapshot date, never before screening.
     expect_false(anyNA(s$drv_last_contact_dt), info = format(d))
     expect_true(all(s$drv_last_contact_dt <= d), info = format(d))
     expect_true(all(s$drv_last_contact_dt >= as.Date(s$mincreated_dts)), info = format(d))
+    # No performed pharmacokinetic sample is later than the last contact.
+    pk <- sn$Raw_PK[sn$Raw_PK$pkperf == "Yes", ]
+    expect_true(all(as.Date(pk$pkdat) <= s$drv_last_contact_dt[match(pk$subjid, s$subjid)]), info = format(d))
     # Time on study counts both ends of what timeonstudy counts.
     same <- y & (!is.na(c$compyn) | (!wd & !dead))
     expect_equal(s$drv_time_on_study[same], s$timeonstudy[same] + 1L, info = format(d))
@@ -94,8 +117,10 @@ test_that("disposition follows the end of study, consent withdrawal and death re
     # Screening ids are unique, so nothing is flagged.
     expect_true(all(is.na(s$rbqm_flags)), info = format(d))
   }
+  # The dates include a death known only from its adverse event record.
+  expect_gt(n_ahead, 0)
   disp <- unlist(lapply(snaps_d, function(x) x$Raw_SUBJ$drv_study_disposition))
-  expect_true(all(c("Screen Failure", "Ongoing", "Study Completion", "Death", "Lost to Follow-Up",
+  expect_true(all(c("Screen Failure", "In Screening", "Ongoing", "Study Completion", "Death", "Lost to Follow-Up",
                     "Withdrawal by Participant", "Study Discontinuation: Other") %in% disp))
 })
 
@@ -160,4 +185,19 @@ test_that("premature death columns follow the death and adverse event records", 
   expect_true(all(c("Premature Death (1-30 days)", "Premature Death (31-90 days)", "Alive at 90 Days",
                     "Ongoing") %in% st))
   expect_true(any(unlist(lapply(snaps_d, function(x) !is.na(x$Raw_SUBJ$drv_treatment_related_death)))))
+})
+
+test_that("an adverse event is grade 5 exactly when it has resulted in death", {
+  expect_gt(nrow(early_d), 0)
+  for (ae in c(lapply(snaps_d, `[[`, "Raw_AE"), fatal_snaps_d)) {
+    expect_identical(ae$aetoxgr == 5, ae$aesdth == "Yes")
+    expect_identical(ae$aetoxgr == 5, ae$aeout == "Fatal")
+  }
+  # Before the end, the event is there as an ongoing grade 4; after, grade 5.
+  for (i in seq_len(nrow(early_d))) {
+    id <- early_d$event_id[[i]]
+    grade <- vapply(fatal_snaps_d, function(ae) c(ae$aetoxgr[ae$event_id == id], NA_integer_)[[1]], integer(1))
+    due <- fatal_dates_d >= early_d$entered_dt[[i]]
+    expect_equal(grade[due], ifelse(fatal_dates_d[due] < early_d$ended_dt[[i]], 4, 5))
+  }
 })

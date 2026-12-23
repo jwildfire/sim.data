@@ -22,7 +22,7 @@ table:
   gsm: Raw_SUBJ
   columns:
     - {name: studyid, type: VARCHAR}
-    - {name: drv_study_disposition, type: VARCHAR, description: "Derived by the snapshot for its date, as are all drv_ columns and rbqm_flags (blank in the run's table): Screen Failure, Ongoing, Study Completion, Death, Withdrawal by Participant, Lost to Follow-Up or Study Discontinuation: Other, from the records in the snapshot."}
+    - {name: drv_study_disposition, type: VARCHAR, description: "Derived by the snapshot for its date, as are all drv_ columns and rbqm_flags (blank in the run's table): Screen Failure once the enrollment record says so, In Screening while the decision is not in, Ongoing, Study Completion, Death, Withdrawal by Participant, Lost to Follow-Up or Study Discontinuation: Other, from the records in the snapshot."}
     - {name: drv_enrollment_dt, type: DATE, description: Enrollment date of an enrolled participant.}
     - {name: drv_ip_dosed, type: VARCHAR, description: Y once the first dose is given, N before or never; blank when not enrolled.}
     - {name: drv_ip_first_dose_dt, type: DATE}
@@ -38,10 +38,10 @@ table:
     - {name: drv_premature_death_status, type: VARCHAR}
     - {name: drv_treatment_related_death, type: VARCHAR, description: Y when the participant died and had a fatal adverse event related to study drug.}
     - {name: drv_ae_medra_coded_terms, type: VARCHAR, description: Terms of those fatal related adverse events.}
-    - {name: drv_last_contact_dt, type: DATE, description: Latest date of any contact record in the snapshot; at least the screening day.}
+    - {name: drv_last_contact_dt, type: DATE, description: Latest date of any contact record in the snapshot (visits, labs, performed pharmacokinetic samples and others); at least the screening day.}
     - {name: drv_withdrawn_dt, type: DATE}
     - {name: drv_death_dt, type: DATE}
-    - {name: drv_ae_death_dt, type: DATE, description: End date of a fatal (grade 5) adverse event.}
+    - {name: drv_ae_death_dt, type: DATE, description: "End date of a fatal (grade 5) adverse event, from its own record. The death record can be entered later; until then drv_death_dt is blank and the disposition can still be Ongoing."}
     - {name: drv_time_on_study, type: INTEGER}
     - {name: drv_time_on_treatment, type: INTEGER}
     - {name: drv_sae_exposure_period, type: INTEGER}

@@ -33,7 +33,7 @@ table:
     - {name: aeser, type: VARCHAR}
     - {name: mdrpt_nsv, type: VARCHAR}
     - {name: mdrsoc_nsv, type: VARCHAR}
-    - {name: aetoxgr, type: INTEGER}
+    - {name: aetoxgr, type: INTEGER, description: "Toxicity grade, 1 to 5; a snapshot shows a fatal event as grade 4 until it has ended."}
     - {name: aeongo, type: VARCHAR, description: Recomputed by the snapshot for its date.}
     - {name: aerel, type: VARCHAR}
     - {name: aeout, type: VARCHAR, description: Outcome; recomputed by the snapshot for its date.}

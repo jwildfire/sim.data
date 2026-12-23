@@ -42,7 +42,7 @@ steps:
       repeat: ev.n_sites
       with:
         site_num: ev.rep
-        invid: "'0X' || lpad(CAST(ev.rep AS VARCHAR), 3, '0')"
+        invid: "'0X' || printf('%03d', ev.rep)"
         geo_n: "u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography))"
         country: >-
           (SELECT g.country FROM geography g

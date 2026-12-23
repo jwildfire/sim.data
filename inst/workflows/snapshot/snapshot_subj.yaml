@@ -11,7 +11,7 @@ meta:
     discontinuation, premature death, last contact, exposure days) and
     rbqm_flags are computed here from the records in the snapshot, so they
     agree with the other tables of the same date.
-  Reads: [ev, out_raw_ae, out_raw_anticancer, out_raw_consents, out_raw_death, out_raw_enroll, out_raw_lb, out_raw_overallresponse, out_raw_randomization, out_raw_sdrgcomp, out_raw_studcomp, out_raw_visit, raw_subj]
+  Reads: [ev, out_raw_ae, out_raw_anticancer, out_raw_consents, out_raw_death, out_raw_enroll, out_raw_lb, out_raw_overallresponse, out_raw_pk, out_raw_randomization, out_raw_sdrgcomp, out_raw_studcomp, out_raw_visit, raw_subj]
   Appends: []
   Calls: []
   Creates: [out_raw_subj]
@@ -61,6 +61,7 @@ steps:
             UNION ALL SELECT d.subjid, TRY_CAST(d.death_dt AS DATE) FROM out_raw_death d
             UNION ALL SELECT o.subjid, TRY_CAST(o.rs_dt AS DATE) FROM out_raw_overallresponse o
             UNION ALL SELECT t.subjid, TRY_CAST(t.cmst_dt AS DATE) FROM out_raw_anticancer t
+            UNION ALL SELECT p.subjid, TRY_CAST(p.pkdat AS DATE) FROM out_raw_pk p WHERE p.pkperf = 'Yes'
           ) x
           CROSS JOIN ev
           WHERE x.dt <= ev.as_of
@@ -117,7 +118,9 @@ steps:
         d AS (
           SELECT
             f.*,
-            CASE WHEN NOT f._enrolled THEN 'Screen Failure'
+            CASE WHEN NOT f._enrolled AND EXISTS (SELECT 1 FROM out_raw_enroll n
+                                                  WHERE n.subjid = f.subjid AND n.enrollyn = 'N') THEN 'Screen Failure'
+                 WHEN NOT f._enrolled THEN 'In Screening'
                  WHEN f._withdrawn_dt IS NOT NULL THEN 'Withdrawal by Participant'
                  WHEN f._death_dt IS NOT NULL THEN 'Death'
                  WHEN f._compyn = 'Y' THEN 'Study Completion'

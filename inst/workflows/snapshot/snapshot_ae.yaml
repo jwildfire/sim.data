@@ -5,7 +5,8 @@ meta:
     Raw_AE on as_of: an adverse event that has not ended by as_of, or never
     ends on study, is ongoing; its end date is the last day it was observed
     (as_of, or the participant's last day if earlier), its outcome the one
-    shown while ongoing, and it has not resulted in death.
+    shown while ongoing, and it has not resulted in death. A fatal event
+    entered before the death is grade 4 until it ends, then grade 5.
   Reads: [ev, raw_ae]
   Appends: []
   Calls: []
@@ -17,6 +18,7 @@ steps:
       sql: |
         CREATE OR REPLACE TEMP VIEW out_raw_ae AS
         SELECT a.* REPLACE (
+          CASE WHEN a.ended_dt <= ev.as_of THEN a.aetoxgr ELSE least(a.aetoxgr, 4) END AS aetoxgr,
           CASE WHEN a.ended_dt <= ev.as_of THEN 'N' ELSE 'Y' END AS aeongo,
           CASE WHEN a.ended_dt <= ev.as_of THEN a.aeout ELSE a.aeout_ongoing END AS aeout,
           CASE WHEN a.ended_dt <= ev.as_of THEN a.aesdth ELSE 'No' END AS aesdth,
