@@ -26,6 +26,7 @@ Different types or values:
   YYYY-MM-DD in R, not dates. In `prebuilt.json` they look the same as before.
 - Raw_SDRGCOMP `phase`: the date treatment ended, not the text 'Treatment'.
 - Raw_AE `aeen_dt`: never blank. Use `aeongo` to find ongoing events.
+- Raw_AE `aetoxgr`: a fatal event is grade 4, not 5, until the day of death.
 - Raw_AE `entered_dt`: most serious events are entered within a day of onset.
 - Raw_Randomization `status`: 'Active', not 'Randomized'.
 - Raw_SITE `site_status`: can be blank.
@@ -46,7 +47,7 @@ Different types or values:
 
 The raw tables now have the column names, order, types and coded values of
 the raw tables gsm.datasim writes (its dev branch, 2.2.0.9000 at commit
-284398e): 7 known differences remain. Rows still come from sim.data's one
+284398e): 9 known differences remain. Rows still come from sim.data's one
 timeline. README's "Differences from gsm.datasim" describes each table.
 Raw_Randomization keeps `arm`, the treatment arm: it is sim.data's own extra
 column, after gsm.datasim's columns.
@@ -91,6 +92,13 @@ Changed values and rows:
 - Raw_SITE: `site_status` is blank for sites with no status on file. New
   parameter `site_status_missing_rate` (default 0.08).
 
+Fixed:
+
+- Site ids past 999 sites and participant ids past 9,999 participants keep
+  every digit; before, two sites or participants could share one id.
+- Raw_STUDY `est_lpfv` is never after the study end when `enroll_months` is
+  longer than `months`.
+
 Checks:
 
 - `tests/testthat/test-gsm-schema.R` and the local tool
@@ -101,7 +109,7 @@ Checks:
   `tests/testthat/fixtures/gsm_schema_known_differences.txt`, and on a listed
   one that is gone. Raw_ConMeds and Raw_Randomization `arm` are declared as
   sim.data's own; any other extra table or column fails.
-- The 7 known differences are all coded value sets:
+- The 9 known differences, eight of them coded value sets:
   - Raw_OverallResponse `foldername` holds the response visit; gsm.datasim
     writes 'final response' in every row.
   - Raw_PK `foldername` is VISIT 1 for every sample; gsm.datasim files samples
@@ -117,6 +125,11 @@ Checks:
     compared.
   - Raw_SUBJ `drv_premature_death_status` also has 'Premature Death (31-90
     days)'.
+  - Raw_SUBJ `drv_study_disposition` also has 'In Screening', for a participant
+    whose enrollment decision is not in yet.
+  - Raw_STUDCOMP `compyn` is never blank; gsm.datasim leaves some blank.
+- The comparison looks at every snapshot, writes every differing value out,
+  and lists the columns whose values it does not compare, with the reason.
 - The kept column list (`tests/testthat/fixtures/gsm_raw_columns.csv`) and
   `tools/gsm-mapping-check.R` follow gsm.mapping's dev branch (1.3.0.9000,
   commit 60ed676): 24 raw tables.

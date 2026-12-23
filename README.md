@@ -95,7 +95,8 @@ appends the rows and the event workflow that calls it.
 - Raw_AE grades run from 1 to 4; a grade 4 event is always serious, and a
   lower grade is serious less often (grade 3 30%, grade 2 10%, grade 1 3%).
   A death whose cause is an adverse event also has its fatal adverse event:
-  grade 5, serious, ending on the day of death, outcome Fatal. A serious
+  grade 5, serious, ending on the day of death, outcome Fatal; a snapshot
+  dated before the death shows it as an ongoing grade 4 event. A serious
   event is entered 0 or 1 days after onset at most sites; four sites in ten
   (drawn once per site) enter some late, 2 to 5 days after onset, each with
   its own chance from 0.2 to 0.7, so about 15 to 20% of serious events are
@@ -128,15 +129,25 @@ appends the rows and the event workflow that calls it.
   installed gsm.datasim, over its default study with seeds 1 to 20, so a
   coded value set is the union over twenty studies. Keys and free-text
   columns are named lists in that tool. `tools/gsm-schema-check.R` compares
-  sim.data's default study over the same seeds (each with a mid-study and a
-  final snapshot) with it and prints every difference;
+  sim.data's default study over the same seeds (each with a snapshot during
+  enrollment, one mid-study and a final one) with it and prints every
+  difference;
   `tests/testthat/test-gsm-schema.R` does the same from the fixture alone (it
-  takes about 45 seconds), and fails on any difference that is not in
-  `tests/testthat/fixtures/gsm_schema_known_differences.txt`. Seven known
-  differences remain, all coded value sets: `foldername` in
-  Raw_OverallResponse and in Raw_PK, `compreas` in Raw_STUDCOMP, and four
+  takes about a minute), and fails on any difference that is not in
+  `tests/testthat/fixtures/gsm_schema_known_differences.txt`. Nine known
+  differences remain. Eight are coded value sets: `foldername` in
+  Raw_OverallResponse and in Raw_PK, `compreas` in Raw_STUDCOMP, and five
   derived Raw_SUBJ columns (`drv_ae_medra_coded_terms`, `drv_drg_completion`,
-  `drv_premature_death_status`, `drv_premature_discontinuation_reason`).
+  `drv_premature_death_status`, `drv_premature_discontinuation_reason`,
+  `drv_study_disposition`). The ninth is Raw_STUDCOMP `compyn`, which is
+  never blank here and sometimes is there.
+  Beyond numbers, dates and keys (checked by type, format and reference), the
+  values of these text columns are not compared, only their names, order and
+  types: Raw_AE `mdrpt_nsv` and `mdrsoc_nsv`, Raw_DATACHG `field`, Raw_ENROLL
+  `subjectid`, Raw_IE `ietest`, Raw_LB `lbtstnam`, Raw_SITE `pi_first_name`,
+  `pi_last_name`, `city` and `state`, Raw_SUBJ `rbqm_flags`, and Raw_STUDY
+  `nickname`, `protocol_title`, `status`, `therapeutic_area`,
+  `protocol_indication`, `phase` and `product`.
   Raw_ConMeds is a sim.data table the reference does not make, and
   Raw_Randomization `arm` a sim.data column it does not have; the check lists
   both apart, and fails on any other extra table or column.
@@ -217,6 +228,8 @@ appends the rows and the event workflow that calls it.
 - Raw_VS has gsm.datasim's columns in its order (project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername), with one row per visit on the one timeline. Height is drawn once per participant, weight as a baseline plus small variation, and body surface area computed.
 - Raw_DATAENT also holds visit forms, each entered the day its table is. It has gsm.datasim's columns in its order (studyid, data_entry_lag, visit_date, form, subjectname, visnam); `form` carries the same codes from `form_codes` as Raw_DATACHG (form1 to form8), and the form itself (AE, DM, ... VS) is the internal column `form_domain`, in `ds_table()` but not in snapshots. gsm.datasim writes the eight placeholder forms for every visit of a sample of participants.
 - Raw_SUBJ time on treatment runs from first dose to the end of treatment date in Raw_SDRGCOMP; age (18 to 85, mean about 62) and race (by the site's country) fit an oncology study.
+- Raw_SUBJ's `drv_study_disposition` is 'Screen Failure' once Raw_ENROLL says the participant was not enrolled, and 'In Screening' while no decision is in.
+- Records of one death arrive on their own days, as at a real site: the fatal adverse event can be entered before the death record. Until the death record is in, `drv_ae_death_dt` is filled while `drv_death_dt` is blank and `drv_study_disposition` can still be 'Ongoing'.
 - Raw_SUBJ's derived columns (`drv_study_disposition`, the nonstarter, treatment discontinuation and premature death columns, last contact, exposure days, `rbqm_flags`) are worked out by the snapshot from the records in it, so they agree with Raw_STUDCOMP, Raw_SDRGCOMP, Raw_Consents, Raw_Death and Raw_AE of the same date; gsm.datasim draws most of them from the subject id. Treatment ends only at the end of treatment record, so the discontinuation reason is one of the reasons sim.data has (withdrawal, lost to follow-up, a death from an adverse event or progressive disease); a nonstarter is confirmed by the site (40% of them) with the end of study record; a kit is assigned to everyone dosed and to half of the nonstarters.
 - Raw_AE has gsm.datasim's columns in its order. Outcome (`aeout`), death (`aesdth`), relatedness in words (`aereldrv`) and the late flag of a serious event (`drv_sae_late_flag`) follow each event: Fatal only for the fatal adverse event of a death, Recovering/Resolving or Not Recovered/Not Resolved while the event is ongoing, Recovered/Resolved (sometimes with sequelae) once it ends, Not Recovered/Not Resolved when the participant died with it ongoing; `aereldrv` says what `aerel` says; a serious event is late when entered more than one day after onset. gsm.datasim draws relatedness and outcome apart from each other and from the dates. An ongoing event has `aeongo` Y and, as in gsm.datasim, an end date: the last day it was observed (the snapshot date, or the participant's last day if earlier). The day it really ended is the internal column `ended_dt` (in `ds_table()`, not in snapshots).
 - Raw_ConMeds draws each medication from two listed for its adverse event term, and a snapshot blanks end dates after its date.
@@ -224,7 +237,7 @@ appends the rows and the event workflow that calls it.
 - Raw_QUERY has one row per query, with re-queries up to three per form; status and age are worked out from the open, answer and close dates as of the snapshot (the answer and close dates, the form and the query count are internal columns, in `ds_table()` but not in snapshots). gsm.datasim draws status and age apart from any dates.
 - An adverse event form (in Raw_DATAENT, Raw_DATACHG and Raw_QUERY) is filed under the participant's latest visit on or before the event's onset.
 - Raw_IE has one row per criterion for every screened participant, and the results follow the enrollment decision. The 20 criteria carry gsm.datasim's codes, incl1 to incl10 and excl1 to excl10, each with its own wording; gsm.datasim draws a code at random for each row, with the code as its wording.
-- Raw_ENROLL has gsm.datasim's columns in its order and its screen failure reasons (`sfreas`), drawn once per participant: half of the screen failures fail an eligibility criterion (blank `sfreas`, the failed criterion in Raw_IE, as in raw+), the rest have one of gsm.datasim's six reasons and meet every criterion in Raw_IE. gsm.datasim buckets the reason from the subject id, apart from its Raw_IE rows.
+- Raw_ENROLL has gsm.datasim's columns in its order and its screen failure reasons (`sfreas`), drawn once per participant: half of the screen failures fail an eligibility criterion (blank `sfreas`, the failed criterion in Raw_IE), the rest have one of gsm.datasim's six reasons and meet every criterion in Raw_IE. gsm.datasim buckets the reason from the subject id, apart from its Raw_IE rows.
 - Raw_Baseline has one row per screened participant, dated after the participant's own screening.
 - Raw_PD belongs to enrolled participants only, with a real term from a reference table; some deviations come from a criterion the participant did not meet, and some (0.4 × `pd_rate` of enrolled participants, 0.1 at the default) are a Stratification error dated the randomization day. gsm.datasim relabels every fifth Study Procedures deviation, dated at random, as a Stratification error. `description` is 'Inclusion/Exclusion description' for every deviation, gsm.datasim's one value; the deviation's own term is the internal column `deviation_term`, in `ds_table()` but not in snapshots.
 - Randomization, end of treatment, end of study, consent withdrawal, death and new anticancer therapy follow each participant's own fate and dates.
