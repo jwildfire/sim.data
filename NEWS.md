@@ -20,6 +20,100 @@
   (`site/assets/share.png`, made by `tools/make-share.sh`) shows the new look
   and the tree.
 
+## Raw tables follow gsm.datasim's schema
+
+The raw tables now have the column names, order, types and coded values of
+the raw tables gsm.datasim writes (its dev branch, 2.2.0.9000 at commit
+284398e): 7 known differences remain. Rows still come from sim.data's one
+timeline. README's "Differences from gsm.datasim" describes each table.
+
+What a reader of snapshots or of `site/data/prebuilt.json` needs to change:
+
+- Columns that left the snapshots. They are internal columns now, still in
+  `ds_table()`: Raw_Randomization `arm`; Raw_STUDCOMP `compdt`; Raw_SDRGCOMP
+  `sdrgreas` and `sdrgend_dt`; Raw_LB `lbresu`, `lbnrlo` and `lbnrhi`;
+  Raw_QUERY `form`, `query_seq`, `answered_dt` and `closed_dt`. So a snapshot
+  no longer tells the treatment arm.
+- Renamed: Raw_LB `lbresn` is `rptresn`.
+- Changed types: Raw_VISIT `visit_dt`, Raw_OverallResponse `rs_dt` and Raw_PK
+  `pkdat` are text in the form YYYY-MM-DD; Raw_SDRGCOMP `phase` is a date,
+  the day treatment ended (was the text 'Treatment').
+- Raw_AE `aeen_dt` is never blank: an ongoing event (`aeongo` Y) has the last
+  day it was observed. The day it really ended is the internal column
+  `ended_dt`.
+- The same seed gives different rows from 0.2.0 in some tables (below).
+
+New tables, each with its own workflow called by `site`:
+
+- Raw_BURDEN: the number of protocols each site's investigator runs, one row
+  per site. New parameter `burden_missing_rate` (default 0.08), the share of
+  sites with no row.
+- Raw_SDRWORKLOAD: each site's visits waiting for source data review and its
+  next interim monitoring visit, worked out for the snapshot date by the new
+  workflow `snapshot_sdrworkload`. New parameter `sdr_missing_rate` (default
+  0.08).
+
+New columns:
+
+- Raw_SUBJ: the 23 derived `drv_` columns and `rbqm_flags`, worked out for the
+  snapshot date from the other tables of the same snapshot.
+- Raw_AE: `aeout`, `aereldrv`, `aesdth` and `drv_sae_late_flag`.
+- Raw_ENROLL: `sfreas`, the screen failure reason. Half of the screen failures
+  fail an eligibility criterion and have a blank reason; the rest meet every
+  criterion in Raw_IE.
+
+Changed values and rows:
+
+- Raw_LB: 30 tests in two batteries (was 34; the coagulation and urinalysis
+  tests are gone), a blank toxicity grade for the seven tests with no grading
+  scale, and a panel at the Follow-up visit.
+- Raw_IE: 20 criteria, coded incl1 to incl10 and excl1 to excl10 (was 10).
+- Raw_PK: the cycle 1 schedule, seven samples on Days 1, 2, 4, 8 and 15, all
+  filed under VISIT 1 (was five samples over three visits).
+- Raw_PD: a new category, Stratification error, for some enrolled
+  participants; `description` is gsm.datasim's one value, and the deviation's
+  own term is the internal column `deviation_term`.
+- Raw_AE: a serious event is entered 0 or 1 days after onset at most sites;
+  four sites in ten enter some late. About 15 to 20% of serious events are
+  late.
+- Raw_DATAENT and Raw_DATACHG: `form` holds the codes form1 to form8, from the
+  new reference table `form_codes`; the form itself is the internal column
+  `form_domain`.
+- Adverse event forms in Raw_DATAENT, Raw_DATACHG and Raw_QUERY are filed under
+  the participant's latest visit on or before onset, not 'Adverse Events'.
+- Raw_Randomization: `status` is 'Active' (was 'Randomized').
+- Raw_SITE: `site_status` is blank for sites with no status on file. New
+  parameter `site_status_missing_rate` (default 0.08).
+
+Checks:
+
+- `tests/testthat/test-gsm-schema.R` and the local tool
+  `tools/gsm-schema-check.R` compare the default study over seeds 1 to 20 with
+  `tests/testthat/fixtures/gsm_datasim_schema.json` (schema facts only, no data
+  rows; made by the local tool `tools/gsm-schema-build.R`). The test fails on
+  any difference that is not in
+  `tests/testthat/fixtures/gsm_schema_known_differences.txt`, and on a listed
+  one that is gone.
+- The 7 known differences are all coded value sets:
+  - Raw_OverallResponse `foldername` holds the response visit; gsm.datasim
+    writes 'final response' in every row.
+  - Raw_PK `foldername` is VISIT 1 for every sample; gsm.datasim files samples
+    under all eight visits.
+  - Raw_STUDCOMP `compreas` has 'Study Terminated by Sponsor' and no 'Physician
+    Decision'.
+  - Raw_SUBJ `drv_premature_discontinuation_reason` lacks the reasons that need
+    treatment to stop while the participant stays on study, which sim.data does
+    not model.
+  - Raw_SUBJ `drv_ae_medra_coded_terms` holds the terms of sim.data's own fatal
+    related adverse events.
+  - Raw_SUBJ `drv_drg_completion` has no 'Potential No' in the snapshots
+    compared.
+  - Raw_SUBJ `drv_premature_death_status` also has 'Premature Death (31-90
+    days)'.
+- The kept column list (`tests/testthat/fixtures/gsm_raw_columns.csv`) and
+  `tools/gsm-mapping-check.R` follow gsm.mapping's dev branch (1.3.0.9000,
+  commit 60ed676): 24 raw tables.
+
 # sim.data 0.2.0
 
 - Renamed from datasim to sim.data: the package (`library(sim.data)`,

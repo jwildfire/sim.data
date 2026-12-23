@@ -59,10 +59,10 @@
   /* One width for the header and footer on every page, so nothing moves
      between Home, Demo and Design. It is the homepage's width: as wide as the
      window allows, up to 87.5rem, but no wider than lets the whole workflow
-     tree (1.6 wide per 1 high) fit on the first screen. 13.2rem is everything
+     tree (1.478 wide per 1 high) fit on the first screen. 13.2rem is everything
      on that first screen that is not the drawing: the header, the title row,
      the card's edges and caption, and the strip that opens the next section. */
-  --cap: clamp(46rem, calc((100svh - 13.2rem) * 1.6 + 1.3rem), 87.5rem);
+  --cap: clamp(46rem, calc((100svh - 13.2rem) * 1.478 + 1.3rem), 87.5rem);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --accent-fg: #14161a; --band-op: 0.2; }
