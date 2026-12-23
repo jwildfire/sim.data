@@ -21,8 +21,8 @@
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
 
 // R: step_params and deprecated_step_names in R/workflows.R. The step names
-// of datasim 0.1.x (datasim::Sql, datasim::Call) are still accepted in
-// sim.data 0.2.x; the R side rewrites them when it loads the workflows, so
+// of datasim 0.1.x (datasim::Sql, datasim::Call) are still accepted;
+// the R side rewrites them when it loads the workflows, so
 // engine.json normally holds only the new names.
 const STEP_KINDS = {
   "sim.data::Sql": "Sql",

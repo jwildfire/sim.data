@@ -164,7 +164,7 @@ appends the rows and the event workflow that calls it.
   Raw_Randomization `arm` a sim.data column it does not have; the check lists
   both apart, and fails on any other extra table or column.
 
-## Not in 0.2.0
+## Not in 0.3.0
 
 - Optional study design and study results, such as outcomes by arm.
 - Lab result modeling beyond simple draws (each result is one draw with a
@@ -188,12 +188,12 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.2.0 does not make.
+  fate, a change to how every domain is driven that 0.3.0 does not make.
 - Lab, vital sign and response values that change over time: each value is
   drawn on its own at each visit, kept within plausible limits.
 - Visit, form, lab and pharmacokinetic sample lists as parameters: they are
   fixed reference tables.
-- A TypeScript engine (planned for a later release). The browser engine in 0.2.0 is
+- A TypeScript engine (planned for a later release). The browser engine in 0.3.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim

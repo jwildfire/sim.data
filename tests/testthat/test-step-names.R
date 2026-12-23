@@ -1,5 +1,5 @@
 # The step names of datasim 0.1.x (datasim::Sql, datasim::Call) are still
-# accepted in sim.data 0.2.x: ds_workflows() rewrites them to sim.data::Sql
+# accepted: ds_workflows() rewrites them to sim.data::Sql
 # and sim.data::Call and gives one deprecation warning per load.
 
 old_files <- function() {

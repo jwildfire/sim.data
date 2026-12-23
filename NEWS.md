@@ -1,4 +1,4 @@
-# sim.data (development version)
+# sim.data 0.3.0
 
 ## Breaking changes
 
