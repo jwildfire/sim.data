@@ -34,6 +34,10 @@ browser.
 - New tables of the run, which `ds_table()` reads and no snapshot has:
   `site_profile` says how each site was made, `liver_course` who has a liver
   course and how far it goes.
+- In a study file, study.yaml, the new table and the three parameters stand under
+  `conduct`. `ds_write_config()` and, in the browser, `configOf()` write them.
+- `ae_terms` has five more terms, three for events before first dose and two for
+  the event of a liver course. `ae_reported_terms` has six wordings for each.
 - `run$notes` can also hold a note about the settings: that no visit draws a
   test the liver course needs. A run without a protocol can so have notes too.
 - For anyone who writes workflows: a table can be `run_only: true`, the study

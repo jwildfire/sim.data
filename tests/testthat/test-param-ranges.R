@@ -107,7 +107,9 @@ test_that("every parameter and every table a caller may fill has its part of a s
   expect_identical(limits$values[limits$name == "study_end"], "months, last_visit")
   tables <- ds_params(wfs, tables = TRUE)
   expect_setequal(tables$name, names(ds_reference(workflows = wfs)))
-  expect_true(all(tables$group == "protocol" & nzchar(tables$description)))
+  # What the protocol says, but for the sites made to differ.
+  expect_identical(tables$group, ifelse(tables$name == "site_traits", "conduct", "protocol"))
+  expect_true(all(nzchar(tables$description)))
   expect_match(tables$columns[tables$name == "visit_labs"], "lab_visit, lab_name")
 })
 

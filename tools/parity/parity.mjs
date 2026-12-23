@@ -230,9 +230,13 @@ const CASES = [
   {
     name: "before-first-dose",
     seed: 22,
-    params: { n_participants: 60, n_sites: 3, ae_screen_rate: 3, lab_high_grade_rate: 0.03, dropout_rate: 0.4 },
+    params: { n_participants: 60, n_sites: 3, ae_screen_rate: 3, dropout_rate: 0.4 },
     as_of: ["2024-03-31", "2024-12-31"],
   },
+  ...[0, 0.03, 1].map((lab_high_grade_rate, i) => ({
+    name: "high-grade-labs-" + (i + 1), seed: 26, params: { n_participants: 30, n_sites: 3, lab_high_grade_rate },
+    reference: { site_traits: [{ trait_site: 2, lab_factor: 5 }] }, as_of: ["2024-12-31"],
+  })),
   { name: "liver-signal", seed: 23, params: { n_participants: 80, n_sites: 3, liver_rate: 0.7 }, as_of: ["2024-06-30", "2024-12-31"] },
   {
     name: "liver-signal-no-bilirubin",
@@ -313,6 +317,24 @@ const CASES = [
     name: "config-nothing-to-stand-in-for", params: {}, protocol: protocolFiles[2],
     config: study({ protocol: { study_id: "case-1" }, conduct: { n_sites: 2, n_participants: 12, screen_fail_rate: 0.1 } }),
   },
+  // The settings of unusual sites and planted signals in a study file, each
+  // alone; the study file study_unusual-sites.yaml, above, has them together.
+  ...[
+    { ae_screen_rate: 2 }, { lab_high_grade_rate: 0.1 + 0.2 }, { liver_rate: 1 / 3 }, { site_traits: [] },
+    { site_traits: [{ trait_site: 2, size: 1 / 3, ae_factor: 0.1 + 0.2, pd_factor: 2.5, pd_last_day: 100 }, { trait_site: 1, lab_factor: null, lag_factor: 3 }] },
+  ].map((conduct, i) => ({
+    name: "config-unusual-" + (i + 1), params: {}, config: study({ conduct: { n_sites: 3, n_participants: 40, ...conduct } }), as_of: ["2024-06-30"], write: true,
+  })),
+  // They stay when a protocol in the call stands in for the file's. This one
+  // is without a bilirubin after first dose, and the note says so.
+  {
+    name: "config-unusual-beside-a-protocol", params: {}, protocol: protocolFiles[0], write: true, as_of: ["2024-03-31"],
+    reference: { visit_labs: [{ lab_visit: "Screening", lab_name: "Total Bilirubin" }] },
+    config: study({
+      protocol: { phase: "P9" },
+      conduct: { n_sites: 3, n_participants: 25, liver_rate: 1, ae_screen_rate: 1, site_traits: [{ trait_site: 3, ae_factor: 0.2 }] },
+    }),
+  },
   // What the file still sets of the size and the length is said in the notes.
   ...[[{}, { months: 9 }], [{ study_end: "last_visit" }, { months: 9 }], [{ months: 7 }, { months: 9 }], [{}, { study_end: "months" }],
     [{ n_participants: 9 }, { study_end: "last_visit" }]].map(([params, conduct], i) => ({
@@ -335,6 +357,10 @@ const CASES = [
     { conduct: JSON.parse("[".repeat(150) + "]".repeat(150)) }, { protocol: { file: 5 } }, { protocol: { file: { format: "nonsense" } } },
     { protocol: { file: { study: {}, usdmVersion: "3.0.0" } } }, { protocol: { arms: { a: 1 } } },
     { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { arm_effects: [] } }, { protocol: { scores: 1 } }, { findings: { arm_effects: null } },
+    { protocol: { site_traits: [] } }, { findings: { site_traits: [] } }, { findings: { liver_rate: 0.1 } }, { protocol: { ae_screen_rate: 1 } },
+    { conduct: { liver_rate: 1.01 } }, { conduct: { lab_high_grade_rate: "0.1" } }, { conduct: { ae_screen_rate: null } }, { conduct: { site_traits: null } },
+    { conduct: { site_traits: { a: 1 } } }, { conduct: { site_traits: [{ trait_site: 11 }] } }, { conduct: { site_traits: [{ trait_site: 1, size: "2" }] } },
+    { conduct: { site_traits: [{ trait_site: 1, "sp\u001b[31m\need": 2 }] } },
     { conduct: { "a\u001b[31m\nError: \u202eb\u2028": 1 } }, { "x\r\ny": 1 },
     { conduct: JSON.parse('{"__proto__": 1}') }, { conduct: { toString: 1 } }, JSON.parse('{"__proto__": 1}'),
   ].map((more, i) => ({ name: "bad-config-" + (i + 1), params: {}, config: study(more), error: true })),

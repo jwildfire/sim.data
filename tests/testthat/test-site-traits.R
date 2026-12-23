@@ -68,6 +68,37 @@ test_that("a site that writes down few events keeps the others as never entered"
   expect_setequal(names(s), names(ds_snapshot(plain_run, "2099-12-31")))
 })
 
+test_that("end dates and disposition stay whole at a site that writes little down", {
+  x <- traited(trait_site = 2L, ae_factor = 0.2, keep = TRUE)
+  on.exit(ds_close(x$run))
+  expect_true(anyNA(at(x$tables, "raw_ae", 2)$entered_dt))
+  for (t in c("raw_subj", "raw_studcomp", "raw_sdrgcomp", "raw_death", "raw_consents")) {
+    expect_identical(x$tables[[t]], plain[[t]], info = t)
+    expect_false(anyNA(x$tables[[t]]$entered_dt), info = t)
+  }
+  expect_false(anyNA(x$tables$raw_studcomp$study_end_dt) || anyNA(x$tables$raw_sdrgcomp$treatment_end_dt))
+  for (d in c("2024-06-30", "2024-12-31")) {
+    now <- ds_snapshot(x$run, d)
+    was <- ds_snapshot(plain_run, d)
+    expect_identical(now$Raw_STUDCOMP, was$Raw_STUDCOMP, info = d)
+    expect_identical(now$Raw_SDRGCOMP, was$Raw_SDRGCOMP, info = d)
+    # The site's own words are those of the events it did write down.
+    expect_identical(now$Raw_AE$aeterm, was$Raw_AE$aeterm[match(now$Raw_AE$event_id, was$Raw_AE$event_id)], info = d)
+  }
+})
+
+test_that("second courses and copies of a medication are missed with their event", {
+  p <- utils::modifyList(params, list(conmed_prob = 1, conmed_repeat_prob = 1, conmed_dup_rate = 1))
+  r <- study(trait_site = 1:10, ae_factor = 0.4, p = p)
+  on.exit(ds_close(r))
+  ae <- ds_table(r, "raw_ae")
+  cm <- ds_table(r, "raw_conmeds")
+  expect_true(any(grepl("/repeat:1", cm$event_id)) && any(grepl("/dup:1", cm$event_id)))
+  missed <- ae$event_id[is.na(ae$entered_dt)]
+  expect_identical(is.na(cm$entered_dt), sub("/conmed:.*", "", cm$event_id) %in% missed)
+  expect_true(any(is.na(cm$entered_dt)) && !all(is.na(cm$entered_dt)))
+})
+
 test_that("a death stays on record, with the event that caused it", {
   p <- list(n_participants = 60, n_sites = 2, death_rate = 0.8, dropout_rate = 0)
   r <- study(trait_site = 1:2, ae_factor = 0, p = p)

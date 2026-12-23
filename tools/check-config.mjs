@@ -101,6 +101,20 @@ if (!given.length) {
   refused("a row with a long name 120,000 times", () => readConfig(study({ protocol: { visit_labs: Array(1.2e5).fill({ ["n".repeat(100)]: 1 }) } }), engine), much);
   refused("a Map for params", () => resolveParams(map, engine.params), /^`params` must be a named list\.$/);
   refused("a Map for reference", () => setReference(engine, map), /^`reference` must be a named list\.$/);
+  // The sites made to differ stand under conduct, and are written there with
+  // only the columns that hold something.
+  const group = engine.reference.find((r) => r.id === "site_traits").group;
+  if (group !== "conduct") bad++;
+  console.log((group === "conduct" ? "equal     " : "DIFFERENT ") + "site_traits belongs under " + group);
+  const site_traits = [{ trait_site: 2, ae_factor: 0.3 }, { trait_site: 3, ae_factor: null }];
+  const written = configOf({
+    engine: setReference(engine, { site_traits }), seed: "1",
+    params: { ...Object.fromEntries(Object.entries(engine.params).map(([name, d]) => [name, d.default])), study_id: "a", liver_rate: 0.1 },
+  });
+  const kept = isDeepStrictEqual(written.conduct.site_traits, site_traits) && written.conduct.liver_rate === 0.1 &&
+    isDeepStrictEqual(readConfig(written, engine).reference.site_traits, site_traits);
+  if (!kept) bad++;
+  console.log((kept ? "equal     " : "DIFFERENT ") + "site_traits written under conduct and read again");
   // A seed that some readers would not have exactly is written as a text.
   const params = Object.fromEntries(Object.entries(engine.params).map(([name, d]) => [name, d.default]));
   for (const [seed, want] of [["2147483647", 2147483647], ["2147483648", "2147483648"], ["-3000000000", "-3000000000"], ["007", "007"]]) {

@@ -111,18 +111,18 @@ test_that("labs that lack a liver test get a note, and the rest of the course", 
     ref$visit_labs <- visits
     ds_run(list(n_participants = 60, n_sites = 2, liver_rate = 1, ...), seed = 2, reference = ref)
   }
-  no_tb <- run(labs$lbtstnam != tests[3])
+  no_tb <- run(labs$lab_name != tests[3])
   expect_identical(no_tb$notes, "No visit a week or more after first dose draws Total Bilirubin (with a normal range), so the liver courses of liver_rate do not show there.")
   x <- ds_table(no_tb, "raw_lb")
   expect_gt(max((x$rptresn / x$lbnrhi)[x$lbtstnam == tests[1]]), 5)
   expect_true(any(grepl("/liver_ae:", ds_table(no_tb, "raw_ae")$event_id)))
   expect_output(print(no_tb), "notes: 1")
   ds_close(no_tb)
-  none <- run(!labs$lbtstnam %in% tests)
+  none <- run(!labs$lab_name %in% tests)
   expect_match(none$notes, "^No visit a week or more after first dose draws .* or .* or .*, so .* show only as adverse events\\.$")
   ds_close(none)
   # Drawn before a course can start, at screening and first dose, is not enough.
-  screening <- run(TRUE, visits = data.frame(lab_visit = c("Screening", "VISIT 1", "VISIT 1", "VISIT 2"), lab_n = c(5L, 5L, 1L, 1L)))
+  screening <- run(TRUE, visits = data.frame(lab_visit = c("Screening", "VISIT 1", "VISIT 1", "VISIT 2"), lab_name = tests[c(3, 3, 1, 1)]))
   expect_match(screening$notes, "^No visit a week or more after first dose draws Aspartate Aminotransferase or Total Bilirubin \\(")
   ds_close(screening)
 })
@@ -131,12 +131,15 @@ test_that("a protocol's own notes come first", {
   small <- ds_protocol(test_path("fixtures", "protocol_small.json"))
   labs <- small$reference$lab_tests
   r <- ds_run(list(n_participants = 10, n_sites = 1, liver_rate = 1), protocol = small, reference = list(
-    lab_tests = labs[labs$lbtstnam != tests[1], ],
-    visit_labs = small$reference$visit_labs[small$reference$visit_labs$lab_n %in% labs$lb_test_n[labs$lbtstnam != tests[1]], ]
+    lab_tests = labs[labs$lab_name != tests[1], ],
+    visit_labs = small$reference$visit_labs[small$reference$visit_labs$lab_name != tests[1], ]
   ))
   on.exit(ds_close(r))
   expect_identical(r$notes[seq_along(small$notes)], small$notes)
-  expect_match(r$notes[length(small$notes) + 1], "^No visit a week or more after first dose draws Alanine Aminotransferase")
+  # Last, after the errors planted on purpose.
+  last <- tail(r$notes, 2)
+  expect_match(last[1], "^Errors planted on purpose")
+  expect_match(last[2], "^No visit a week or more after first dose draws Alanine Aminotransferase \\(")
 })
 
 test_that("the study's Notes are checked as other SQL is", {
@@ -149,6 +152,12 @@ test_that("the study's Notes are checked as other SQL is", {
   e <- tryCatch(ds_workflows(d), error = conditionMessage)
   expect_match(e, "study: a note uses raw_ae", fixed = TRUE)
   expect_match(e, "study: a note uses something other than SELECT", fixed = TRUE)
+  # What a note selects is one line, whatever the text in it.
+  file.copy(system.file("workflows", "study", "study.yaml", package = "sim.data"), f, overwrite = TRUE)
+  writeLines(sub("^  Notes:", "  Notes:\n    - SELECT 'x ' || study_title AS note FROM params", readLines(f)), f)
+  r <- ds_run(list(n_participants = 2, n_sites = 1, study_title = "a\n\u001b[31mb"), workflows = ds_workflows(d))
+  on.exit(ds_close(r))
+  expect_identical(r$notes, "x a [31mb")
 })
 
 ds_close(r)

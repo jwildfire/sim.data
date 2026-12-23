@@ -26,8 +26,7 @@ meta:
     Y) when it was entered more than one day after onset, else N; blank for
     an event that is not serious. An event with no lag was never entered: it
     has no entry date, and no snapshot shows it. The event is also kept in
-    the site's own
-    words (aeterm), drawn from the wordings ae_reported_terms lists for its
+    the site's own words (aeterm), drawn from the wordings ae_reported_terms lists for its
     term: the coded term itself with chance 0.3, a misspelling with chance
     0.05, one of four others otherwise. The wording changes
     nothing else: mdrpt_nsv holds the coded term, the true event. aeterm is

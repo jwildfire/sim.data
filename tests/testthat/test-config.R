@@ -31,7 +31,7 @@ expect_same_study <- function(a, b) {
 
 test_that("each study file of the tests is read as kept", {
   files <- study_fixtures(test_path("fixtures"))
-  expect_length(files, 13)
+  expect_length(files, 14)
   kept <- jsonlite::read_json(fixture("study_files.json"))
   expect_equal(jsonlite::parse_json(study_files_json(files)), kept)
 })
@@ -320,6 +320,76 @@ test_that("a study written to a file and read again is the same, row for row", {
   s <- function(config) study_settings(list(), list(), NULL, shared, ds_config(config))
   expect_equal(s(f)$values, s(whole)$values, tolerance = 0)
   expect_identical(s(f)$workflows, s(whole)$workflows)
+})
+
+# Sites made to differ, more high-grade labs, events before first dose and a
+# liver course, in a study file and in a call.
+unusual <- list(ae_screen_rate = 1.5, lab_high_grade_rate = 0.02, liver_rate = 0.25)
+traits <- data.frame(trait_site = c(1, 3, 4), size = c(2.5, NA, NA), ae_factor = c(NA, 0.3, 1 / 3), pd_factor = c(2, NA, 0.5),
+  pd_last_day = c(NA, NA, 90), lab_factor = c(NA, 4, NA))
+
+test_that("the settings of unusual sites and planted signals stand under conduct", {
+  x <- ds_config(fixture("study_unusual-sites.yaml"))
+  expect_identical(x$params[names(unusual)], unusual)
+  expect_null(x$protocol)
+  r <- ds_run(config = x)
+  by_hand <- ds_run(c(list(study_id = "unusual-sites", n_participants = 60, n_sites = 5), unusual), seed = 77,
+    reference = list(site_traits = traits))
+  plain <- ds_run(list(study_id = "unusual-sites", n_participants = 60, n_sites = 5), seed = 77)
+  on.exit(lapply(list(r, by_hand, plain), ds_close))
+  expect_same_study(r, by_hand)
+  expect_identical(ds_table(r, "site_profile")$made_to_differ, c(TRUE, FALSE, TRUE, TRUE, FALSE))
+  # Each of them is seen in the rows.
+  ae <- ds_table(r, "raw_ae")
+  expect_true(any(grepl("/screening_ae:", ae$event_id)) && any(grepl("/liver_ae:", ae$event_id)) && anyNA(ae$entered_dt))
+  high <- function(run) mean(ds_table(run, "raw_lb")$toxgrg_nsv %in% c("3", "4"))
+  expect_gt(high(r), 2 * high(plain))
+  # The call wins over the file, a table as a whole.
+  s <- study_settings(list(liver_rate = 0), list(site_traits = data.frame(trait_site = 2, size = 0)), NULL, shared, x)
+  expect_identical(s$values$liver_rate, 0)
+  expect_identical(s$values$ae_screen_rate, 1.5)
+  expect_length(s$workflows$reference$site_traits$rows, 1)
+
+  stops <- function(sentence, ...) expect_error(ds_config(study_file(...)), sentence, fixed = TRUE)
+  stops("The setting site_traits belongs under conduct in a study file, not under protocol.", "protocol: {site_traits: []}")
+  stops("The setting site_traits belongs under conduct in a study file, not under findings.", "findings: {site_traits: []}")
+  for (nm in names(unusual)) {
+    stops(paste("The setting", nm, "belongs under conduct in a study file, not under findings."), paste0("findings: {", nm, ": 0}"))
+  }
+  stops("Parameter ae_screen_rate must be from 0 to 3.", "conduct: {ae_screen_rate: 3.5}")
+  stops("Parameter lab_high_grade_rate must be from 0 to 1.", "conduct: {lab_high_grade_rate: -0.1}")
+  stops("Parameter liver_rate must be from 0 to 1.", "conduct: {liver_rate: 2}")
+  stops("Reference table site_traits, row 1: trait_site must be a whole number.", "conduct: {site_traits: [{trait_site: '1'}]}")
+  stops("Reference table site_traits has no column named speed.", "conduct: {site_traits: [{trait_site: 1, speed: 2}]}")
+  # What the numbers of a table may be is checked with the rest of the study.
+  expect_error(ds_run(config = study_file("conduct: {n_sites: 2, site_traits: [{trait_site: 3}]}")),
+    "site_traits has a row for site 3, but the sites are numbered 1 to 2.", fixed = TRUE)
+})
+
+test_that("a protocol given in the call leaves the unusual sites of the file", {
+  r <- ds_run(list(n_participants = 20), config = fixture("study_unusual-sites.yaml"), protocol = fixture("protocol_small.json"))
+  on.exit(ds_close(r))
+  expect_identical(r$params[names(unusual)], unusual)
+  expect_identical(ds_table(r, "site_profile")$made_to_differ, c(TRUE, FALSE, TRUE, TRUE, FALSE))
+  expect_false(any(grepl("stands in", r$notes)))
+})
+
+test_that("a study with unusual sites is written in full, and is the same again", {
+  dir <- withr_dir()
+  r <- ds_run(config = fixture("study_unusual-sites.yaml"), workflows = shared)
+  on.exit(ds_close(r))
+  for (name in c("a.yaml", "a.json")) {
+    f <- file.path(dir, name)
+    ds_write_config(r, f)
+    x <- if (name == "a.json") jsonlite::read_json(f) else yaml::read_yaml(f)
+    expect_true(all(c("site_traits", names(unusual)) %in% names(x$conduct)))
+    # Only the rows given, and only the columns that hold something.
+    expect_length(x$conduct$site_traits, 3)
+    expect_identical(names(x$conduct$site_traits[[1]]), names(traits))
+    again <- ds_run(config = f, workflows = shared)
+    expect_same_study(r, again)
+    ds_close(again)
+  }
 })
 
 test_that("a seed too large for some readers is written as a text, and draws the same", {

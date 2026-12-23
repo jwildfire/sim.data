@@ -328,6 +328,22 @@ const run = await runStudy(db, engine, {
 });
 ```
 
+### In a study file
+
+All of these stand under `conduct` in a study file (see "One file for a study"
+below). So they stay when a `protocol` in the call takes the place of the file's
+own.
+
+```yaml
+conduct:
+  ae_screen_rate: 2
+  lab_high_grade_rate: 0.014
+  liver_rate: 0.08
+  site_traits:
+    - {trait_site: 1, size: 3.5}
+    - {trait_site: 2, ae_factor: 0.3}
+```
+
 ## One file for a study
 
 A whole study fits in one YAML or JSON file, study.yaml: its id, its seed, what
