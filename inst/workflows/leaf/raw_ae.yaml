@@ -5,6 +5,8 @@ meta:
     The adverse event record (Raw_AE).
     Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise
     with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event
+    before first dose (event type screening_ae) is milder: grades 1 to 4 at
+    60/28/9/3%, so about one in ten is serious. An event
     whose term is one kept for fatal events (the fatal adverse event of a
     death caused by one) is grade 5, serious, ends on the day of death, has
     outcome Fatal and resulted in death (aesdth Yes). An event before the
@@ -111,6 +113,11 @@ steps:
                 coalesce(w.reported_term, t.term) AS aeterm,
                 t.fatal_n IS NOT NULL AS fatal,
                 CASE WHEN t.fatal_n IS NOT NULL THEN 5
+                     WHEN ev.event_type = 'screening_ae'
+                       THEN CASE WHEN u(ev.event_id, 'grade') < 0.60 THEN 1
+                                 WHEN u(ev.event_id, 'grade') < 0.88 THEN 2
+                                 WHEN u(ev.event_id, 'grade') < 0.97 THEN 3
+                                 ELSE 4 END
                      WHEN u(ev.event_id, 'grade') < 0.45 THEN 1
                      WHEN u(ev.event_id, 'grade') < 0.75 THEN 2
                      WHEN u(ev.event_id, 'grade') < 0.90 THEN 3

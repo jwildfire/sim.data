@@ -79,6 +79,14 @@
       "max": 3,
       "description": "Adverse events per participant per 30 days on study (at most 3)."
     },
+    "ae_screen_rate": {
+      "group": "conduct",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 3,
+      "description": "Adverse events per screened participant per 30 days between screening and first dose (until the participant leaves, for a screen failure)."
+    },
     "conmed_prob": {
       "group": "conduct",
       "type": "number",
@@ -2277,6 +2285,96 @@
           "13",
           "6",
           "febrile nuetropenia"
+        ],
+        [
+          "14",
+          "1",
+          "Nasopharyngitis"
+        ],
+        [
+          "14",
+          "2",
+          "common cold"
+        ],
+        [
+          "14",
+          "3",
+          "head cold"
+        ],
+        [
+          "14",
+          "4",
+          "has a cold"
+        ],
+        [
+          "14",
+          "5",
+          "runny nose and sore throat"
+        ],
+        [
+          "14",
+          "6",
+          "nasopharingitis"
+        ],
+        [
+          "15",
+          "1",
+          "Hypertension"
+        ],
+        [
+          "15",
+          "2",
+          "high blood pressure"
+        ],
+        [
+          "15",
+          "3",
+          "HTN"
+        ],
+        [
+          "15",
+          "4",
+          "raised blood pressure"
+        ],
+        [
+          "15",
+          "5",
+          "blood pressure up"
+        ],
+        [
+          "15",
+          "6",
+          "hypertention"
+        ],
+        [
+          "16",
+          "1",
+          "Vessel puncture site bruise"
+        ],
+        [
+          "16",
+          "2",
+          "bruise from blood draw"
+        ],
+        [
+          "16",
+          "3",
+          "bruise where blood was taken"
+        ],
+        [
+          "16",
+          "4",
+          "bruised arm after blood test"
+        ],
+        [
+          "16",
+          "5",
+          "bruising at needle site"
+        ],
+        [
+          "16",
+          "6",
+          "vessel punture site bruise"
         ]
       ]
     },
@@ -2285,7 +2383,7 @@
       "name": "ae_terms",
       "replace": false,
       "group": null,
-      "description": "Adverse event terms, their body systems and two medications that treat each. Terms 1 to 10 are drawn for adverse events on study; the terms with a fatal_n are drawn only for the fatal adverse event of a death caused by one, which has no medication.",
+      "description": "Adverse event terms, their body systems and two medications that treat each. The terms with a study_n are drawn for adverse events on study. Those with a fatal_n are drawn only for the fatal adverse event of a death caused by one, which has no medication. Those with a screen_n are drawn for events before first dose: common complaints, and what a screening visit finds or causes.",
       "columns": [
         {
           "name": "term_n",
@@ -2310,6 +2408,14 @@
         {
           "name": "fatal_n",
           "type": "INTEGER"
+        },
+        {
+          "name": "study_n",
+          "type": "INTEGER"
+        },
+        {
+          "name": "screen_n",
+          "type": "INTEGER"
         }
       ],
       "checks": [],
@@ -2320,7 +2426,9 @@
           "Nervous system disorders",
           "ACETAMINOPHEN",
           "IBUPROFEN",
-          null
+          null,
+          "1",
+          "1"
         ],
         [
           "2",
@@ -2328,6 +2436,8 @@
           "Gastrointestinal disorders",
           "ONDANSETRON",
           "METOCLOPRAMIDE",
+          null,
+          "2",
           null
         ],
         [
@@ -2336,7 +2446,9 @@
           "General disorders and administration site conditions",
           "DEXAMETHASONE",
           "METHYLPHENIDATE",
-          null
+          null,
+          "3",
+          "2"
         ],
         [
           "4",
@@ -2344,6 +2456,8 @@
           "Gastrointestinal disorders",
           "LOPERAMIDE",
           "DIPHENOXYLATE/ATROPINE",
+          null,
+          "4",
           null
         ],
         [
@@ -2352,6 +2466,8 @@
           "Skin and subcutaneous tissue disorders",
           "HYDROCORTISONE",
           "DIPHENHYDRAMINE",
+          null,
+          "5",
           null
         ],
         [
@@ -2360,7 +2476,9 @@
           "Respiratory, thoracic and mediastinal disorders",
           "DEXTROMETHORPHAN",
           "BENZONATATE",
-          null
+          null,
+          "6",
+          "3"
         ],
         [
           "7",
@@ -2368,7 +2486,9 @@
           "Musculoskeletal and connective tissue disorders",
           "IBUPROFEN",
           "ACETAMINOPHEN",
-          null
+          null,
+          "7",
+          "4"
         ],
         [
           "8",
@@ -2376,7 +2496,9 @@
           "Nervous system disorders",
           "MECLIZINE",
           "MECLIZINE",
-          null
+          null,
+          "8",
+          "5"
         ],
         [
           "9",
@@ -2384,6 +2506,8 @@
           "General disorders and administration site conditions",
           "ACETAMINOPHEN",
           "IBUPROFEN",
+          null,
+          "9",
           null
         ],
         [
@@ -2392,7 +2516,9 @@
           "Psychiatric disorders",
           "ZOLPIDEM",
           "MELATONIN",
-          null
+          null,
+          "10",
+          "6"
         ],
         [
           "11",
@@ -2400,7 +2526,9 @@
           "Infections and infestations",
           null,
           null,
-          "1"
+          "1",
+          null,
+          null
         ],
         [
           "12",
@@ -2408,7 +2536,9 @@
           "Infections and infestations",
           null,
           null,
-          "2"
+          "2",
+          null,
+          null
         ],
         [
           "13",
@@ -2416,7 +2546,39 @@
           "Blood and lymphatic system disorders",
           null,
           null,
-          "3"
+          "3",
+          null,
+          null
+        ],
+        [
+          "14",
+          "Nasopharyngitis",
+          "Infections and infestations",
+          "ACETAMINOPHEN",
+          "PSEUDOEPHEDRINE",
+          null,
+          null,
+          "7"
+        ],
+        [
+          "15",
+          "Hypertension",
+          "Vascular disorders",
+          "AMLODIPINE",
+          "LISINOPRIL",
+          null,
+          null,
+          "8"
+        ],
+        [
+          "16",
+          "Vessel puncture site bruise",
+          "General disorders and administration site conditions",
+          "IBUPROFEN",
+          "ACETAMINOPHEN",
+          null,
+          null,
+          "9"
         ]
       ]
     },
@@ -5124,7 +5286,7 @@
       "meta": {
         "Type": "event",
         "ID": "adverse_events",
-        "Description": "Adverse events of one enrolled participant. Time on study, from first dose (or enrollment for a participant never dosed) to the participant's end, is cut into 10-day slots; each slot has an adverse event with chance ae_rate / 3, so ae_rate is the expected number per 30 days. The term is one of the ae_terms that are not kept for fatal events. A site whose ae_factor is above 1 (site_traits) has more: another pass over the slots for every 1 of the factor above the first, the last with its remainder as a share of the chance, so a factor of 2.5 gives 2.5 times the events.",
+        "Description": "Adverse events of one enrolled participant. Time on study, from first dose (or enrollment for a participant never dosed) to the participant's end, is cut into 10-day slots; each slot has an adverse event with chance ae_rate / 3, so ae_rate is the expected number per 30 days. The term is one of the ae_terms with a study_n. A site whose ae_factor is above 1 (site_traits) has more: another pass over the slots for every 1 of the factor above the first, the last with its remainder as a share of the chance, so a factor of 2.5 gives 2.5 times the events.",
         "Reads": ["ae_terms", "ev"],
         "Appends": [],
         "Calls": ["adverse_event"]
@@ -5140,7 +5302,7 @@
             "where": "u(ev.event_id, 'occurs') < ev.ae_rate / 3.0\n  * least(1, greatest(ev.ae_factor, 1)\n             - floor((ev.rep - 1) / floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10)))",
             "with": {
               "event_dt": "coalesce(ev.first_dose_dt, ev.enroll_dt)\n  + CAST((ev.rep - 1) % CAST(floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10) AS INTEGER)\n         AS INTEGER) * 10\n  + u_int(ev.event_id, 'onset_day', 0, 9)",
-              "ae_term_n": "u_int(ev.event_id, 'term', 1, (SELECT count(*) FROM ae_terms t WHERE t.fatal_n IS NULL))"
+              "ae_term_n": "(SELECT t.term_n FROM ae_terms t\n WHERE t.study_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.study_n) FROM ae_terms t2)))"
             }
           }
         }
@@ -5750,7 +5912,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_ae",
-        "Description": "The adverse event record (Raw_AE). Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event whose term is one kept for fatal events (the fatal adverse event of a death caused by one) is grade 5, serious, ends on the day of death, has outcome Fatal and resulted in death (aesdth Yes). An event before the first dose, or of a participant never dosed, is not related to study drug; otherwise it is with chance 0.5 (aereldrv says the same in words). An event that has not ended by the participant's last day on study is still ongoing (aeongo Y): its end date is the last day it was observed, the participant's last day, and its outcome is Recovering/Resolving (chance 0.6) or Not Recovered/Not Resolved. An event still going on when the participant died ends that day, Not Recovered/Not Resolved. An event that ended is Recovered/Resolved, or Recovered/Resolved with Sequelae with chance 0.05/0.1/0.2/0.3 at grade 1/2/3/4. A serious event is entered sae_entry_lag days after onset, any other event entry_lag days (both drawn by the caller). A serious event is late (drv_sae_late_flag Y) when it was entered more than one day after onset, else N; blank for an event that is not serious. An event with no lag was never entered: it has no entry date, and no snapshot shows it. The event is also kept in the site's own words (aeterm), drawn from the wordings ae_reported_terms lists for its term: the coded term itself with chance 0.3, a misspelling with chance 0.05, one of four others otherwise. The wording changes nothing else: mdrpt_nsv holds the coded term, the true event. aeterm is sim.data's own extra column, which gsm.datasim's table does not have, so it comes after gsm.datasim's columns.",
+        "Description": "The adverse event record (Raw_AE). Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event before first dose (event type screening_ae) is milder: grades 1 to 4 at 60/28/9/3%, so about one in ten is serious. An event whose term is one kept for fatal events (the fatal adverse event of a death caused by one) is grade 5, serious, ends on the day of death, has outcome Fatal and resulted in death (aesdth Yes). An event before the first dose, or of a participant never dosed, is not related to study drug; otherwise it is with chance 0.5 (aereldrv says the same in words). An event that has not ended by the participant's last day on study is still ongoing (aeongo Y): its end date is the last day it was observed, the participant's last day, and its outcome is Recovering/Resolving (chance 0.6) or Not Recovered/Not Resolved. An event still going on when the participant died ends that day, Not Recovered/Not Resolved. An event that ended is Recovered/Resolved, or Recovered/Resolved with Sequelae with chance 0.05/0.1/0.2/0.3 at grade 1/2/3/4. A serious event is entered sae_entry_lag days after onset, any other event entry_lag days (both drawn by the caller). A serious event is late (drv_sae_late_flag Y) when it was entered more than one day after onset, else N; blank for an event that is not serious. An event with no lag was never entered: it has no entry date, and no snapshot shows it. The event is also kept in the site's own words (aeterm), drawn from the wordings ae_reported_terms lists for its term: the coded term itself with chance 0.3, a misspelling with chance 0.05, one of four others otherwise. The wording changes nothing else: mdrpt_nsv holds the coded term, the true event. aeterm is sim.data's own extra column, which gsm.datasim's table does not have, so it comes after gsm.datasim's columns.",
         "Reads": ["ae_reported_terms", "ae_terms", "ev"],
         "Appends": ["raw_ae"],
         "Calls": []
@@ -5760,9 +5922,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid, a.aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,\n  CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,\n  a.aerel,\n  a.aeout,\n  CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,\n  CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,\n  CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,\n  CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'\n       WHEN a.aeser = 'Y' AND a.lag IS NOT NULL THEN 'N' END AS drv_sae_late_flag,\n  a.aest_dt,\n  coalesce(a.ended_dt, a.last_dt) AS aeen_dt,\n  a.aeterm,\n  a.ended_dt, a.aeout_ongoing, a.event_id,\n  a.aest_dt + a.lag AS entered_dt\nFROM (\n  SELECT\n    o.*,\n    CASE WHEN o.fatal THEN 'Fatal'\n         WHEN o.ended_dt IS NULL THEN o.aeout_ongoing\n         WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'\n         WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1\n                                                        WHEN 3 THEN 0.2 ELSE 0.3 END\n           THEN 'Recovered/Resolved with Sequelae'\n         ELSE 'Recovered/Resolved' END AS aeout,\n    CASE WHEN o.aeser = 'Y' THEN o.sae_lag ELSE o.other_lag END AS lag\n  FROM (\n    SELECT\n      s.*,\n      CASE WHEN s.aetoxgr >= 4 THEN 'Y'\n           WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'\n           WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'\n           WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'\n           ELSE 'N' END AS aeser,\n      CASE WHEN s.fatal THEN s.last_dt\n           WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration\n           WHEN s.end_reason = 'death' THEN s.last_dt\n      END AS ended_dt,\n      NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,\n      CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'\n           ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing\n    FROM (\n      SELECT\n        ev.study_id AS studyid,\n        ev.subjid,\n        t.term AS mdrpt_nsv,\n        t.soc AS mdrsoc_nsv,\n        coalesce(w.reported_term, t.term) AS aeterm,\n        t.fatal_n IS NOT NULL AS fatal,\n        CASE WHEN t.fatal_n IS NOT NULL THEN 5\n             WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n             WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n             WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n             ELSE 4 END AS aetoxgr,\n        CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n             WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n        ev.event_dt AS aest_dt,\n        u_int(ev.event_id, 'duration', 1, 30) AS duration,\n        ev.end_dt AS last_dt,\n        ev.end_reason,\n        ev.event_id,\n        ev.entry_lag AS other_lag,\n        ev.sae_entry_lag AS sae_lag\n      FROM ev\n      JOIN ae_terms t ON t.term_n = ev.ae_term_n\n      LEFT JOIN ae_reported_terms w\n        ON w.term_n = t.term_n\n        AND w.word_n = CASE WHEN u(ev.event_id, 'aeterm') < 0.30 THEN 1\n                            WHEN u(ev.event_id, 'aeterm') < 0.55 THEN 2\n                            WHEN u(ev.event_id, 'aeterm') < 0.75 THEN 3\n                            WHEN u(ev.event_id, 'aeterm') < 0.87 THEN 4\n                            WHEN u(ev.event_id, 'aeterm') < 0.95 THEN 5\n                            ELSE 6 END\n    ) s\n  ) o\n) a"
+            "sql": "INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid, a.aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,\n  CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,\n  a.aerel,\n  a.aeout,\n  CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,\n  CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,\n  CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,\n  CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'\n       WHEN a.aeser = 'Y' AND a.lag IS NOT NULL THEN 'N' END AS drv_sae_late_flag,\n  a.aest_dt,\n  coalesce(a.ended_dt, a.last_dt) AS aeen_dt,\n  a.aeterm,\n  a.ended_dt, a.aeout_ongoing, a.event_id,\n  a.aest_dt + a.lag AS entered_dt\nFROM (\n  SELECT\n    o.*,\n    CASE WHEN o.fatal THEN 'Fatal'\n         WHEN o.ended_dt IS NULL THEN o.aeout_ongoing\n         WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'\n         WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1\n                                                        WHEN 3 THEN 0.2 ELSE 0.3 END\n           THEN 'Recovered/Resolved with Sequelae'\n         ELSE 'Recovered/Resolved' END AS aeout,\n    CASE WHEN o.aeser = 'Y' THEN o.sae_lag ELSE o.other_lag END AS lag\n  FROM (\n    SELECT\n      s.*,\n      CASE WHEN s.aetoxgr >= 4 THEN 'Y'\n           WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'\n           WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'\n           WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'\n           ELSE 'N' END AS aeser,\n      CASE WHEN s.fatal THEN s.last_dt\n           WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration\n           WHEN s.end_reason = 'death' THEN s.last_dt\n      END AS ended_dt,\n      NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,\n      CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'\n           ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing\n    FROM (\n      SELECT\n        ev.study_id AS studyid,\n        ev.subjid,\n        t.term AS mdrpt_nsv,\n        t.soc AS mdrsoc_nsv,\n        coalesce(w.reported_term, t.term) AS aeterm,\n        t.fatal_n IS NOT NULL AS fatal,\n        CASE WHEN t.fatal_n IS NOT NULL THEN 5\n             WHEN ev.event_type = 'screening_ae'\n               THEN CASE WHEN u(ev.event_id, 'grade') < 0.60 THEN 1\n                         WHEN u(ev.event_id, 'grade') < 0.88 THEN 2\n                         WHEN u(ev.event_id, 'grade') < 0.97 THEN 3\n                         ELSE 4 END\n             WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n             WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n             WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n             ELSE 4 END AS aetoxgr,\n        CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n             WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n        ev.event_dt AS aest_dt,\n        u_int(ev.event_id, 'duration', 1, 30) AS duration,\n        ev.end_dt AS last_dt,\n        ev.end_reason,\n        ev.event_id,\n        ev.entry_lag AS other_lag,\n        ev.sae_entry_lag AS sae_lag\n      FROM ev\n      JOIN ae_terms t ON t.term_n = ev.ae_term_n\n      LEFT JOIN ae_reported_terms w\n        ON w.term_n = t.term_n\n        AND w.word_n = CASE WHEN u(ev.event_id, 'aeterm') < 0.30 THEN 1\n                            WHEN u(ev.event_id, 'aeterm') < 0.55 THEN 2\n                            WHEN u(ev.event_id, 'aeterm') < 0.75 THEN 3\n                            WHEN u(ev.event_id, 'aeterm') < 0.87 THEN 4\n                            WHEN u(ev.event_id, 'aeterm') < 0.95 THEN 5\n                            ELSE 6 END\n    ) s\n  ) o\n) a"
           },
-          "statements": ["INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid, a.aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,\n  CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,\n  a.aerel,\n  a.aeout,\n  CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,\n  CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,\n  CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,\n  CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'\n       WHEN a.aeser = 'Y' AND a.lag IS NOT NULL THEN 'N' END AS drv_sae_late_flag,\n  a.aest_dt,\n  coalesce(a.ended_dt, a.last_dt) AS aeen_dt,\n  a.aeterm,\n  a.ended_dt, a.aeout_ongoing, a.event_id,\n  a.aest_dt + a.lag AS entered_dt\nFROM (\n  SELECT\n    o.*,\n    CASE WHEN o.fatal THEN 'Fatal'\n         WHEN o.ended_dt IS NULL THEN o.aeout_ongoing\n         WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'\n         WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1\n                                                        WHEN 3 THEN 0.2 ELSE 0.3 END\n           THEN 'Recovered/Resolved with Sequelae'\n         ELSE 'Recovered/Resolved' END AS aeout,\n    CASE WHEN o.aeser = 'Y' THEN o.sae_lag ELSE o.other_lag END AS lag\n  FROM (\n    SELECT\n      s.*,\n      CASE WHEN s.aetoxgr >= 4 THEN 'Y'\n           WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'\n           WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'\n           WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'\n           ELSE 'N' END AS aeser,\n      CASE WHEN s.fatal THEN s.last_dt\n           WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration\n           WHEN s.end_reason = 'death' THEN s.last_dt\n      END AS ended_dt,\n      NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,\n      CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'\n           ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing\n    FROM (\n      SELECT\n        ev.study_id AS studyid,\n        ev.subjid,\n        t.term AS mdrpt_nsv,\n        t.soc AS mdrsoc_nsv,\n        coalesce(w.reported_term, t.term) AS aeterm,\n        t.fatal_n IS NOT NULL AS fatal,\n        CASE WHEN t.fatal_n IS NOT NULL THEN 5\n             WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n             WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n             WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n             ELSE 4 END AS aetoxgr,\n        CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n             WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n        ev.event_dt AS aest_dt,\n        u_int(ev.event_id, 'duration', 1, 30) AS duration,\n        ev.end_dt AS last_dt,\n        ev.end_reason,\n        ev.event_id,\n        ev.entry_lag AS other_lag,\n        ev.sae_entry_lag AS sae_lag\n      FROM ev\n      JOIN ae_terms t ON t.term_n = ev.ae_term_n\n      LEFT JOIN ae_reported_terms w\n        ON w.term_n = t.term_n\n        AND w.word_n = CASE WHEN u(ev.event_id, 'aeterm') < 0.30 THEN 1\n                            WHEN u(ev.event_id, 'aeterm') < 0.55 THEN 2\n                            WHEN u(ev.event_id, 'aeterm') < 0.75 THEN 3\n                            WHEN u(ev.event_id, 'aeterm') < 0.87 THEN 4\n                            WHEN u(ev.event_id, 'aeterm') < 0.95 THEN 5\n                            ELSE 6 END\n    ) s\n  ) o\n) a"]
+          "statements": ["INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid, a.aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,\n  CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,\n  a.aerel,\n  a.aeout,\n  CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,\n  CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,\n  CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,\n  CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'\n       WHEN a.aeser = 'Y' AND a.lag IS NOT NULL THEN 'N' END AS drv_sae_late_flag,\n  a.aest_dt,\n  coalesce(a.ended_dt, a.last_dt) AS aeen_dt,\n  a.aeterm,\n  a.ended_dt, a.aeout_ongoing, a.event_id,\n  a.aest_dt + a.lag AS entered_dt\nFROM (\n  SELECT\n    o.*,\n    CASE WHEN o.fatal THEN 'Fatal'\n         WHEN o.ended_dt IS NULL THEN o.aeout_ongoing\n         WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'\n         WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1\n                                                        WHEN 3 THEN 0.2 ELSE 0.3 END\n           THEN 'Recovered/Resolved with Sequelae'\n         ELSE 'Recovered/Resolved' END AS aeout,\n    CASE WHEN o.aeser = 'Y' THEN o.sae_lag ELSE o.other_lag END AS lag\n  FROM (\n    SELECT\n      s.*,\n      CASE WHEN s.aetoxgr >= 4 THEN 'Y'\n           WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'\n           WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'\n           WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'\n           ELSE 'N' END AS aeser,\n      CASE WHEN s.fatal THEN s.last_dt\n           WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration\n           WHEN s.end_reason = 'death' THEN s.last_dt\n      END AS ended_dt,\n      NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,\n      CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'\n           ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing\n    FROM (\n      SELECT\n        ev.study_id AS studyid,\n        ev.subjid,\n        t.term AS mdrpt_nsv,\n        t.soc AS mdrsoc_nsv,\n        coalesce(w.reported_term, t.term) AS aeterm,\n        t.fatal_n IS NOT NULL AS fatal,\n        CASE WHEN t.fatal_n IS NOT NULL THEN 5\n             WHEN ev.event_type = 'screening_ae'\n               THEN CASE WHEN u(ev.event_id, 'grade') < 0.60 THEN 1\n                         WHEN u(ev.event_id, 'grade') < 0.88 THEN 2\n                         WHEN u(ev.event_id, 'grade') < 0.97 THEN 3\n                         ELSE 4 END\n             WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n             WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n             WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n             ELSE 4 END AS aetoxgr,\n        CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n             WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n        ev.event_dt AS aest_dt,\n        u_int(ev.event_id, 'duration', 1, 30) AS duration,\n        ev.end_dt AS last_dt,\n        ev.end_reason,\n        ev.event_id,\n        ev.entry_lag AS other_lag,\n        ev.sae_entry_lag AS sae_lag\n      FROM ev\n      JOIN ae_terms t ON t.term_n = ev.ae_term_n\n      LEFT JOIN ae_reported_terms w\n        ON w.term_n = t.term_n\n        AND w.word_n = CASE WHEN u(ev.event_id, 'aeterm') < 0.30 THEN 1\n                            WHEN u(ev.event_id, 'aeterm') < 0.55 THEN 2\n                            WHEN u(ev.event_id, 'aeterm') < 0.75 THEN 3\n                            WHEN u(ev.event_id, 'aeterm') < 0.87 THEN 4\n                            WHEN u(ev.event_id, 'aeterm') < 0.95 THEN 5\n                            ELSE 6 END\n    ) s\n  ) o\n) a"]
         }
       ]
     },
@@ -6380,10 +6542,10 @@
       "meta": {
         "Type": "participant",
         "ID": "participant_record",
-        "Description": "Everything recorded about one participant, in the order of a participant's life: screening, the enrollment decision, the visits (the Screening visit for every screened participant, later visits for dosed participants only), then for enrolled participants adverse events and protocol deviations, new anticancer therapy, the end of treatment and the end of study. A participant still on study when the study ends is closed out on the study's last day. Treatment that reaches the End of Treatment visit ends there (the visit writes that record); otherwise it ends on the participant's last day. The participant record comes last, so it can count time on treatment to the end of treatment record; it is still entered on the screening day. Later domains add a Call here.",
-        "Reads": ["ev", "ie_criteria", "visit_plan"],
+        "Description": "Everything recorded about one participant, in the order of a participant's life: screening, the enrollment decision, the visits (the Screening visit for every screened participant, later visits for dosed participants only), any adverse events before first dose, then for enrolled participants adverse events and protocol deviations, new anticancer therapy, the end of treatment and the end of study. A participant still on study when the study ends is closed out on the study's last day. Treatment that reaches the End of Treatment visit ends there (the visit writes that record); otherwise it ends on the participant's last day. The participant record comes last, so it can count time on treatment to the end of treatment record; it is still entered on the screening day. Adverse events before first dose come with ae_screen_rate, which is 0 unless set: each day from screening to the day before first dose (or before enrollment, for someone never dosed, or before the day a screen failure leaves) has one with chance ae_screen_rate / 30, times the site's ae_factor when that is above 1, so ae_screen_rate is the expected number per 30 days. Their term is one of the ae_terms with a screen_n. Later domains add a Call here.",
+        "Reads": ["ae_terms", "ev", "ie_criteria", "visit_plan"],
         "Appends": [],
-        "Calls": ["raw_subj", "screening", "enrollment", "visit_schedule", "adverse_events", "deviations", "anticancer", "treatment_end", "study_end"]
+        "Calls": ["raw_subj", "screening", "enrollment", "visit_schedule", "adverse_event", "adverse_events", "deviations", "anticancer", "treatment_end", "study_end"]
       },
       "steps": [
         {
@@ -6413,6 +6575,21 @@
           "output": "visits",
           "params": {
             "workflow": "visit_schedule"
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "events_before_first_dose",
+          "params": {
+            "workflow": "adverse_event",
+            "as": "screening_ae",
+            "when": "ae_screen_rate > 0",
+            "repeat": "CAST(coalesce(ev.first_dose_dt, ev.enroll_dt, ev.end_dt) - ev.screen_dt AS INTEGER)",
+            "where": "u(ev.event_id, 'occurs') < ev.ae_screen_rate / 30.0 * greatest(ev.ae_factor, 1)",
+            "with": {
+              "event_dt": "ev.screen_dt + (ev.rep - 1)",
+              "ae_term_n": "(SELECT t.term_n FROM ae_terms t\n WHERE t.screen_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.screen_n) FROM ae_terms t2)))"
+            }
           }
         },
         {
@@ -6897,6 +7074,14 @@
             "min": 0,
             "max": 3,
             "description": "Adverse events per participant per 30 days on study (at most 3)."
+          },
+          "ae_screen_rate": {
+            "group": "conduct",
+            "type": "number",
+            "default": 0,
+            "min": 0,
+            "max": 3,
+            "description": "Adverse events per screened participant per 30 days between screening and first dose (until the participant leaves, for a screen failure)."
           },
           "conmed_prob": {
             "group": "conduct",
