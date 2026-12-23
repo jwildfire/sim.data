@@ -27,22 +27,72 @@ test_that("adverse events are fatal only for a death they caused, and none outla
   expect_setequal(g5$subjid, by_ae)
   expect_equal(anyDuplicated(g5$subjid), 0)
   expect_equal(g5$aeen_dt, death$death_dt[match(g5$subjid, death$subjid)])
-  expect_true(all(ae$aeen_dt <= last_day(ae$subjid), na.rm = TRUE))
-  # An event still open at the end has no end date and is ongoing.
-  open <- is.na(ae$aeen_dt)
+  expect_false(anyNA(ae$aeen_dt))
+  expect_true(all(ae$aest_dt <= ae$aeen_dt))
+  expect_true(all(ae$aeen_dt <= last_day(ae$subjid)))
+  # An event still open at the end (no ended_dt) is ongoing, and its end date
+  # is the last day it was observed: the participant's last day.
+  open <- is.na(ae$ended_dt)
   expect_gt(sum(open), 0)
   expect_true(all(ae$aeongo[open] == "Y"))
   expect_true(all(ae$aeongo[!open] == "N"))
+  expect_equal(ae$aeen_dt[open], last_day(ae$subjid[open]))
+  expect_equal(ae$aeen_dt[!open], ae$ended_dt[!open])
   # A participant who died has no ongoing event.
   expect_gt(nrow(death), 0)
   expect_false(any(ae$aeongo[ae$subjid %in% death$subjid] == "Y"))
   expect_true(all(cm$cmen_dt <= last_day(cm$subjid), na.rm = TRUE))
 })
 
-test_that("a snapshot shows an open adverse event as ongoing with no end date", {
-  s <- ds_snapshot(run, "2025-06-30")$Raw_AE
-  expect_equal(is.na(s$aeen_dt), s$aeongo == "Y")
-  expect_equal(sum(is.na(s$aeen_dt)), sum(is.na(ae$aeen_dt)))
+test_that("adverse event outcome, death, relatedness and late flag follow the event", {
+  ongoing <- c("Recovering/Resolving", "Not Recovered/Not Resolved")
+  resolved <- c("Recovered/Resolved", "Recovered/Resolved with Sequelae")
+  fatal <- ae$aetoxgr == 5
+  open <- is.na(ae$ended_dt)
+  by_death <- !fatal & !open & ae$subjid %in% death$subjid &
+    ae$ended_dt == death$death_dt[match(ae$subjid, death$subjid)]
+  expect_true(all(ae$aeout[fatal] == "Fatal"))
+  expect_true(all(ae$aeout[!fatal] != "Fatal"))
+  expect_true(all(ae$aeout[open] %in% ongoing))
+  expect_true(all(ae$aeout[!fatal & !open & !by_death] %in% resolved))
+  expect_true(all(ae$aeout[by_death] %in% c("Not Recovered/Not Resolved", resolved)))
+  expect_setequal(unique(ae$aeout), c("Fatal", ongoing, resolved))
+  expect_equal(ae$aesdth, ifelse(ae$aeout == "Fatal", "Yes", "No"))
+  expect_equal(ae$aereldrv, ifelse(ae$aerel == "Y", "Yes", "No"))
+  ser <- ae$aeser == "Y"
+  lag <- as.integer(as.Date(ae$mincreated_dts) - ae$aest_dt)
+  expect_true(all(is.na(ae$drv_sae_late_flag[!ser])))
+  expect_equal(ae$drv_sae_late_flag[ser], ifelse(lag[ser] > 1, "Y", "N"))
+  expect_setequal(unique(ae$drv_sae_late_flag[ser]), c("N", "Y"))
+  # Serious events are entered within 5 days, mostly within a day; the late
+  # ones come from a minority of sites, so some sites report none late.
+  expect_true(all(lag[ser] >= 0 & lag[ser] <= 5))
+  late <- ae$drv_sae_late_flag[ser] == "Y"
+  expect_gt(mean(late), 0.05)
+  expect_lt(mean(late), 0.35)
+  late_by_site <- tapply(late, subj$invid[match(ae$subjid[ser], subj$subjid)], any)
+  expect_gt(sum(!late_by_site), 0)
+  expect_gt(sum(late_by_site), 0)
+})
+
+test_that("a snapshot shows an open adverse event as ongoing, observed to its date", {
+  d <- as.Date("2024-09-30")
+  s <- ds_snapshot(run, d)$Raw_AE
+  a <- ae[match(s$event_id, ae$event_id), ]
+  open <- is.na(a$ended_dt) | a$ended_dt > d
+  expect_gt(sum(open & !is.na(a$ended_dt)), 0)
+  expect_false(anyNA(s$aeen_dt))
+  expect_equal(s$aeongo == "Y", open)
+  expect_equal(s$aeen_dt, pmin(a$aeen_dt, d))
+  expect_true(all(s$aest_dt <= s$aeen_dt))
+  expect_true(all(s$aeout[open] %in% c("Recovering/Resolving", "Not Recovered/Not Resolved")))
+  expect_equal(s$aeout[!open], a$aeout[!open])
+  expect_equal(s$aesdth, ifelse(s$aeout == "Fatal", "Yes", "No"))
+  # Every row of the full run is in the last snapshot with the run's values.
+  l <- ds_snapshot(run, "2026-12-31")$Raw_AE
+  a <- ae[match(l$event_id, ae$event_id), ]
+  expect_equal(nrow(l), nrow(ae))
+  for (cn in c("aeongo", "aeout", "aesdth", "aeen_dt")) expect_equal(l[[cn]], a[[cn]], info = cn)
 })
 
 test_that("random deviations never use the eligibility categories", {
@@ -83,11 +133,18 @@ test_that("visit tables are entered no earlier than the visit record", {
 })
 
 test_that("site and study status follow the dates", {
+  # A site with no status on file is blank in every snapshot; every other
+  # site is Active up to the study end and Closed after it.
+  blank <- tb("raw_site")$pi_number[tb("raw_site")$site_status == ""]
   early <- ds_snapshot(run, "2024-03-01")
-  expect_true(all(early$Raw_SITE$site_status == "Active"))
+  on_file <- !early$Raw_SITE$pi_number %in% blank
+  expect_true(all(early$Raw_SITE$site_status[on_file] == "Active"))
+  expect_true(all(early$Raw_SITE$site_status[!on_file] == ""))
   expect_equal(early$Raw_STUDY$status, "Active")
   after_end <- ds_snapshot(run, "2025-01-15")
-  expect_true(all(after_end$Raw_SITE$site_status == "Closed"))
+  on_file <- !after_end$Raw_SITE$pi_number %in% blank
+  expect_true(all(after_end$Raw_SITE$site_status[on_file] == "Closed"))
+  expect_true(all(after_end$Raw_SITE$site_status[!on_file] == ""))
   expect_equal(after_end$Raw_STUDY$status, "Active")
   after_lock <- ds_snapshot(run, "2025-02-15")
   expect_equal(after_lock$Raw_STUDY$status, "Closed")
@@ -107,7 +164,7 @@ test_that("progression is final and a death from disease follows a progression",
   expect_true(all(o$ovrlresp[as.logical(after_pd)] == "PD"))
   disease <- death$deathcls %in% c("Progressive Disease", "Disease Recurrence")
   had_pd <- vapply(seq_len(nrow(death)), function(i) {
-    any(rs$subjid == death$subjid[i] & rs$ovrlresp == "PD" & rs$rs_dt <= death$death_dt[i])
+    any(rs$subjid == death$subjid[i] & rs$ovrlresp == "PD" & as.Date(rs$rs_dt) <= death$death_dt[i])
   }, logical(1))
   expect_true(all(had_pd[disease]))
 })
@@ -119,9 +176,9 @@ test_that("vital signs and lab results stay within plausible limits", {
   expect_true(all(d$pulse >= 45 & d$pulse <= 150))
   expect_true(all(d$resp >= 10 & d$resp <= 30))
   i <- match(lb$lbtstnam, lab_tests$lbtstnam)
-  expect_true(all(lb$lbresn >= lab_tests$lb_min[i] - 1e-9))
-  expect_true(all(lb$lbresn <= lab_tests$lb_max[i] + 1e-9))
-  expect_lte(max(lb$lbresn[lb$lbtstnam == "Urine pH"]), 9)
+  expect_true(all(lb$rptresn >= lab_tests$lb_min[i] - 1e-9))
+  expect_true(all(lb$rptresn <= lab_tests$lb_max[i] + 1e-9))
+  expect_lte(max(lb$rptresn[lb$lbtstnam == "Potassium"]), 8)
   expect_true(all(lab_tests$lb_min < lab_tests$lb_lo & lab_tests$lb_max > lab_tests$lb_hi))
 })
 

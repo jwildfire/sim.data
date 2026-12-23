@@ -11,7 +11,8 @@ meta:
     sibling event /lab:<lb_from>, whose draws give the same result), times
     a drawn factor, within the plausible limits and rounded down; its grade
     follows from how far the result lies beyond the normal range on the
-    abnormal side.
+    abnormal side. A test with no grading scale (lb_graded false) has a
+    blank grade, whatever its result.
   Reads: [ev, lab_tests]
   Appends: [raw_lb]
   Calls: []
@@ -20,16 +21,16 @@ table:
   gsm: Raw_LB
   columns:
     - {name: studyid, type: VARCHAR}
+    - {name: toxgrg_nsv, type: VARCHAR}
+    - {name: lb_dt, type: DATE}
+    - {name: lbtstnam, type: VARCHAR}
+    - {name: rptresn, type: DOUBLE, description: "The reported numeric result, in the unit lbresu."}
+    - {name: battrnam, type: VARCHAR}
     - {name: subjid, type: VARCHAR}
     - {name: visnam, type: VARCHAR}
-    - {name: lb_dt, type: DATE}
-    - {name: battrnam, type: VARCHAR}
-    - {name: lbtstnam, type: VARCHAR}
-    - {name: lbresn, type: DOUBLE}
-    - {name: lbresu, type: VARCHAR}
-    - {name: lbnrlo, type: DOUBLE}
-    - {name: lbnrhi, type: DOUBLE}
-    - {name: toxgrg_nsv, type: VARCHAR}
+    - {name: lbresu, type: VARCHAR, internal: true, description: Unit of the result (kept for checks; not a gsm.datasim column).}
+    - {name: lbnrlo, type: DOUBLE, internal: true, description: Low end of the normal range (kept for checks; not a gsm.datasim column).}
+    - {name: lbnrhi, type: DOUBLE, internal: true, description: High end of the normal range (kept for checks; not a gsm.datasim column).}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -38,17 +39,17 @@ steps:
         INSERT INTO raw_lb BY NAME
         SELECT
           r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,
-          r.value AS lbresn,
+          r.value AS rptresn,
           r.lb_unit AS lbresu,
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,
-          CAST(CASE
+          CASE WHEN NOT r.lb_graded THEN '' ELSE CAST(CASE
             WHEN r.lb_from IS NULL THEN r.b_grade
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
               THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi
               THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))
-            ELSE 0 END AS VARCHAR) AS toxgrg_nsv,
+            ELSE 0 END AS VARCHAR) END AS toxgrg_nsv,
           r.event_id,
           r.entered_dt
         FROM (
@@ -87,7 +88,7 @@ steps:
                   ev.visnam,
                   ev.event_dt AS lb_dt,
                   ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
-                  ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi,
+                  ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
                   b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                   b.lb_min AS b_min, b.lb_max AS b_max,
                   CASE WHEN ev.lb_from IS NULL THEN ev.event_id

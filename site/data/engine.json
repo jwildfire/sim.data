@@ -92,6 +92,21 @@
       "type": "number",
       "default": 0.5,
       "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
+    },
+    "burden_missing_rate": {
+      "type": "number",
+      "default": 0.08,
+      "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
+    },
+    "sdr_missing_rate": {
+      "type": "number",
+      "default": 0.08,
+      "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
+    },
+    "site_status_missing_rate": {
+      "type": "number",
+      "default": 0.08,
+      "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
     }
   },
   "macros": "-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine replaces the token\n-- {{seed}} with the seed as text before running this file. Nothing else in\n-- this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0;\n\n-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END;\n\n-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0);\n\n-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE);",
@@ -151,8 +166,32 @@
           "internal": false
         },
         {
+          "name": "aeout",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "aereldrv",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "aesdth",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
           "name": "mincreated_dts",
           "type": "TIMESTAMP",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_sae_late_flag",
+          "type": "VARCHAR",
           "gsm": null,
           "internal": false
         },
@@ -167,6 +206,18 @@
           "type": "DATE",
           "gsm": null,
           "internal": false
+        },
+        {
+          "name": "ended_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "aeout_ongoing",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": true
         }
       ]
     },
@@ -221,6 +272,25 @@
         {
           "name": "scan_dt",
           "type": "DATE",
+          "gsm": null,
+          "internal": false
+        }
+      ]
+    },
+    {
+      "name": "raw_burden",
+      "gsm": "Raw_BURDEN",
+      "leaf": "raw_burden",
+      "columns": [
+        {
+          "name": "edc_site_id",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "active_protocol_count",
+          "type": "INTEGER",
           "gsm": null,
           "internal": false
         }
@@ -318,14 +388,14 @@
           "internal": false
         },
         {
-          "name": "subjectname",
-          "type": "VARCHAR",
-          "gsm": "subject_nsv",
+          "name": "n_changes",
+          "type": "INTEGER",
+          "gsm": null,
           "internal": false
         },
         {
-          "name": "visnam",
-          "type": "VARCHAR",
+          "name": "visit_date",
+          "type": "DATE",
           "gsm": null,
           "internal": false
         },
@@ -342,16 +412,22 @@
           "internal": false
         },
         {
-          "name": "visit_date",
-          "type": "DATE",
+          "name": "subjectname",
+          "type": "VARCHAR",
+          "gsm": "subject_nsv",
+          "internal": false
+        },
+        {
+          "name": "visnam",
+          "type": "VARCHAR",
           "gsm": null,
           "internal": false
         },
         {
-          "name": "n_changes",
-          "type": "INTEGER",
+          "name": "form_domain",
+          "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": true
         },
         {
           "name": "chg_gap",
@@ -373,6 +449,24 @@
           "internal": false
         },
         {
+          "name": "data_entry_lag",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "visit_date",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "form",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
           "name": "subjectname",
           "type": "VARCHAR",
           "gsm": "subject_nsv",
@@ -385,22 +479,10 @@
           "internal": false
         },
         {
-          "name": "form",
+          "name": "form_domain",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "visit_date",
-          "type": "DATE",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "data_entry_lag",
-          "type": "INTEGER",
-          "gsm": null,
-          "internal": false
+          "internal": true
         }
       ]
     },
@@ -447,6 +529,24 @@
           "internal": false
         },
         {
+          "name": "enroll_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "sfreas",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
@@ -459,7 +559,7 @@
           "internal": false
         },
         {
-          "name": "subjid",
+          "name": "enrollyn",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
@@ -467,18 +567,6 @@
         {
           "name": "subjectid",
           "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "enrollyn",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "enroll_dt",
-          "type": "DATE",
           "gsm": null,
           "internal": false
         }
@@ -545,6 +633,36 @@
           "internal": false
         },
         {
+          "name": "toxgrg_nsv",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "lb_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "lbtstnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "rptresn",
+          "type": "DOUBLE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "battrnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
           "name": "subjid",
           "type": "VARCHAR",
           "gsm": null,
@@ -557,52 +675,22 @@
           "internal": false
         },
         {
-          "name": "lb_dt",
-          "type": "DATE",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "battrnam",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "lbtstnam",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "lbresn",
-          "type": "DOUBLE",
-          "gsm": null,
-          "internal": false
-        },
-        {
           "name": "lbresu",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": true
         },
         {
           "name": "lbnrlo",
           "type": "DOUBLE",
           "gsm": null,
-          "internal": false
+          "internal": true
         },
         {
           "name": "lbnrhi",
           "type": "DOUBLE",
           "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "toxgrg_nsv",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
+          "internal": true
         }
       ]
     },
@@ -613,12 +701,6 @@
       "columns": [
         {
           "name": "studyid",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "subjid",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
@@ -636,8 +718,14 @@
           "internal": false
         },
         {
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
           "name": "rs_dt",
-          "type": "DATE",
+          "type": "VARCHAR",
           "gsm": null,
           "internal": false
         }
@@ -683,6 +771,12 @@
           "type": "TIMESTAMP",
           "gsm": "dvdtm",
           "internal": false
+        },
+        {
+          "name": "deviation_term",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": true
         }
       ]
     },
@@ -693,6 +787,18 @@
       "columns": [
         {
           "name": "studyid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "pktpt",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "pkperf",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
@@ -711,21 +817,15 @@
         },
         {
           "name": "pkdat",
-          "type": "DATE",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "pktpt",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
         },
         {
-          "name": "pkperf",
+          "name": "pk_time",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": true
         }
       ]
     },
@@ -737,30 +837,6 @@
         {
           "name": "studyid",
           "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "subjectname",
-          "type": "VARCHAR",
-          "gsm": "subject_nsv",
-          "internal": false
-        },
-        {
-          "name": "visnam",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "form",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "query_seq",
-          "type": "INTEGER",
           "gsm": null,
           "internal": false
         },
@@ -783,16 +859,40 @@
           "internal": false
         },
         {
+          "name": "subjectname",
+          "type": "VARCHAR",
+          "gsm": "subject_nsv",
+          "internal": false
+        },
+        {
+          "name": "visnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "form",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "query_seq",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": true
+        },
+        {
           "name": "answered_dt",
           "type": "DATE",
           "gsm": null,
-          "internal": false
+          "internal": true
         },
         {
           "name": "closed_dt",
           "type": "DATE",
           "gsm": null,
-          "internal": false
+          "internal": true
         }
       ]
     },
@@ -808,13 +908,13 @@
           "internal": false
         },
         {
-          "name": "invid",
-          "type": "VARCHAR",
+          "name": "rgmn_dt",
+          "type": "DATE",
           "gsm": null,
           "internal": false
         },
         {
-          "name": "country",
+          "name": "status",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
@@ -826,13 +926,13 @@
           "internal": false
         },
         {
-          "name": "rgmn_dt",
-          "type": "DATE",
+          "name": "invid",
+          "type": "VARCHAR",
           "gsm": null,
           "internal": false
         },
         {
-          "name": "status",
+          "name": "country",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
@@ -869,19 +969,7 @@
           "internal": false
         },
         {
-          "name": "sdrgreas",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
           "name": "phase",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "sdrgend_dt",
           "type": "DATE",
           "gsm": null,
           "internal": false
@@ -891,6 +979,79 @@
           "type": "TIMESTAMP",
           "gsm": null,
           "internal": false
+        },
+        {
+          "name": "sdrgreas",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "sdrgend_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": true
+        }
+      ]
+    },
+    {
+      "name": "raw_sdrworkload",
+      "gsm": "Raw_SDRWORKLOAD",
+      "leaf": "raw_sdrworkload",
+      "columns": [
+        {
+          "name": "study_id",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "site_id",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "pending_sdr_visit_count",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "upcoming_imv_flag",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "next_imv_start_date",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "as_of_date",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "imv_first_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "imv_gap_days",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "imv_last_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": true
         }
       ]
     },
@@ -967,18 +1128,6 @@
           "internal": false
         },
         {
-          "name": "invid",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "subjid",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
           "name": "compyn",
           "type": "VARCHAR",
           "gsm": null,
@@ -991,16 +1140,28 @@
           "internal": false
         },
         {
-          "name": "compdt",
-          "type": "DATE",
-          "gsm": null,
-          "internal": false
-        },
-        {
           "name": "mincreated_dts",
           "type": "TIMESTAMP",
           "gsm": null,
           "internal": false
+        },
+        {
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "invid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "compdt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": true
         }
       ]
     },
@@ -1113,6 +1274,174 @@
           "internal": false
         },
         {
+          "name": "drv_study_disposition",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_enrollment_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_ip_dosed",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_ip_first_dose_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_enrl_first_dose_days",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_days_lapsed_since_enrl",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_ip_nonstarter_status",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_kit_assigned",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_treatment_discontinuation_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_premature_discontinuation_reason",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_days_lapsed_enrl_discontinuation",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_drg_completion",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_days_lapsed_enrl_death",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_premature_death_status",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_treatment_related_death",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_ae_medra_coded_terms",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_last_contact_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_withdrawn_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_death_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_ae_death_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_time_on_study",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_time_on_treatment",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "drv_sae_exposure_period",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "rbqm_flags",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "agerep",
+          "type": "INTEGER",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "sex",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "race",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "mincreated_dts",
+          "type": "TIMESTAMP",
+          "gsm": null,
+          "internal": false
+        },
+        {
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
@@ -1173,30 +1502,6 @@
           "internal": false
         },
         {
-          "name": "agerep",
-          "type": "INTEGER",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "sex",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "race",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "mincreated_dts",
-          "type": "TIMESTAMP",
-          "gsm": null,
-          "internal": false
-        },
-        {
           "name": "end_dt",
           "type": "DATE",
           "gsm": null,
@@ -1205,6 +1510,18 @@
         {
           "name": "trt_end_dt",
           "type": "DATE",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "kit_assigned",
+          "type": "BOOLEAN",
+          "gsm": null,
+          "internal": true
+        },
+        {
+          "name": "nonstarter_confirmed",
+          "type": "BOOLEAN",
           "gsm": null,
           "internal": true
         }
@@ -1222,13 +1539,7 @@
           "internal": false
         },
         {
-          "name": "subjid",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "invid",
+          "name": "visit_dt",
           "type": "VARCHAR",
           "gsm": null,
           "internal": false
@@ -1246,8 +1557,14 @@
           "internal": false
         },
         {
-          "name": "visit_dt",
-          "type": "DATE",
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "invid",
+          "type": "VARCHAR",
           "gsm": null,
           "internal": false
         }
@@ -1262,18 +1579,6 @@
           "name": "project",
           "type": "VARCHAR",
           "gsm": "studyid",
-          "internal": false
-        },
-        {
-          "name": "subjid",
-          "type": "VARCHAR",
-          "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "foldername",
-          "type": "VARCHAR",
-          "gsm": "visit",
           "internal": false
         },
         {
@@ -1298,12 +1603,6 @@
           "name": "height",
           "type": "DOUBLE",
           "gsm": null,
-          "internal": false
-        },
-        {
-          "name": "bsaentry",
-          "type": "DOUBLE",
-          "gsm": "bsa",
           "internal": false
         },
         {
@@ -1334,6 +1633,24 @@
           "name": "resp",
           "type": "DOUBLE",
           "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "bsaentry",
+          "type": "DOUBLE",
+          "gsm": "bsa",
+          "internal": false
+        },
+        {
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "foldername",
+          "type": "VARCHAR",
+          "gsm": "visit",
           "internal": false
         }
       ]
@@ -1473,6 +1790,62 @@
           null,
           null,
           "3"
+        ]
+      ]
+    },
+    {
+      "id": "form_codes",
+      "name": "form_codes",
+      "columns": [
+        {
+          "name": "code_form",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "gsm_form",
+          "type": "VARCHAR"
+        }
+      ],
+      "rows": [
+        [
+          "VISIT",
+          "form1"
+        ],
+        [
+          "DM",
+          "form2"
+        ],
+        [
+          "IE",
+          "form3"
+        ],
+        [
+          "VS",
+          "form4"
+        ],
+        [
+          "LB",
+          "form5"
+        ],
+        [
+          "EX",
+          "form6"
+        ],
+        [
+          "DS",
+          "form6"
+        ],
+        [
+          "PK",
+          "form7"
+        ],
+        [
+          "RS",
+          "form7"
+        ],
+        [
+          "AE",
+          "form8"
         ]
       ]
     },
@@ -1660,62 +2033,122 @@
       "rows": [
         [
           "1",
-          "INCL01",
-          "Age 18 to 55 years at screening",
+          "incl1",
+          "Age 18 years or older at screening",
           "Inclusion"
         ],
         [
           "2",
-          "INCL02",
+          "incl2",
           "Signed informed consent before any study procedure",
           "Inclusion"
         ],
         [
           "3",
-          "INCL03",
+          "incl3",
           "Confirmed diagnosis of the condition under study",
           "Inclusion"
         ],
         [
           "4",
-          "INCL04",
-          "Adequate organ function at screening",
+          "incl4",
+          "Measurable disease at baseline",
           "Inclusion"
         ],
         [
           "5",
-          "INCL05",
-          "Agrees to use effective contraception",
+          "incl5",
+          "Performance status 0 or 1",
           "Inclusion"
         ],
         [
           "6",
-          "EXCL01",
+          "incl6",
+          "Adequate bone marrow function at screening",
+          "Inclusion"
+        ],
+        [
+          "7",
+          "incl7",
+          "Adequate liver function at screening",
+          "Inclusion"
+        ],
+        [
+          "8",
+          "incl8",
+          "Adequate kidney function at screening",
+          "Inclusion"
+        ],
+        [
+          "9",
+          "incl9",
+          "Life expectancy of at least 3 months",
+          "Inclusion"
+        ],
+        [
+          "10",
+          "incl10",
+          "Agrees to use effective contraception",
+          "Inclusion"
+        ],
+        [
+          "11",
+          "excl1",
           "Prior treatment with a drug of the same class",
           "Exclusion"
         ],
         [
-          "7",
-          "EXCL02",
+          "12",
+          "excl2",
           "Another interventional study within the last 30 days",
           "Exclusion"
         ],
         [
-          "8",
-          "EXCL03",
+          "13",
+          "excl3",
           "Active uncontrolled infection",
           "Exclusion"
         ],
         [
-          "9",
-          "EXCL04",
+          "14",
+          "excl4",
           "Pregnant or breastfeeding",
           "Exclusion"
         ],
         [
-          "10",
-          "EXCL05",
+          "15",
+          "excl5",
           "Known allergy to the study drug or its ingredients",
+          "Exclusion"
+        ],
+        [
+          "16",
+          "excl6",
+          "Major surgery within the last 4 weeks",
+          "Exclusion"
+        ],
+        [
+          "17",
+          "excl7",
+          "Untreated or symptomatic brain metastases",
+          "Exclusion"
+        ],
+        [
+          "18",
+          "excl8",
+          "Significant heart disease within the last 6 months",
+          "Exclusion"
+        ],
+        [
+          "19",
+          "excl9",
+          "Another active cancer within the last 3 years",
+          "Exclusion"
+        ],
+        [
+          "20",
+          "excl10",
+          "Known HIV, hepatitis B or hepatitis C infection that is not controlled",
           "Exclusion"
         ]
       ]
@@ -1775,12 +2208,16 @@
         {
           "name": "lb_ratio_hi",
           "type": "DOUBLE"
+        },
+        {
+          "name": "lb_graded",
+          "type": "BOOLEAN"
         }
       ],
       "rows": [
         [
           "1",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Alanine Aminotransferase",
           "U/L",
           "7",
@@ -1791,11 +2228,12 @@
           "2000",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "2",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Aspartate Aminotransferase",
           "U/L",
           "10",
@@ -1806,11 +2244,12 @@
           "2000",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "3",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Alkaline Phosphatase",
           "U/L",
           "44",
@@ -1821,11 +2260,12 @@
           "2000",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "4",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Gamma Glutamyl Transferase",
           "U/L",
           "9",
@@ -1836,11 +2276,12 @@
           "1500",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "5",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Total Bilirubin",
           "mg/dL",
           "0.1",
@@ -1851,11 +2292,12 @@
           "30",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "6",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Albumin",
           "g/dL",
           "3.5",
@@ -1866,11 +2308,12 @@
           "6",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "7",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Total Protein",
           "g/dL",
           "6",
@@ -1881,11 +2324,12 @@
           "11",
           null,
           null,
-          null
+          null,
+          "FALSE"
         ],
         [
           "8",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Creatinine",
           "mg/dL",
           "0.6",
@@ -1896,11 +2340,12 @@
           "15",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "9",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Blood Urea Nitrogen",
           "mg/dL",
           "7",
@@ -1911,11 +2356,12 @@
           "150",
           null,
           null,
-          null
+          null,
+          "FALSE"
         ],
         [
           "10",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Glucose",
           "mg/dL",
           "70",
@@ -1926,11 +2372,12 @@
           "600",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "11",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Sodium",
           "mmol/L",
           "135",
@@ -1941,11 +2388,12 @@
           "170",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "12",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Potassium",
           "mmol/L",
           "3.5",
@@ -1956,11 +2404,12 @@
           "8",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "13",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Chloride",
           "mmol/L",
           "98",
@@ -1971,11 +2420,12 @@
           "130",
           null,
           null,
-          null
+          null,
+          "FALSE"
         ],
         [
           "14",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Bicarbonate",
           "mmol/L",
           "22",
@@ -1986,11 +2436,12 @@
           "45",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "15",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Calcium",
           "mg/dL",
           "8.5",
@@ -2001,11 +2452,12 @@
           "15",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "16",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Magnesium",
           "mg/dL",
           "1.7",
@@ -2016,11 +2468,12 @@
           "5",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "17",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Phosphate",
           "mg/dL",
           "2.5",
@@ -2031,11 +2484,12 @@
           "10",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "18",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Uric Acid",
           "mg/dL",
           "3.5",
@@ -2046,11 +2500,12 @@
           "20",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "19",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Lactate Dehydrogenase",
           "U/L",
           "140",
@@ -2061,11 +2516,12 @@
           "5000",
           null,
           null,
-          null
+          null,
+          "FALSE"
         ],
         [
           "20",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Creatine Kinase",
           "U/L",
           "30",
@@ -2076,11 +2532,12 @@
           "10000",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "21",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Cholesterol",
           "mg/dL",
           "125",
@@ -2091,11 +2548,12 @@
           "600",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "22",
-          "CHEMISTRY",
+          "CHEMISTRY PANEL",
           "Triglycerides",
           "mg/dL",
           "50",
@@ -2106,11 +2564,12 @@
           "2000",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "23",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Hemoglobin",
           "g/dL",
           "12",
@@ -2121,11 +2580,12 @@
           "22",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "24",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Hematocrit",
           "%",
           "36",
@@ -2136,11 +2596,12 @@
           "65",
           "23",
           "2.9",
-          "3.05"
+          "3.05",
+          "FALSE"
         ],
         [
           "25",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Erythrocytes",
           "10^12/L",
           "4.2",
@@ -2151,11 +2612,12 @@
           "8",
           "23",
           "0.31",
-          "0.35"
+          "0.35",
+          "FALSE"
         ],
         [
           "26",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Mean Corpuscular Volume",
           "fL",
           "80",
@@ -2166,11 +2628,12 @@
           "130",
           null,
           null,
-          null
+          null,
+          "FALSE"
         ],
         [
           "27",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Leukocytes",
           "10^9/L",
           "4",
@@ -2181,11 +2644,12 @@
           "100",
           null,
           null,
-          null
+          null,
+          "TRUE"
         ],
         [
           "28",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Neutrophils",
           "10^9/L",
           "1.8",
@@ -2196,11 +2660,12 @@
           "50",
           "27",
           "0.45",
-          "0.65"
+          "0.65",
+          "TRUE"
         ],
         [
           "29",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Lymphocytes",
           "10^9/L",
           "1",
@@ -2211,11 +2676,12 @@
           "50",
           "27",
           "0.18",
-          "0.33"
+          "0.33",
+          "TRUE"
         ],
         [
           "30",
-          "HEMATOLOGY",
+          "HEMATOLOGY&DIFFERENTIAL PANEL",
           "Platelets",
           "10^9/L",
           "150",
@@ -2226,67 +2692,8 @@
           "1500",
           null,
           null,
-          null
-        ],
-        [
-          "31",
-          "COAGULATION",
-          "Prothrombin INR",
-          "ratio",
-          "0.8",
-          "1.2",
-          "H",
-          "2",
-          "0.5",
-          "8",
           null,
-          null,
-          null
-        ],
-        [
-          "32",
-          "COAGULATION",
-          "Activated Partial Thromboplastin Time",
-          "sec",
-          "25",
-          "35",
-          "H",
-          "1",
-          "15",
-          "150",
-          null,
-          null,
-          null
-        ],
-        [
-          "33",
-          "URINALYSIS",
-          "Urine pH",
-          "pH",
-          "4.5",
-          "8",
-          "H",
-          "1",
-          "4",
-          "9",
-          null,
-          null,
-          null
-        ],
-        [
-          "34",
-          "URINALYSIS",
-          "Urine Specific Gravity",
-          "ratio",
-          "1.005",
-          "1.03",
-          "H",
-          "3",
-          "1",
-          "1.04",
-          null,
-          null,
-          null
+          "TRUE"
         ]
       ]
     },
@@ -2413,7 +2820,15 @@
           "type": "VARCHAR"
         },
         {
+          "name": "pk_day",
+          "type": "INTEGER"
+        },
+        {
           "name": "pktpt",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "pk_time",
           "type": "VARCHAR"
         }
       ],
@@ -2421,27 +2836,147 @@
         [
           "1",
           "VISIT 1",
-          "Cycle 1 Day 1 Pre-dose"
+          "1",
+          "Cycle 1 Day 1",
+          "Pre-dose"
         ],
         [
           "2",
           "VISIT 1",
-          "Cycle 1 Day 1 1 Hour Post-dose"
+          "1",
+          "Cycle 1 Day 1",
+          "1 Hour Post-dose"
         ],
         [
           "3",
           "VISIT 1",
-          "Cycle 1 Day 1 4 Hours Post-dose"
+          "1",
+          "Cycle 1 Day 1",
+          "4 Hours Post-dose"
         ],
         [
           "4",
-          "VISIT 2",
-          "Cycle 2 Day 1 Pre-dose"
+          "VISIT 1",
+          "2",
+          "Cycle 1 Day 2",
+          "24 Hours Post-dose"
         ],
         [
           "5",
-          "VISIT 3",
-          "Cycle 3 Day 1 Pre-dose"
+          "VISIT 1",
+          "4",
+          "Cycle 1 Day 4",
+          "72 Hours Post-dose"
+        ],
+        [
+          "6",
+          "VISIT 1",
+          "8",
+          "Cycle 1 Day 8",
+          "168 Hours Post-dose"
+        ],
+        [
+          "7",
+          "VISIT 1",
+          "15",
+          "Cycle 1 Day 15",
+          "336 Hours Post-dose"
+        ]
+      ]
+    },
+    {
+      "id": "protocol_counts",
+      "name": "protocol_counts",
+      "columns": [
+        {
+          "name": "protocol_count",
+          "type": "INTEGER"
+        },
+        {
+          "name": "cum_p",
+          "type": "DOUBLE"
+        }
+      ],
+      "rows": [
+        [
+          "1",
+          "0.2296"
+        ],
+        [
+          "2",
+          "0.4449"
+        ],
+        [
+          "3",
+          "0.6131"
+        ],
+        [
+          "4",
+          "0.7358"
+        ],
+        [
+          "5",
+          "0.822"
+        ],
+        [
+          "6",
+          "0.8813"
+        ],
+        [
+          "7",
+          "0.9214"
+        ],
+        [
+          "8",
+          "0.9483"
+        ],
+        [
+          "9",
+          "0.9661"
+        ],
+        [
+          "10",
+          "0.9779"
+        ],
+        [
+          "11",
+          "0.9857"
+        ],
+        [
+          "12",
+          "0.9907"
+        ],
+        [
+          "13",
+          "0.994"
+        ],
+        [
+          "14",
+          "0.9961"
+        ],
+        [
+          "15",
+          "0.9975"
+        ],
+        [
+          "16",
+          "0.9984"
+        ],
+        [
+          "17",
+          "0.999"
+        ],
+        [
+          "18",
+          "0.9993"
+        ],
+        [
+          "19",
+          "0.9996"
+        ],
+        [
+          "20",
+          "1"
         ]
       ]
     },
@@ -2513,10 +3048,6 @@
         ],
         [
           "VISIT 2",
-          "PK"
-        ],
-        [
-          "VISIT 2",
           "EX"
         ],
         [
@@ -2530,10 +3061,6 @@
         [
           "VISIT 3",
           "LB"
-        ],
-        [
-          "VISIT 3",
-          "PK"
         ],
         [
           "VISIT 3",
@@ -2606,6 +3133,10 @@
         [
           "Follow-up",
           "VS"
+        ],
+        [
+          "Follow-up",
+          "LB"
         ],
         [
           "Follow-up",
@@ -2682,8 +3213,8 @@
       "meta": {
         "Type": "event",
         "ID": "adverse_event",
-        "Description": "One adverse event: its record, the concomitant medications that treat it (with chance conmed_prob, one to three, each its own event, started up to 3 days after onset and no later than the participant's last day) and its data entry record.",
-        "Reads": ["ev"],
+        "Description": "One adverse event: its record, the concomitant medications that treat it (with chance conmed_prob, one to three, each its own event, started up to 3 days after onset and no later than the participant's last day) and its data entry record. The form is filed under the visit the event began after: the participant's latest visit on or before onset (the Screening visit for an event before any later visit), and entered with the adverse event record.",
+        "Reads": ["ev", "raw_ae", "raw_visit", "visit_plan"],
         "Appends": [],
         "Calls": ["raw_ae", "raw_conmeds", "data_entry"]
       },
@@ -2704,7 +3235,7 @@
             "repeat": "u_int(ev.event_id, 'n_conmed', 1, 3)",
             "where": "u(ev.parent_id, 'conmed') < ev.conmed_prob",
             "with": {
-              "ae_entered_dt": "ev.event_dt + ev.entry_lag",
+              "ae_entered_dt": "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)",
               "event_dt": "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
             }
@@ -2719,9 +3250,9 @@
             "key": "'AE'",
             "with": {
               "form": "'AE'",
-              "visnam": "'Adverse Events'",
+              "visnam": "(SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename\n WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid AND CAST(v.visit_dt AS DATE) <= ev.event_dt\n ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)",
               "activity_dt": "ev.event_dt",
-              "event_dt": "ev.event_dt + ev.entry_lag"
+              "event_dt": "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)"
             }
           }
         }
@@ -2734,7 +3265,7 @@
       "meta": {
         "Type": "event",
         "ID": "adverse_events",
-        "Description": "Adverse events of one enrolled participant. Time on study, from first dose (or enrollment for a participant never dosed) to the participant's end, is cut into 10-day slots; each slot has an adverse event with chance ae_rate / 3, so ae_rate is the expected number per 30 days. The term is one of the ae_terms that are not kept for fatal events.",
+        "Description": "Adverse events of one enrolled participant. Time on study, from first dose (or enrollment for a participant never dosed) to the participant's end, is cut into 10-day slots; each slot has an adverse event with chance ae_rate / 3, so ae_rate is the expected number per 30 days. The term is one of the ae_terms that are not kept for fatal events. An event that turns out serious is entered sooner than other forms: 0 or 1 days after onset, or, with the site's chance sae_late_prob, late at 2 to 5 days.",
         "Reads": ["ae_terms", "ev"],
         "Appends": [],
         "Calls": ["adverse_event"]
@@ -2751,7 +3282,8 @@
             "with": {
               "event_dt": "coalesce(ev.first_dose_dt, ev.enroll_dt) + (ev.rep - 1) * 10\n  + u_int(ev.event_id, 'onset_day', 0, 9)",
               "ae_term_n": "u_int(ev.event_id, 'term', 1, (SELECT count(*) FROM ae_terms t WHERE t.fatal_n IS NULL))",
-              "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+              "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)",
+              "sae_entry_lag": "CASE WHEN u(ev.event_id, 'sae_late') < ev.sae_late_prob THEN u_int(ev.event_id, 'sae_entry_lag', 2, 5)\n     ELSE u_int(ev.event_id, 'sae_entry_lag', 0, 1) END"
             }
           }
         }
@@ -2882,8 +3414,8 @@
       "meta": {
         "Type": "event",
         "ID": "death",
-        "Description": "The death of one participant, on the last day on study. Writes the death record; when its cause is an adverse event, also the fatal adverse event (grade 5, serious, a term kept for fatal events) that began up to 14 days before and ended on the day of death, and the data entry of its form.",
-        "Reads": ["ae_terms", "ev", "raw_death"],
+        "Description": "The death of one participant, on the last day on study. Writes the death record; when its cause is an adverse event, also the fatal adverse event (grade 5, serious, a term kept for fatal events) that began up to 14 days before and ended on the day of death, and the data entry of its form, filed under the participant's latest visit on or before onset.",
+        "Reads": ["ae_terms", "ev", "raw_ae", "raw_death", "raw_visit", "visit_plan"],
         "Appends": [],
         "Calls": ["data_entry", "raw_ae", "raw_death"]
       },
@@ -2906,7 +3438,8 @@
             "with": {
               "event_dt": "greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),\n         ev.end_dt - u_int(ev.event_id, 'onset_back', 0, 14))",
               "ae_term_n": "(SELECT t.term_n FROM ae_terms t\n WHERE t.fatal_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.fatal_n) FROM ae_terms t2)))",
-              "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+              "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)",
+              "sae_entry_lag": "CASE WHEN u(ev.event_id, 'sae_late') < ev.sae_late_prob THEN u_int(ev.event_id, 'sae_entry_lag', 2, 5)\n     ELSE u_int(ev.event_id, 'sae_entry_lag', 0, 1) END"
             }
           }
         },
@@ -2920,9 +3453,9 @@
             "where": "EXISTS (SELECT 1 FROM raw_death d\n        WHERE d.event_id = ev.parent_id AND d.deathcls = 'Adverse Event')",
             "with": {
               "form": "'AE'",
-              "visnam": "'Adverse Events'",
+              "visnam": "(SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename\n WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid\n   AND CAST(v.visit_dt AS DATE) <= greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),\n                              ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))\n ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)",
               "activity_dt": "greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),\n         ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))",
-              "event_dt": "greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),\n         ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))\n+ CAST(floor(u(ev.parent_id || '/ae:fatal', 'entry_lag')\n             * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
+              "event_dt": "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id || '/ae:fatal')"
             }
           }
         }
@@ -2935,7 +3468,7 @@
       "meta": {
         "Type": "event",
         "ID": "deviations",
-        "Description": "Protocol deviations of one enrolled participant. Time on study, from enrollment to the participant's end, is cut into 30-day slots; each slot has a deviation with chance pd_rate, so pd_rate is the expected number per 30 days; its term is drawn from pd_terms. A participant enrolled despite a failed eligibility criterion (ie_failed_n) also gets, with chance 0.5, a deviation for that criterion dated the enrollment day.",
+        "Description": "Protocol deviations of one enrolled participant. Time on study, from enrollment to the participant's end, is cut into 30-day slots; each slot has a deviation with chance pd_rate, so pd_rate is the expected number per 30 days; its term is drawn from pd_terms. A participant enrolled despite a failed eligibility criterion (ie_failed_n) also gets, with chance 0.5, a deviation for that criterion dated the enrollment day. With chance 0.4 * pd_rate (0.1 at the default), the participant was randomized in the wrong stratum: a Stratification error deviation dated the randomization day, which is the enrollment day.",
         "Reads": ["ev", "ie_criteria", "pd_terms"],
         "Appends": [],
         "Calls": ["raw_pd"]
@@ -2970,6 +3503,22 @@
               "pd_category": "(SELECT c.iecat || ' Criteria' FROM ie_criteria c WHERE c.crit_n = ev.ie_failed_n)",
               "pd_description": "(SELECT CASE WHEN c.iecat = 'Inclusion'\n             THEN 'Enrolled although inclusion criterion ' || c.ietestcd || ' was not met: '\n             ELSE 'Enrolled although exclusion criterion ' || c.ietestcd || ' applied: ' END\n        || c.ietest\n FROM ie_criteria c WHERE c.crit_n = ev.ie_failed_n)",
               "entry_lag": "u_int(ev.event_id, 'entry_lag', 7, 60)"
+            }
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "stratification_deviation",
+          "params": {
+            "workflow": "raw_pd",
+            "as": "pd",
+            "key": "'stratification'",
+            "where": "u(ev.event_id, 'stratification_error') < 0.4 * ev.pd_rate",
+            "with": {
+              "event_dt": "ev.enroll_dt",
+              "pd_category": "'Stratification error'",
+              "pd_description": "CASE WHEN u(ev.event_id, 'stratification_term') < 0.5\n     THEN 'Randomized in the wrong stratum: stratification factor entered incorrectly'\n     ELSE 'Randomized in the wrong stratum: stratification factor not checked against the source' END",
+              "entry_lag": "u_int(ev.event_id, 'stratification_entry_lag', 7, 60)"
             }
           }
         }
@@ -3046,7 +3595,7 @@
       "meta": {
         "Type": "event",
         "ID": "screening",
-        "Description": "Screening of one participant, enrolled or not. Every criterion in ie_criteria is assessed on the screening day, each its own event, with results that match the enrollment decision: a screen failure fails the criterion ie_failed_n and each other one with chance 0.1; an enrolled participant meets every criterion except ie_failed_n, which is set for the share ie_violation_rate of them. A baseline scan is done within 2 days of the screening day, and no later than enrollment.",
+        "Description": "Screening of one participant, enrolled or not. Every criterion in ie_criteria is assessed on the screening day, each its own event, with results that match the enrollment decision: a screen failure for a failed eligibility criterion fails the criterion ie_failed_n and each other one with chance 0.1; a screen failure for another reason (no ie_failed_n) and an enrolled participant meet every criterion except ie_failed_n, which is set for the share ie_violation_rate of enrolled participants. A baseline scan is done within 2 days of the screening day, and no later than enrollment.",
         "Reads": ["ev", "ie_criteria"],
         "Appends": [],
         "Calls": ["raw_ie", "raw_baseline"]
@@ -3062,7 +3611,7 @@
             "key": "c.ietestcd",
             "with": {
               "event_dt": "ev.screen_dt",
-              "ie_met": "CASE WHEN ev.crit_n = ev.ie_failed_n THEN false\n     WHEN ev.enrolled THEN true\n     ELSE u(ev.event_id, 'also_failed') >= 0.1 END",
+              "ie_met": "CASE WHEN ev.crit_n = ev.ie_failed_n THEN false\n     WHEN ev.enrolled OR ev.ie_failed_n IS NULL THEN true\n     ELSE u(ev.event_id, 'also_failed') >= 0.1 END",
               "entry_lag": "CAST(floor(u(ev.parent_id, 'ie_entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
             }
           }
@@ -3158,7 +3707,7 @@
       "meta": {
         "Type": "event",
         "ID": "visit",
-        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms. Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record.",
+        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms. Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record.",
         "Reads": ["ev", "pk_samples", "visit_forms"],
         "Appends": [],
         "Calls": ["data_entry", "lab_panel", "raw_overallresponse", "raw_pk", "raw_visit", "raw_vs", "treatment_end"]
@@ -3209,9 +3758,9 @@
             "as": "pk",
             "from": "pk_samples p",
             "key": "p.pk_n",
-            "where": "ev.pk_visit = ev.visnam",
+            "where": "ev.pk_visit = ev.visnam AND ev.event_dt + (ev.pk_day - 1) <= least(ev.end_dt, ev.study_end_dt)",
             "with": {
-              "event_dt": "ev.event_dt",
+              "event_dt": "ev.event_dt + (ev.pk_day - 1)",
               "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_PK') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
             }
           }
@@ -3294,7 +3843,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_ae",
-        "Description": "The adverse event record (Raw_AE), entered entry_lag days after onset. Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event whose term is one kept for fatal events (the fatal adverse event of a death caused by one) is grade 5, serious, and ends on the day of death. An event before the first dose, or of a participant never dosed, is not related to study drug; otherwise it is with chance 0.5. An event that has not ended by the participant's last day on study has no end date (it is still ongoing), unless the participant died, when it ends that day.",
+        "Description": "The adverse event record (Raw_AE). Grades 1 to 4 at 45/30/15/10%; serious always at grade 4 and otherwise with chance 0.3 at grade 3, 0.1 at grade 2 and 0.03 at grade 1. An event whose term is one kept for fatal events (the fatal adverse event of a death caused by one) is grade 5, serious, ends on the day of death, has outcome Fatal and resulted in death (aesdth Yes). An event before the first dose, or of a participant never dosed, is not related to study drug; otherwise it is with chance 0.5 (aereldrv says the same in words). An event that has not ended by the participant's last day on study is still ongoing (aeongo Y): its end date is the last day it was observed, the participant's last day, and its outcome is Recovering/Resolving (chance 0.6) or Not Recovered/Not Resolved. An event still going on when the participant died ends that day, Not Recovered/Not Resolved. An event that ended is Recovered/Resolved, or Recovered/Resolved with Sequelae with chance 0.05/0.1/0.2/0.3 at grade 1/2/3/4. A serious event is entered sae_entry_lag days after onset, any other event entry_lag days (both drawn by the caller). A serious event is late (drv_sae_late_flag Y) when it was entered more than one day after onset, else N; blank for an event that is not serious.",
         "Reads": ["ae_terms", "ev"],
         "Appends": ["raw_ae"],
         "Calls": []
@@ -3304,9 +3853,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid,\n  CASE WHEN a.aetoxgr >= 4 THEN 'Y'\n       WHEN a.aetoxgr = 3 AND u(a.event_id, 'serious') < 0.3 THEN 'Y'\n       WHEN a.aetoxgr = 2 AND u(a.event_id, 'serious') < 0.1 THEN 'Y'\n       WHEN a.aetoxgr = 1 AND u(a.event_id, 'serious') < 0.03 THEN 'Y'\n       ELSE 'N' END AS aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr, a.aeongo, a.aerel, a.mincreated_dts,\n  a.aest_dt, a.aeen_dt, a.event_id, a.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.subjid,\n    t.term AS mdrpt_nsv,\n    t.soc AS mdrsoc_nsv,\n    CASE WHEN t.fatal_n IS NOT NULL THEN 5\n         WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n         WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n         WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n         ELSE 4 END AS aetoxgr,\n    CASE WHEN t.fatal_n IS NOT NULL THEN 'N'\n         WHEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30) > ev.end_dt\n              AND ev.end_reason <> 'death'\n         THEN 'Y' ELSE 'N' END AS aeongo,\n    CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n         WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n    CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,\n    ev.event_dt AS aest_dt,\n    CASE WHEN t.fatal_n IS NOT NULL THEN ev.end_dt\n         WHEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30) <= ev.end_dt\n           THEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30)\n         WHEN ev.end_reason = 'death' THEN ev.end_dt\n    END AS aeen_dt,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n  JOIN ae_terms t ON t.term_n = ev.ae_term_n\n) a"
+            "sql": "INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid, a.aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,\n  CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,\n  a.aerel,\n  a.aeout,\n  CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,\n  CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,\n  CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,\n  CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'\n       WHEN a.aeser = 'Y' THEN 'N' END AS drv_sae_late_flag,\n  a.aest_dt,\n  coalesce(a.ended_dt, a.last_dt) AS aeen_dt,\n  a.ended_dt, a.aeout_ongoing, a.event_id,\n  a.aest_dt + a.lag AS entered_dt\nFROM (\n  SELECT\n    o.*,\n    CASE WHEN o.fatal THEN 'Fatal'\n         WHEN o.ended_dt IS NULL THEN o.aeout_ongoing\n         WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'\n         WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1\n                                                        WHEN 3 THEN 0.2 ELSE 0.3 END\n           THEN 'Recovered/Resolved with Sequelae'\n         ELSE 'Recovered/Resolved' END AS aeout,\n    CASE WHEN o.aeser = 'Y' THEN o.sae_lag ELSE o.other_lag END AS lag\n  FROM (\n    SELECT\n      s.*,\n      CASE WHEN s.aetoxgr >= 4 THEN 'Y'\n           WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'\n           WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'\n           WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'\n           ELSE 'N' END AS aeser,\n      CASE WHEN s.fatal THEN s.last_dt\n           WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration\n           WHEN s.end_reason = 'death' THEN s.last_dt\n      END AS ended_dt,\n      NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,\n      CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'\n           ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing\n    FROM (\n      SELECT\n        ev.study_id AS studyid,\n        ev.subjid,\n        t.term AS mdrpt_nsv,\n        t.soc AS mdrsoc_nsv,\n        t.fatal_n IS NOT NULL AS fatal,\n        CASE WHEN t.fatal_n IS NOT NULL THEN 5\n             WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n             WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n             WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n             ELSE 4 END AS aetoxgr,\n        CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n             WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n        ev.event_dt AS aest_dt,\n        u_int(ev.event_id, 'duration', 1, 30) AS duration,\n        ev.end_dt AS last_dt,\n        ev.end_reason,\n        ev.event_id,\n        ev.entry_lag AS other_lag,\n        ev.sae_entry_lag AS sae_lag\n      FROM ev\n      JOIN ae_terms t ON t.term_n = ev.ae_term_n\n    ) s\n  ) o\n) a"
           },
-          "statements": ["INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid,\n  CASE WHEN a.aetoxgr >= 4 THEN 'Y'\n       WHEN a.aetoxgr = 3 AND u(a.event_id, 'serious') < 0.3 THEN 'Y'\n       WHEN a.aetoxgr = 2 AND u(a.event_id, 'serious') < 0.1 THEN 'Y'\n       WHEN a.aetoxgr = 1 AND u(a.event_id, 'serious') < 0.03 THEN 'Y'\n       ELSE 'N' END AS aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr, a.aeongo, a.aerel, a.mincreated_dts,\n  a.aest_dt, a.aeen_dt, a.event_id, a.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.subjid,\n    t.term AS mdrpt_nsv,\n    t.soc AS mdrsoc_nsv,\n    CASE WHEN t.fatal_n IS NOT NULL THEN 5\n         WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n         WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n         WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n         ELSE 4 END AS aetoxgr,\n    CASE WHEN t.fatal_n IS NOT NULL THEN 'N'\n         WHEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30) > ev.end_dt\n              AND ev.end_reason <> 'death'\n         THEN 'Y' ELSE 'N' END AS aeongo,\n    CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n         WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n    CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,\n    ev.event_dt AS aest_dt,\n    CASE WHEN t.fatal_n IS NOT NULL THEN ev.end_dt\n         WHEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30) <= ev.end_dt\n           THEN ev.event_dt + u_int(ev.event_id, 'duration', 1, 30)\n         WHEN ev.end_reason = 'death' THEN ev.end_dt\n    END AS aeen_dt,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n  JOIN ae_terms t ON t.term_n = ev.ae_term_n\n) a"]
+          "statements": ["INSERT INTO raw_ae BY NAME\nSELECT\n  a.studyid, a.subjid, a.aeser,\n  a.mdrpt_nsv, a.mdrsoc_nsv, a.aetoxgr,\n  CASE WHEN a.ended_dt IS NULL THEN 'Y' ELSE 'N' END AS aeongo,\n  a.aerel,\n  a.aeout,\n  CASE WHEN a.aerel = 'Y' THEN 'Yes' ELSE 'No' END AS aereldrv,\n  CASE WHEN a.aeout = 'Fatal' THEN 'Yes' ELSE 'No' END AS aesdth,\n  CAST(a.aest_dt + a.lag AS TIMESTAMP) AS mincreated_dts,\n  CASE WHEN a.aeser = 'Y' AND a.lag > 1 THEN 'Y'\n       WHEN a.aeser = 'Y' THEN 'N' END AS drv_sae_late_flag,\n  a.aest_dt,\n  coalesce(a.ended_dt, a.last_dt) AS aeen_dt,\n  a.ended_dt, a.aeout_ongoing, a.event_id,\n  a.aest_dt + a.lag AS entered_dt\nFROM (\n  SELECT\n    o.*,\n    CASE WHEN o.fatal THEN 'Fatal'\n         WHEN o.ended_dt IS NULL THEN o.aeout_ongoing\n         WHEN o.stopped_by_death THEN 'Not Recovered/Not Resolved'\n         WHEN u(o.event_id, 'sequelae') < CASE o.aetoxgr WHEN 1 THEN 0.05 WHEN 2 THEN 0.1\n                                                        WHEN 3 THEN 0.2 ELSE 0.3 END\n           THEN 'Recovered/Resolved with Sequelae'\n         ELSE 'Recovered/Resolved' END AS aeout,\n    CASE WHEN o.aeser = 'Y' THEN o.sae_lag ELSE o.other_lag END AS lag\n  FROM (\n    SELECT\n      s.*,\n      CASE WHEN s.aetoxgr >= 4 THEN 'Y'\n           WHEN s.aetoxgr = 3 AND u(s.event_id, 'serious') < 0.3 THEN 'Y'\n           WHEN s.aetoxgr = 2 AND u(s.event_id, 'serious') < 0.1 THEN 'Y'\n           WHEN s.aetoxgr = 1 AND u(s.event_id, 'serious') < 0.03 THEN 'Y'\n           ELSE 'N' END AS aeser,\n      CASE WHEN s.fatal THEN s.last_dt\n           WHEN s.aest_dt + s.duration <= s.last_dt THEN s.aest_dt + s.duration\n           WHEN s.end_reason = 'death' THEN s.last_dt\n      END AS ended_dt,\n      NOT s.fatal AND s.aest_dt + s.duration > s.last_dt AND s.end_reason = 'death' AS stopped_by_death,\n      CASE WHEN u(s.event_id, 'recovering') < 0.6 THEN 'Recovering/Resolving'\n           ELSE 'Not Recovered/Not Resolved' END AS aeout_ongoing\n    FROM (\n      SELECT\n        ev.study_id AS studyid,\n        ev.subjid,\n        t.term AS mdrpt_nsv,\n        t.soc AS mdrsoc_nsv,\n        t.fatal_n IS NOT NULL AS fatal,\n        CASE WHEN t.fatal_n IS NOT NULL THEN 5\n             WHEN u(ev.event_id, 'grade') < 0.45 THEN 1\n             WHEN u(ev.event_id, 'grade') < 0.75 THEN 2\n             WHEN u(ev.event_id, 'grade') < 0.90 THEN 3\n             ELSE 4 END AS aetoxgr,\n        CASE WHEN ev.first_dose_dt IS NULL OR ev.event_dt < ev.first_dose_dt THEN 'N'\n             WHEN u(ev.event_id, 'related') < 0.5 THEN 'Y' ELSE 'N' END AS aerel,\n        ev.event_dt AS aest_dt,\n        u_int(ev.event_id, 'duration', 1, 30) AS duration,\n        ev.end_dt AS last_dt,\n        ev.end_reason,\n        ev.event_id,\n        ev.entry_lag AS other_lag,\n        ev.sae_entry_lag AS sae_lag\n      FROM ev\n      JOIN ae_terms t ON t.term_n = ev.ae_term_n\n    ) s\n  ) o\n) a"]
         }
       ]
     },
@@ -3353,6 +3902,29 @@
             "sql": "INSERT INTO raw_baseline BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS scan_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
           "statements": ["INSERT INTO raw_baseline BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS scan_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+        }
+      ]
+    },
+    "raw_burden": {
+      "id": "raw_burden",
+      "level": "leaf",
+      "file": "inst/workflows/leaf/raw_burden.yaml",
+      "meta": {
+        "Type": "leaf",
+        "ID": "raw_burden",
+        "Description": "The active-protocol count of a site's investigator (Raw_BURDEN), on file from the day the site is activated. Its edc_site_id is the site's pi_number in Raw_SITE.",
+        "Reads": ["ev", "protocol_counts"],
+        "Appends": ["raw_burden"],
+        "Calls": []
+      },
+      "steps": [
+        {
+          "name": "sim.data::Sql",
+          "output": "rows",
+          "params": {
+            "sql": "INSERT INTO raw_burden BY NAME\nSELECT\n  ev.invid AS edc_site_id,\n  (SELECT min(c.protocol_count) FROM protocol_counts c\n   WHERE c.cum_p > u(ev.event_id, 'protocol_count')) AS active_protocol_count,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"
+          },
+          "statements": ["INSERT INTO raw_burden BY NAME\nSELECT\n  ev.invid AS edc_site_id,\n  (SELECT min(c.protocol_count) FROM protocol_counts c\n   WHERE c.cum_p > u(ev.event_id, 'protocol_count')) AS active_protocol_count,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3409,8 +3981,8 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_datachg",
-        "Description": "One data point of an entered form (Raw_DATACHG) and how often it was changed after entry: none for 70%, then one, two or three at 18/8/4%. The changes come chg_gap days apart after entry and stop at the study end; a snapshot counts those made by its date.",
-        "Reads": ["ev"],
+        "Description": "One data point of an entered form (Raw_DATACHG) and how often it was changed after entry: none for 70%, then one, two or three at 18/8/4%. The changes come chg_gap days apart after entry and stop at the study end; a snapshot counts those made by its date. The form is written as its code in form_codes (form1 to form8, gsm.datasim's vocabulary), or by its own name when form_codes does not list it; the form itself is the internal column form_domain.",
+        "Reads": ["ev", "form_codes"],
         "Appends": ["raw_datachg"],
         "Calls": []
       },
@@ -3419,9 +3991,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_datachg BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form,\n  ev.field,\n  ev.activity_dt AS visit_date,\n  CAST(greatest(0, least(\n    CASE WHEN u(ev.event_id, 'n_changes') < 0.70 THEN 0\n         WHEN u(ev.event_id, 'n_changes') < 0.88 THEN 1\n         WHEN u(ev.event_id, 'n_changes') < 0.96 THEN 2\n         ELSE 3 END,\n    floor(CAST(ev.study_end_dt - ev.event_dt AS DOUBLE)\n          / u_int(ev.event_id, 'chg_gap', 1, 14))\n  )) AS INTEGER) AS n_changes,\n  u_int(ev.event_id, 'chg_gap', 1, 14) AS chg_gap,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_datachg BY NAME\nSELECT\n  ev.study_id AS studyid,\n  CAST(greatest(0, least(\n    CASE WHEN u(ev.event_id, 'n_changes') < 0.70 THEN 0\n         WHEN u(ev.event_id, 'n_changes') < 0.88 THEN 1\n         WHEN u(ev.event_id, 'n_changes') < 0.96 THEN 2\n         ELSE 3 END,\n    floor(CAST(ev.study_end_dt - ev.event_dt AS DOUBLE)\n          / u_int(ev.event_id, 'chg_gap', 1, 14))\n  )) AS INTEGER) AS n_changes,\n  ev.activity_dt AS visit_date,\n  coalesce(fc.gsm_form, ev.form) AS form,\n  ev.field,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form AS form_domain,\n  u_int(ev.event_id, 'chg_gap', 1, 14) AS chg_gap,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev\nLEFT JOIN form_codes fc ON fc.code_form = ev.form"
           },
-          "statements": ["INSERT INTO raw_datachg BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form,\n  ev.field,\n  ev.activity_dt AS visit_date,\n  CAST(greatest(0, least(\n    CASE WHEN u(ev.event_id, 'n_changes') < 0.70 THEN 0\n         WHEN u(ev.event_id, 'n_changes') < 0.88 THEN 1\n         WHEN u(ev.event_id, 'n_changes') < 0.96 THEN 2\n         ELSE 3 END,\n    floor(CAST(ev.study_end_dt - ev.event_dt AS DOUBLE)\n          / u_int(ev.event_id, 'chg_gap', 1, 14))\n  )) AS INTEGER) AS n_changes,\n  u_int(ev.event_id, 'chg_gap', 1, 14) AS chg_gap,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_datachg BY NAME\nSELECT\n  ev.study_id AS studyid,\n  CAST(greatest(0, least(\n    CASE WHEN u(ev.event_id, 'n_changes') < 0.70 THEN 0\n         WHEN u(ev.event_id, 'n_changes') < 0.88 THEN 1\n         WHEN u(ev.event_id, 'n_changes') < 0.96 THEN 2\n         ELSE 3 END,\n    floor(CAST(ev.study_end_dt - ev.event_dt AS DOUBLE)\n          / u_int(ev.event_id, 'chg_gap', 1, 14))\n  )) AS INTEGER) AS n_changes,\n  ev.activity_dt AS visit_date,\n  coalesce(fc.gsm_form, ev.form) AS form,\n  ev.field,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form AS form_domain,\n  u_int(ev.event_id, 'chg_gap', 1, 14) AS chg_gap,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev\nLEFT JOIN form_codes fc ON fc.code_form = ev.form"]
         }
       ]
     },
@@ -3432,8 +4004,8 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_dataent",
-        "Description": "The data entry record (Raw_DATAENT) of one form: the activity date, the entry date and the days between them.",
-        "Reads": ["ev"],
+        "Description": "The data entry record (Raw_DATAENT) of one form: the activity date, the entry date and the days between them. The form is written as its code in form_codes (form1 to form8, gsm.datasim's vocabulary, as in Raw_DATACHG), or by its own name when form_codes does not list it; the form itself is the internal column form_domain.",
+        "Reads": ["ev", "form_codes"],
         "Appends": ["raw_dataent"],
         "Calls": []
       },
@@ -3442,9 +4014,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_dataent BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form,\n  ev.activity_dt AS visit_date,\n  CAST(ev.event_dt - ev.activity_dt AS INTEGER) AS data_entry_lag,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_dataent BY NAME\nSELECT\n  ev.study_id AS studyid,\n  CAST(ev.event_dt - ev.activity_dt AS INTEGER) AS data_entry_lag,\n  ev.activity_dt AS visit_date,\n  coalesce(fc.gsm_form, ev.form) AS form,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form AS form_domain,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev\nLEFT JOIN form_codes fc ON fc.code_form = ev.form"
           },
-          "statements": ["INSERT INTO raw_dataent BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form,\n  ev.activity_dt AS visit_date,\n  CAST(ev.event_dt - ev.activity_dt AS INTEGER) AS data_entry_lag,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_dataent BY NAME\nSELECT\n  ev.study_id AS studyid,\n  CAST(ev.event_dt - ev.activity_dt AS INTEGER) AS data_entry_lag,\n  ev.activity_dt AS visit_date,\n  coalesce(fc.gsm_form, ev.form) AS form,\n  ev.subjid || '-XXXX' AS subjectname,\n  ev.visnam,\n  ev.form AS form_domain,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev\nLEFT JOIN form_codes fc ON fc.code_form = ev.form"]
         }
       ]
     },
@@ -3455,7 +4027,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_death",
-        "Description": "The death record (Raw_Death) of a participant who died on study, dated the last day on study. For a participant with a progression (PD) response on or before that day the causes are progressive disease 40%, adverse event 25%, disease recurrence 15%, not related to disease 10% and related to long-term follow-up 10%. Without one, the cause is never the disease: adverse event 55%, not related to disease 25%, related to long-term follow-up 20%. Responses are written before deaths, so the participant's are all in raw_overallresponse. The record is entered no earlier than the end of study record (raw_studcomp) it belongs to.",
+        "Description": "The death record (Raw_Death) of a participant who died on study, dated the last day on study. For a participant with a progression (PD) response on or before that day the causes are progressive disease 40%, adverse event 25%, disease recurrence 15%, not related to disease 10% and related to long-term follow-up 10%. Without one, the cause is never the disease: adverse event 55%, not related to disease 25%, related to long-term follow-up 20%. Responses are written before deaths, so the participant's are all in raw_overallresponse (whose rs_dt is text YYYY-MM-DD, read here as a date). The record is entered no earlier than the end of study record (raw_studcomp) it belongs to.",
         "Reads": ["ev", "raw_overallresponse", "raw_studcomp"],
         "Appends": ["raw_death"],
         "Calls": []
@@ -3465,9 +4037,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_death BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS death_dt,\n  CASE WHEN NOT EXISTS (\n              SELECT 1 FROM raw_overallresponse r\n              WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND r.rs_dt <= ev.event_dt)\n         THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'\n                   WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'\n                   ELSE 'Related to long-term follow-up and not related to study drug' END\n       WHEN u(ev.event_id, 'cause') < 0.40 THEN 'Progressive Disease'\n       WHEN u(ev.event_id, 'cause') < 0.65 THEN 'Adverse Event'\n       WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Disease Recurrence'\n       WHEN u(ev.event_id, 'cause') < 0.90 THEN 'Not related to disease'\n       ELSE 'Related to long-term follow-up and not related to study drug' END AS deathcls,\n  ev.event_id,\n  greatest(ev.event_dt + ev.entry_lag,\n           (SELECT s.entered_dt FROM raw_studcomp s WHERE s.event_id = ev.parent_id)) AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_death BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS death_dt,\n  CASE WHEN NOT EXISTS (\n              SELECT 1 FROM raw_overallresponse r\n              WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND CAST(r.rs_dt AS DATE) <= ev.event_dt)\n         THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'\n                   WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'\n                   ELSE 'Related to long-term follow-up and not related to study drug' END\n       WHEN u(ev.event_id, 'cause') < 0.40 THEN 'Progressive Disease'\n       WHEN u(ev.event_id, 'cause') < 0.65 THEN 'Adverse Event'\n       WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Disease Recurrence'\n       WHEN u(ev.event_id, 'cause') < 0.90 THEN 'Not related to disease'\n       ELSE 'Related to long-term follow-up and not related to study drug' END AS deathcls,\n  ev.event_id,\n  greatest(ev.event_dt + ev.entry_lag,\n           (SELECT s.entered_dt FROM raw_studcomp s WHERE s.event_id = ev.parent_id)) AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_death BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS death_dt,\n  CASE WHEN NOT EXISTS (\n              SELECT 1 FROM raw_overallresponse r\n              WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND r.rs_dt <= ev.event_dt)\n         THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'\n                   WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'\n                   ELSE 'Related to long-term follow-up and not related to study drug' END\n       WHEN u(ev.event_id, 'cause') < 0.40 THEN 'Progressive Disease'\n       WHEN u(ev.event_id, 'cause') < 0.65 THEN 'Adverse Event'\n       WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Disease Recurrence'\n       WHEN u(ev.event_id, 'cause') < 0.90 THEN 'Not related to disease'\n       ELSE 'Related to long-term follow-up and not related to study drug' END AS deathcls,\n  ev.event_id,\n  greatest(ev.event_dt + ev.entry_lag,\n           (SELECT s.entered_dt FROM raw_studcomp s WHERE s.event_id = ev.parent_id)) AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_death BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.event_dt AS death_dt,\n  CASE WHEN NOT EXISTS (\n              SELECT 1 FROM raw_overallresponse r\n              WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND CAST(r.rs_dt AS DATE) <= ev.event_dt)\n         THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'\n                   WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'\n                   ELSE 'Related to long-term follow-up and not related to study drug' END\n       WHEN u(ev.event_id, 'cause') < 0.40 THEN 'Progressive Disease'\n       WHEN u(ev.event_id, 'cause') < 0.65 THEN 'Adverse Event'\n       WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Disease Recurrence'\n       WHEN u(ev.event_id, 'cause') < 0.90 THEN 'Not related to disease'\n       ELSE 'Related to long-term follow-up and not related to study drug' END AS deathcls,\n  ev.event_id,\n  greatest(ev.event_dt + ev.entry_lag,\n           (SELECT s.entered_dt FROM raw_studcomp s WHERE s.event_id = ev.parent_id)) AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3478,7 +4050,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_enroll",
-        "Description": "The enrollment record (Raw_ENROLL): enrollyn Y for an enrolled participant and N for a screen failure, dated the day screening ended.",
+        "Description": "The enrollment record (Raw_ENROLL): enrollyn Y for an enrolled participant and N for a screen failure, dated the day screening ended. sfreas is the participant's screen failure reason when it is not a failed eligibility criterion; it is blank for an enrolled participant and for an eligibility failure, whose reason is the criterion not met in Raw_IE.",
         "Reads": ["ev"],
         "Appends": ["raw_enroll"],
         "Calls": []
@@ -3488,9 +4060,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_enroll BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.invid,\n  ev.country,\n  ev.subjid,\n  ev.study_id || '-' || ev.subjid AS subjectid,\n  CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n  ev.event_dt AS enroll_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_enroll BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS enroll_dt,\n  ev.sfreas,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n  ev.study_id || '-' || ev.subjid AS subjectid,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_enroll BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.invid,\n  ev.country,\n  ev.subjid,\n  ev.study_id || '-' || ev.subjid AS subjectid,\n  CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n  ev.event_dt AS enroll_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_enroll BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS enroll_dt,\n  ev.sfreas,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n  ev.study_id || '-' || ev.subjid AS subjectid,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3524,7 +4096,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_lb",
-        "Description": "One laboratory result (Raw_LB). A measured test has toxicity grade 0 for about 96% of results, then 1 to 4 at 2.5/1/0.4/0.1%. A grade 0 result lies inside the normal range; a graded one lies outside it, further for a higher grade, on the test's abnormal side, but never beyond the test's plausible limits (lb_min, lb_max). A test with lb_from in lab_tests is worked out from that test's reported result in the same panel (the sibling event /lab:<lb_from>, whose draws give the same result), times a drawn factor, within the plausible limits and rounded down; its grade follows from how far the result lies beyond the normal range on the abnormal side.",
+        "Description": "One laboratory result (Raw_LB). A measured test has toxicity grade 0 for about 96% of results, then 1 to 4 at 2.5/1/0.4/0.1%. A grade 0 result lies inside the normal range; a graded one lies outside it, further for a higher grade, on the test's abnormal side, but never beyond the test's plausible limits (lb_min, lb_max). A test with lb_from in lab_tests is worked out from that test's reported result in the same panel (the sibling event /lab:<lb_from>, whose draws give the same result), times a drawn factor, within the plausible limits and rounded down; its grade follows from how far the result lies beyond the normal range on the abnormal side. A test with no grading scale (lb_graded false) has a blank grade, whatever its result.",
         "Reads": ["ev", "lab_tests"],
         "Appends": ["raw_lb"],
         "Calls": []
@@ -3534,9 +4106,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_lb BY NAME\nSELECT\n  r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n  r.value AS lbresn,\n  r.lb_unit AS lbresu,\n  r.lb_lo AS lbnrlo,\n  r.lb_hi AS lbnrhi,\n  CAST(CASE\n    WHEN r.lb_from IS NULL THEN r.b_grade\n    WHEN r.lb_side = 'L' AND r.value < r.lb_lo\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    WHEN r.lb_side = 'H' AND r.value > r.lb_hi\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    ELSE 0 END AS VARCHAR) AS toxgrg_nsv,\n  r.event_id,\n  r.entered_dt\nFROM (\n  -- The reported result: the measured one, or the derived one,\n  -- rounded down so that parts never add up to more than the whole.\n  SELECT v.*,\n    CASE WHEN v.lb_from IS NULL THEN v.b_value\n         ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                v.b_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value\n  FROM (\n    -- The measured result of the base test (the row's own test, or\n    -- lb_from), drawn on the base test's event id.\n    SELECT g.*,\n      round(CASE\n        WHEN g.b_grade = 0\n          THEN greatest(g.b_lo, least(g.b_hi,\n                 u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n        WHEN g.b_side = 'H'\n          THEN least(g.b_max,\n                 g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n        ELSE greatest(g.b_min,\n               g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n      END, g.b_dec) AS b_value\n    FROM (\n      SELECT d.*,\n        CASE WHEN u(d.draw_id, 'lb_grade') < 0.96 THEN 0\n             WHEN u(d.draw_id, 'lb_grade') < 0.985 THEN 1\n             WHEN u(d.draw_id, 'lb_grade') < 0.995 THEN 2\n             WHEN u(d.draw_id, 'lb_grade') < 0.999 THEN 3\n             ELSE 4 END AS b_grade\n      FROM (\n        SELECT\n          ev.study_id AS studyid,\n          ev.subjid,\n          ev.visnam,\n          ev.event_dt AS lb_dt,\n          ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n          ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi,\n          b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n          b.lb_min AS b_min, b.lb_max AS b_max,\n          CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n               ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev\n        JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n      ) d\n    ) g\n  ) v\n) r"
+            "sql": "INSERT INTO raw_lb BY NAME\nSELECT\n  r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n  r.value AS rptresn,\n  r.lb_unit AS lbresu,\n  r.lb_lo AS lbnrlo,\n  r.lb_hi AS lbnrhi,\n  CASE WHEN NOT r.lb_graded THEN '' ELSE CAST(CASE\n    WHEN r.lb_from IS NULL THEN r.b_grade\n    WHEN r.lb_side = 'L' AND r.value < r.lb_lo\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    WHEN r.lb_side = 'H' AND r.value > r.lb_hi\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    ELSE 0 END AS VARCHAR) END AS toxgrg_nsv,\n  r.event_id,\n  r.entered_dt\nFROM (\n  -- The reported result: the measured one, or the derived one,\n  -- rounded down so that parts never add up to more than the whole.\n  SELECT v.*,\n    CASE WHEN v.lb_from IS NULL THEN v.b_value\n         ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                v.b_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value\n  FROM (\n    -- The measured result of the base test (the row's own test, or\n    -- lb_from), drawn on the base test's event id.\n    SELECT g.*,\n      round(CASE\n        WHEN g.b_grade = 0\n          THEN greatest(g.b_lo, least(g.b_hi,\n                 u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n        WHEN g.b_side = 'H'\n          THEN least(g.b_max,\n                 g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n        ELSE greatest(g.b_min,\n               g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n      END, g.b_dec) AS b_value\n    FROM (\n      SELECT d.*,\n        CASE WHEN u(d.draw_id, 'lb_grade') < 0.96 THEN 0\n             WHEN u(d.draw_id, 'lb_grade') < 0.985 THEN 1\n             WHEN u(d.draw_id, 'lb_grade') < 0.995 THEN 2\n             WHEN u(d.draw_id, 'lb_grade') < 0.999 THEN 3\n             ELSE 4 END AS b_grade\n      FROM (\n        SELECT\n          ev.study_id AS studyid,\n          ev.subjid,\n          ev.visnam,\n          ev.event_dt AS lb_dt,\n          ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n          ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,\n          b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n          b.lb_min AS b_min, b.lb_max AS b_max,\n          CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n               ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev\n        JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n      ) d\n    ) g\n  ) v\n) r"
           },
-          "statements": ["INSERT INTO raw_lb BY NAME\nSELECT\n  r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n  r.value AS lbresn,\n  r.lb_unit AS lbresu,\n  r.lb_lo AS lbnrlo,\n  r.lb_hi AS lbnrhi,\n  CAST(CASE\n    WHEN r.lb_from IS NULL THEN r.b_grade\n    WHEN r.lb_side = 'L' AND r.value < r.lb_lo\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    WHEN r.lb_side = 'H' AND r.value > r.lb_hi\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    ELSE 0 END AS VARCHAR) AS toxgrg_nsv,\n  r.event_id,\n  r.entered_dt\nFROM (\n  -- The reported result: the measured one, or the derived one,\n  -- rounded down so that parts never add up to more than the whole.\n  SELECT v.*,\n    CASE WHEN v.lb_from IS NULL THEN v.b_value\n         ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                v.b_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value\n  FROM (\n    -- The measured result of the base test (the row's own test, or\n    -- lb_from), drawn on the base test's event id.\n    SELECT g.*,\n      round(CASE\n        WHEN g.b_grade = 0\n          THEN greatest(g.b_lo, least(g.b_hi,\n                 u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n        WHEN g.b_side = 'H'\n          THEN least(g.b_max,\n                 g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n        ELSE greatest(g.b_min,\n               g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n      END, g.b_dec) AS b_value\n    FROM (\n      SELECT d.*,\n        CASE WHEN u(d.draw_id, 'lb_grade') < 0.96 THEN 0\n             WHEN u(d.draw_id, 'lb_grade') < 0.985 THEN 1\n             WHEN u(d.draw_id, 'lb_grade') < 0.995 THEN 2\n             WHEN u(d.draw_id, 'lb_grade') < 0.999 THEN 3\n             ELSE 4 END AS b_grade\n      FROM (\n        SELECT\n          ev.study_id AS studyid,\n          ev.subjid,\n          ev.visnam,\n          ev.event_dt AS lb_dt,\n          ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n          ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi,\n          b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n          b.lb_min AS b_min, b.lb_max AS b_max,\n          CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n               ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev\n        JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n      ) d\n    ) g\n  ) v\n) r"]
+          "statements": ["INSERT INTO raw_lb BY NAME\nSELECT\n  r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n  r.value AS rptresn,\n  r.lb_unit AS lbresu,\n  r.lb_lo AS lbnrlo,\n  r.lb_hi AS lbnrhi,\n  CASE WHEN NOT r.lb_graded THEN '' ELSE CAST(CASE\n    WHEN r.lb_from IS NULL THEN r.b_grade\n    WHEN r.lb_side = 'L' AND r.value < r.lb_lo\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    WHEN r.lb_side = 'H' AND r.value > r.lb_hi\n      THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))\n    ELSE 0 END AS VARCHAR) END AS toxgrg_nsv,\n  r.event_id,\n  r.entered_dt\nFROM (\n  -- The reported result: the measured one, or the derived one,\n  -- rounded down so that parts never add up to more than the whole.\n  SELECT v.*,\n    CASE WHEN v.lb_from IS NULL THEN v.b_value\n         ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                v.b_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value\n  FROM (\n    -- The measured result of the base test (the row's own test, or\n    -- lb_from), drawn on the base test's event id.\n    SELECT g.*,\n      round(CASE\n        WHEN g.b_grade = 0\n          THEN greatest(g.b_lo, least(g.b_hi,\n                 u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n        WHEN g.b_side = 'H'\n          THEN least(g.b_max,\n                 g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n        ELSE greatest(g.b_min,\n               g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n      END, g.b_dec) AS b_value\n    FROM (\n      SELECT d.*,\n        CASE WHEN u(d.draw_id, 'lb_grade') < 0.96 THEN 0\n             WHEN u(d.draw_id, 'lb_grade') < 0.985 THEN 1\n             WHEN u(d.draw_id, 'lb_grade') < 0.995 THEN 2\n             WHEN u(d.draw_id, 'lb_grade') < 0.999 THEN 3\n             ELSE 4 END AS b_grade\n      FROM (\n        SELECT\n          ev.study_id AS studyid,\n          ev.subjid,\n          ev.visnam,\n          ev.event_dt AS lb_dt,\n          ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n          ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,\n          b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n          b.lb_min AS b_min, b.lb_max AS b_max,\n          CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n               ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev\n        JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n      ) d\n    ) g\n  ) v\n) r"]
         }
       ]
     },
@@ -3547,7 +4119,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_overallresponse",
-        "Description": "The overall response assessment (Raw_OverallResponse) at a response visit: CR 5%, PR 25%, SD 45%, PD 20%, NE 5%. Progression is final: once an earlier response visit of the participant was PD, every later one is PD too. The earlier visits are found by their event ids (the participant's id, then /visit: and the visit_n of visit_plan), with the rule visit_schedule uses to keep a visit.",
+        "Description": "The overall response assessment (Raw_OverallResponse) at a response visit, filed under the visit's folder and dated the visit's day (rs_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it): CR 5%, PR 25%, SD 45%, PD 20%, NE 5%. Progression is final: once an earlier response visit of the participant was PD, every later one is PD too. The earlier visits are found by their event ids (the participant's id, then /visit: and the visit_n of visit_plan), with the rule visit_schedule uses to keep a visit.",
         "Reads": ["ev", "visit_forms", "visit_plan"],
         "Appends": ["raw_overallresponse"],
         "Calls": []
@@ -3557,9 +4129,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.event_dt AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.subjid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.event_dt AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.subjid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3570,7 +4142,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_pd",
-        "Description": "One protocol deviation (Raw_PD) with its category and description. Deviations of the inclusion or exclusion criteria are always deemed important; others with chance 0.5.",
+        "Description": "One protocol deviation (Raw_PD) with its category and term. Deviations of the inclusion or exclusion criteria are always deemed important; others with chance 0.5. The description is gsm.datasim's one value, 'Inclusion/Exclusion description', for every deviation, as gsm.datasim writes it; the deviation's own term is the internal column deviation_term.",
         "Reads": ["ev"],
         "Appends": ["raw_pd"],
         "Calls": []
@@ -3580,9 +4152,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_pd BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid AS subjectenrollmentnumber,\n  CASE WHEN ev.pd_category IN ('Inclusion Criteria', 'Exclusion Criteria') THEN 'Yes'\n       WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'\n       ELSE 'No' END AS deemedimportant,\n  ev.pd_category AS crocategory,\n  ev.pd_description AS description,\n  CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_pd BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid AS subjectenrollmentnumber,\n  CASE WHEN ev.pd_category IN ('Inclusion Criteria', 'Exclusion Criteria') THEN 'Yes'\n       WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'\n       ELSE 'No' END AS deemedimportant,\n  ev.pd_category AS crocategory,\n  'Inclusion/Exclusion description' AS description,\n  CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,\n  ev.pd_description AS deviation_term,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_pd BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid AS subjectenrollmentnumber,\n  CASE WHEN ev.pd_category IN ('Inclusion Criteria', 'Exclusion Criteria') THEN 'Yes'\n       WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'\n       ELSE 'No' END AS deemedimportant,\n  ev.pd_category AS crocategory,\n  ev.pd_description AS description,\n  CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_pd BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid AS subjectenrollmentnumber,\n  CASE WHEN ev.pd_category IN ('Inclusion Criteria', 'Exclusion Criteria') THEN 'Yes'\n       WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'\n       ELSE 'No' END AS deemedimportant,\n  ev.pd_category AS crocategory,\n  'Inclusion/Exclusion description' AS description,\n  CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,\n  ev.pd_description AS deviation_term,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3593,7 +4165,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_pk",
-        "Description": "One pharmacokinetic sample (Raw_PK), dated the day of its visit. Performed (pkperf Yes) 95% of the time.",
+        "Description": "One pharmacokinetic sample (Raw_PK), filed under the folder of its visit and dated the day it is taken (pkdat, text in the form YYYY-MM-DD, as gsm.datasim writes it). Performed (pkperf Yes) 95% of the time.",
         "Reads": ["ev"],
         "Appends": ["raw_pk"],
         "Calls": []
@@ -3603,9 +4175,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.visnam AS foldername,\n  ev.event_dt AS pkdat,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visnam AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.visnam AS foldername,\n  ev.event_dt AS pkdat,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visnam AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3616,7 +4188,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_query",
-        "Description": "One data query (Raw_QUERY), entered the day it is opened (by the study end). It is answered answer_days later and closed close_days after that; like an adverse event's end, these may fall after the study end. The stored status and age are final; a snapshot works them out for its date.",
+        "Description": "One data query (Raw_QUERY), entered the day it is opened (by the study end). It is answered answer_days later and closed close_days after that; like an adverse event's end, these may fall after the study end. The stored status and age are final; a snapshot works them out for its date from the answer and close dates, which are internal columns (in ds_table(), not in snapshots).",
         "Reads": ["ev"],
         "Appends": ["raw_query"],
         "Calls": []
@@ -3626,9 +4198,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_query BY NAME\nSELECT\n  q.studyid, q.subjectname, q.visnam, q.form, q.query_seq,\n  'Closed' AS querystatus,\n  CAST(q.closed_dt - q.created AS INTEGER) AS queryage,\n  q.created, q.answered_dt, q.closed_dt, q.event_id, q.created AS entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.subjid || '-XXXX' AS subjectname,\n    ev.visnam,\n    ev.form,\n    ev.query_n AS query_seq,\n    ev.event_dt AS created,\n    ev.event_dt + ev.answer_days AS answered_dt,\n    ev.event_dt + ev.answer_days + ev.close_days AS closed_dt,\n    ev.event_id\n  FROM ev\n) q"
+            "sql": "INSERT INTO raw_query BY NAME\nSELECT\n  q.studyid,\n  'Closed' AS querystatus,\n  CAST(q.closed_dt - q.created AS INTEGER) AS queryage,\n  q.created, q.subjectname, q.visnam, q.form, q.query_seq, q.answered_dt, q.closed_dt, q.event_id, q.created AS entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.subjid || '-XXXX' AS subjectname,\n    ev.visnam,\n    ev.form,\n    ev.query_n AS query_seq,\n    ev.event_dt AS created,\n    ev.event_dt + ev.answer_days AS answered_dt,\n    ev.event_dt + ev.answer_days + ev.close_days AS closed_dt,\n    ev.event_id\n  FROM ev\n) q"
           },
-          "statements": ["INSERT INTO raw_query BY NAME\nSELECT\n  q.studyid, q.subjectname, q.visnam, q.form, q.query_seq,\n  'Closed' AS querystatus,\n  CAST(q.closed_dt - q.created AS INTEGER) AS queryage,\n  q.created, q.answered_dt, q.closed_dt, q.event_id, q.created AS entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.subjid || '-XXXX' AS subjectname,\n    ev.visnam,\n    ev.form,\n    ev.query_n AS query_seq,\n    ev.event_dt AS created,\n    ev.event_dt + ev.answer_days AS answered_dt,\n    ev.event_dt + ev.answer_days + ev.close_days AS closed_dt,\n    ev.event_id\n  FROM ev\n) q"]
+          "statements": ["INSERT INTO raw_query BY NAME\nSELECT\n  q.studyid,\n  'Closed' AS querystatus,\n  CAST(q.closed_dt - q.created AS INTEGER) AS queryage,\n  q.created, q.subjectname, q.visnam, q.form, q.query_seq, q.answered_dt, q.closed_dt, q.event_id, q.created AS entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.subjid || '-XXXX' AS subjectname,\n    ev.visnam,\n    ev.form,\n    ev.query_n AS query_seq,\n    ev.event_dt AS created,\n    ev.event_dt + ev.answer_days AS answered_dt,\n    ev.event_dt + ev.answer_days + ev.close_days AS closed_dt,\n    ev.event_id\n  FROM ev\n) q"]
         }
       ]
     },
@@ -3639,7 +4211,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_randomization",
-        "Description": "The randomization record (Raw_Randomization) of one enrolled participant, dated the day of enrollment and entered no earlier than the enrollment record (enroll_entered_dt). The arm is one of two, each with chance one half.",
+        "Description": "The randomization record (Raw_Randomization) of one enrolled participant, dated the day of enrollment and entered no earlier than the enrollment record (enroll_entered_dt). Its status is Active, as in gsm.datasim, where every randomization record is Active. The arm is one of two, each with chance one half. It is sim.data's own extra column, which gsm.datasim's table does not have, so it comes after gsm.datasim's columns.",
         "Reads": ["ev"],
         "Appends": ["raw_randomization"],
         "Calls": []
@@ -3649,9 +4221,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.invid,\n  ev.country,\n  ev.subjid,\n  ev.event_dt AS rgmn_dt,\n  'Randomized' AS status,\n  CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.invid,\n  ev.country,\n  ev.subjid,\n  ev.event_dt AS rgmn_dt,\n  'Randomized' AS status,\n  CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3662,7 +4234,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_sdrgcomp",
-        "Description": "The end of treatment record (Raw_SDRGCOMP) of one dosed participant whose time on study has ended: sdrgyn Y when the participant completed, N with the reason otherwise.",
+        "Description": "The end of treatment record (Raw_SDRGCOMP) of one dosed participant whose time on study has ended: sdrgyn Y when the participant completed, N with the reason otherwise. phase is a Date, as in gsm.datasim (which writes a date there): the day the treatment phase ended. The reason (sdrgreas) and the end date (sdrgend_dt) are internal columns (in ds_table(), not in snapshots), since gsm.datasim's table has neither.",
         "Reads": ["ev"],
         "Appends": ["raw_sdrgcomp"],
         "Calls": []
@@ -3672,9 +4244,32 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_sdrgcomp BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS sdrgyn,\n  ev.end_detail AS sdrgreas,\n  'Treatment' AS phase,\n  ev.event_dt AS sdrgend_dt,\n  CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_sdrgcomp BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS sdrgyn,\n  ev.event_dt AS phase,\n  CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,\n  ev.end_detail AS sdrgreas,\n  ev.event_dt AS sdrgend_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_sdrgcomp BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS sdrgyn,\n  ev.end_detail AS sdrgreas,\n  'Treatment' AS phase,\n  ev.event_dt AS sdrgend_dt,\n  CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_sdrgcomp BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS sdrgyn,\n  ev.event_dt AS phase,\n  CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,\n  ev.end_detail AS sdrgreas,\n  ev.event_dt AS sdrgend_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+        }
+      ]
+    },
+    "raw_sdrworkload": {
+      "id": "raw_sdrworkload",
+      "level": "leaf",
+      "file": "inst/workflows/leaf/raw_sdrworkload.yaml",
+      "meta": {
+        "Type": "leaf",
+        "ID": "raw_sdrworkload",
+        "Description": "The site's source data review workload (Raw_SDRWORKLOAD), on file from the day the site is activated: visits waiting for source data review and whether an interim monitoring visit (IMV) is planned within six weeks. The site's IMV plan is drawn here: a first visit 4 weeks to one interval after activation, then one every 8 to 20 weeks up to the study end. The stored row is the workload on the day of activation (no visits yet); a snapshot recomputes it for its date. Its site_id is the site's pi_number in Raw_SITE.",
+        "Reads": ["ev", "raw_visit"],
+        "Appends": ["raw_sdrworkload"],
+        "Calls": []
+      },
+      "steps": [
+        {
+          "name": "sim.data::Sql",
+          "output": "rows",
+          "params": {
+            "sql": "INSERT INTO raw_sdrworkload BY NAME\nWITH plan AS (\n  SELECT\n    ev.*,\n    7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20) AS gap,\n    ev.event_dt + u_int(ev.event_id, 'imv_first_day', 28,\n      7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20)) AS first_dt\n  FROM ev\n)\nSELECT\n  p.study_id,\n  p.invid AS site_id,\n  CAST((SELECT count(*) FROM raw_visit v\n        WHERE v.invid = p.invid AND v.entered_dt <= p.event_dt) AS INTEGER) AS pending_sdr_visit_count,\n  CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n       THEN 'Yes' ELSE 'No' END AS upcoming_imv_flag,\n  CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n       THEN p.first_dt END AS next_imv_start_date,\n  p.event_dt AS as_of_date,\n  p.first_dt AS imv_first_dt,\n  p.gap AS imv_gap_days,\n  CASE WHEN p.first_dt <= p.study_end_dt\n       THEN p.first_dt + CAST(floor(CAST(p.study_end_dt - p.first_dt AS DOUBLE) / p.gap) AS INTEGER) * p.gap\n  END AS imv_last_dt,\n  p.event_id,\n  p.event_dt AS entered_dt\nFROM plan p"
+          },
+          "statements": ["INSERT INTO raw_sdrworkload BY NAME\nWITH plan AS (\n  SELECT\n    ev.*,\n    7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20) AS gap,\n    ev.event_dt + u_int(ev.event_id, 'imv_first_day', 28,\n      7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20)) AS first_dt\n  FROM ev\n)\nSELECT\n  p.study_id,\n  p.invid AS site_id,\n  CAST((SELECT count(*) FROM raw_visit v\n        WHERE v.invid = p.invid AND v.entered_dt <= p.event_dt) AS INTEGER) AS pending_sdr_visit_count,\n  CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n       THEN 'Yes' ELSE 'No' END AS upcoming_imv_flag,\n  CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n       THEN p.first_dt END AS next_imv_start_date,\n  p.event_dt AS as_of_date,\n  p.first_dt AS imv_first_dt,\n  p.gap AS imv_gap_days,\n  CASE WHEN p.first_dt <= p.study_end_dt\n       THEN p.first_dt + CAST(floor(CAST(p.study_end_dt - p.first_dt AS DOUBLE) / p.gap) AS INTEGER) * p.gap\n  END AS imv_last_dt,\n  p.event_id,\n  p.event_dt AS entered_dt\nFROM plan p"]
         }
       ]
     },
@@ -3685,7 +4280,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_site",
-        "Description": "The site record (Raw_SITE), entered on the day the site is activated. The stored status is the final one (Closed); a snapshot shows Active up to the study end.",
+        "Description": "The site record (Raw_SITE), entered on the day the site is activated. The stored status is the final one (Closed); a snapshot shows Active up to the study end. A share site_status_missing_rate of sites has no status on file: their status is blank ('') in every snapshot.",
         "Reads": ["ev", "geography"],
         "Appends": ["raw_site"],
         "Calls": []
@@ -3695,9 +4290,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_site BY NAME\nSELECT\n  ev.study_id AS protocol,\n  ev.invid AS pi_number,\n  CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n    WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n  CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n    WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n  'Closed' AS site_status,\n  ev.site_active_dt,\n  g.city,\n  g.state,\n  g.country,\n  ev.event_id,\n  ev.site_active_dt AS entered_dt\nFROM ev\nJOIN geography g ON g.geo_n = ev.geo_n"
+            "sql": "INSERT INTO raw_site BY NAME\nSELECT\n  ev.study_id AS protocol,\n  ev.invid AS pi_number,\n  CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n    WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n  CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n    WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n  CASE WHEN u(ev.event_id, 'site_status_on_file') < ev.site_status_missing_rate\n       THEN '' ELSE 'Closed' END AS site_status,\n  ev.site_active_dt,\n  g.city,\n  g.state,\n  g.country,\n  ev.event_id,\n  ev.site_active_dt AS entered_dt\nFROM ev\nJOIN geography g ON g.geo_n = ev.geo_n"
           },
-          "statements": ["INSERT INTO raw_site BY NAME\nSELECT\n  ev.study_id AS protocol,\n  ev.invid AS pi_number,\n  CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n    WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n  CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n    WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n  'Closed' AS site_status,\n  ev.site_active_dt,\n  g.city,\n  g.state,\n  g.country,\n  ev.event_id,\n  ev.site_active_dt AS entered_dt\nFROM ev\nJOIN geography g ON g.geo_n = ev.geo_n"]
+          "statements": ["INSERT INTO raw_site BY NAME\nSELECT\n  ev.study_id AS protocol,\n  ev.invid AS pi_number,\n  CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n    WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n  CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n    WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n  CASE WHEN u(ev.event_id, 'site_status_on_file') < ev.site_status_missing_rate\n       THEN '' ELSE 'Closed' END AS site_status,\n  ev.site_active_dt,\n  g.city,\n  g.state,\n  g.country,\n  ev.event_id,\n  ev.site_active_dt AS entered_dt\nFROM ev\nJOIN geography g ON g.geo_n = ev.geo_n"]
         }
       ]
     },
@@ -3708,7 +4303,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_studcomp",
-        "Description": "The end of study record (Raw_STUDCOMP) of one enrolled participant whose time on study has ended: compyn Y when the participant completed, N with the reason (Death, Withdrew Consent, Lost to Follow-Up, or Study Terminated by Sponsor for a participant still on study when the study ends) otherwise. It is entered no earlier than the participant's end of treatment record.",
+        "Description": "The end of study record (Raw_STUDCOMP) of one enrolled participant whose time on study has ended: compyn Y when the participant completed, N with the reason (Death, Withdrew Consent, Lost to Follow-Up, or Study Terminated by Sponsor for a participant still on study when the study ends) otherwise. It is entered no earlier than the participant's end of treatment record. Columns in gsm.datasim's order; the last day on study (compdt) is an internal column (in ds_table(), not in snapshots), since gsm.datasim's table has none.",
         "Reads": ["ev", "raw_sdrgcomp"],
         "Appends": ["raw_studcomp"],
         "Calls": []
@@ -3741,9 +4336,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_study BY NAME\nSELECT\n  ev.study_id AS protocol_number,\n  CASE u_int(ev.event_id, 'nickname_word', 1, 3)\n    WHEN 1 THEN 'OAK' WHEN 2 THEN 'TREE' ELSE 'GROOVE' END\n    || '-' || CAST(u_int(ev.event_id, 'nickname_number', 1, 99) AS VARCHAR) AS nickname,\n  'Protocol Title ' || chr(64 + u_int(ev.event_id, 'title_letter', 1, 26)) AS protocol_title,\n  'Closed' AS status,\n  ev.n_sites AS num_plan_site,\n  CAST(round(ev.n_participants * (1 - ev.screen_fail_rate)) AS INTEGER) AS num_plan_subj,\n  CAST(NULL AS DATE) AS act_fpfv,\n  ev.start_dt AS est_fpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 AS est_lplv,\n  CAST(ev.start_dt + to_months(ev.enroll_months) AS DATE) - 1 AS est_lpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) + 29 AS db_lock_dt,\n  'Oncology' AS therapeutic_area,\n  CASE u_int(ev.event_id, 'indication', 1, 3)\n    WHEN 1 THEN 'Non-Small Cell Lung Cancer' WHEN 2 THEN 'Breast Cancer' ELSE 'Colorectal Cancer' END\n    AS protocol_indication,\n  'P' || CAST(u_int(ev.event_id, 'phase', 1, 4) AS VARCHAR) AS phase,\n  'Product Name ' || CAST(u_int(ev.event_id, 'product', 1, 50) AS VARCHAR) AS product,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_study BY NAME\nSELECT\n  ev.study_id AS protocol_number,\n  CASE u_int(ev.event_id, 'nickname_word', 1, 3)\n    WHEN 1 THEN 'OAK' WHEN 2 THEN 'TREE' ELSE 'GROOVE' END\n    || '-' || CAST(u_int(ev.event_id, 'nickname_number', 1, 99) AS VARCHAR) AS nickname,\n  'Protocol Title ' || chr(64 + u_int(ev.event_id, 'title_letter', 1, 26)) AS protocol_title,\n  'Closed' AS status,\n  ev.n_sites AS num_plan_site,\n  CAST(round(ev.n_participants * (1 - ev.screen_fail_rate)) AS INTEGER) AS num_plan_subj,\n  CAST(NULL AS DATE) AS act_fpfv,\n  ev.start_dt AS est_fpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 AS est_lplv,\n  CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1 AS est_lpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) + 29 AS db_lock_dt,\n  'Oncology' AS therapeutic_area,\n  CASE u_int(ev.event_id, 'indication', 1, 3)\n    WHEN 1 THEN 'Non-Small Cell Lung Cancer' WHEN 2 THEN 'Breast Cancer' ELSE 'Colorectal Cancer' END\n    AS protocol_indication,\n  'P' || CAST(u_int(ev.event_id, 'phase', 1, 4) AS VARCHAR) AS phase,\n  'Product Name ' || CAST(u_int(ev.event_id, 'product', 1, 50) AS VARCHAR) AS product,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_study BY NAME\nSELECT\n  ev.study_id AS protocol_number,\n  CASE u_int(ev.event_id, 'nickname_word', 1, 3)\n    WHEN 1 THEN 'OAK' WHEN 2 THEN 'TREE' ELSE 'GROOVE' END\n    || '-' || CAST(u_int(ev.event_id, 'nickname_number', 1, 99) AS VARCHAR) AS nickname,\n  'Protocol Title ' || chr(64 + u_int(ev.event_id, 'title_letter', 1, 26)) AS protocol_title,\n  'Closed' AS status,\n  ev.n_sites AS num_plan_site,\n  CAST(round(ev.n_participants * (1 - ev.screen_fail_rate)) AS INTEGER) AS num_plan_subj,\n  CAST(NULL AS DATE) AS act_fpfv,\n  ev.start_dt AS est_fpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 AS est_lplv,\n  CAST(ev.start_dt + to_months(ev.enroll_months) AS DATE) - 1 AS est_lpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) + 29 AS db_lock_dt,\n  'Oncology' AS therapeutic_area,\n  CASE u_int(ev.event_id, 'indication', 1, 3)\n    WHEN 1 THEN 'Non-Small Cell Lung Cancer' WHEN 2 THEN 'Breast Cancer' ELSE 'Colorectal Cancer' END\n    AS protocol_indication,\n  'P' || CAST(u_int(ev.event_id, 'phase', 1, 4) AS VARCHAR) AS phase,\n  'Product Name ' || CAST(u_int(ev.event_id, 'product', 1, 50) AS VARCHAR) AS product,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_study BY NAME\nSELECT\n  ev.study_id AS protocol_number,\n  CASE u_int(ev.event_id, 'nickname_word', 1, 3)\n    WHEN 1 THEN 'OAK' WHEN 2 THEN 'TREE' ELSE 'GROOVE' END\n    || '-' || CAST(u_int(ev.event_id, 'nickname_number', 1, 99) AS VARCHAR) AS nickname,\n  'Protocol Title ' || chr(64 + u_int(ev.event_id, 'title_letter', 1, 26)) AS protocol_title,\n  'Closed' AS status,\n  ev.n_sites AS num_plan_site,\n  CAST(round(ev.n_participants * (1 - ev.screen_fail_rate)) AS INTEGER) AS num_plan_subj,\n  CAST(NULL AS DATE) AS act_fpfv,\n  ev.start_dt AS est_fpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 AS est_lplv,\n  CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1 AS est_lpfv,\n  CAST(ev.start_dt + to_months(ev.months) AS DATE) + 29 AS db_lock_dt,\n  'Oncology' AS therapeutic_area,\n  CASE u_int(ev.event_id, 'indication', 1, 3)\n    WHEN 1 THEN 'Non-Small Cell Lung Cancer' WHEN 2 THEN 'Breast Cancer' ELSE 'Colorectal Cancer' END\n    AS protocol_indication,\n  'P' || CAST(u_int(ev.event_id, 'phase', 1, 4) AS VARCHAR) AS phase,\n  'Product Name ' || CAST(u_int(ev.event_id, 'product', 1, 50) AS VARCHAR) AS product,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3754,7 +4349,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_subj",
-        "Description": "The participant record (Raw_SUBJ), entered on the screening day, before any other row of the participant, for enrolled participants and screen failures alike. It is written after the participant's other records, so it holds the final enrollment decision and counts time on treatment to the end of treatment date in raw_sdrgcomp; a snapshot dated before the decision shows the participant as not enrolled. Age is about normal (mean 62, sd 11) from 18 to 85; race is drawn with shares that depend on the site's country.",
+        "Description": "The participant record (Raw_SUBJ), entered on the screening day, before any other row of the participant, for enrolled participants and screen failures alike. It is written after the participant's other records, so it holds the final enrollment decision and counts time on treatment to the end of treatment date in raw_sdrgcomp; a snapshot dated before the decision shows the participant as not enrolled. Age is about normal (mean 62, sd 11) from 18 to 85; race is drawn with shares that depend on the site's country. The derived drv_ columns and rbqm_flags are left blank here: the snapshot (snapshot_subj) works them out for its date from the records in it. Two draws feed them: a kit is assigned to half of the nonstarters (and to everyone dosed), and the site confirms 40% of nonstarters as never started.",
         "Reads": ["ev", "raw_sdrgcomp"],
         "Appends": ["raw_subj"],
         "Calls": []
@@ -3764,9 +4359,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_subj BY NAME\nSELECT\n  s.*,\n  CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.invid,\n    ev.country,\n    ev.subjid,\n    ev.subjid || '-XXXX' AS subject_nsv,\n    CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n    ev.enroll_dt AS enrolldt,\n    CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n    ev.enroll_dt AS firstparticipantdate,\n    ev.first_dose_dt AS firstdosedate,\n    greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n    CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n    CASE WHEN ev.country = 'Japan'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n         WHEN ev.country = 'UK'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n         ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                   WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n    END AS race,\n    CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n    ev.end_dt,\n    CASE WHEN ev.first_dose_dt IS NOT NULL\n         THEN coalesce(\n                (SELECT max(d.sdrgend_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                ev.end_dt)\n    END AS trt_end_dt,\n    ev.event_id,\n    ev.screen_dt AS entered_dt\n  FROM ev\n) s"
+            "sql": "INSERT INTO raw_subj BY NAME\nSELECT\n  s.*,\n  CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.invid,\n    ev.country,\n    ev.subjid,\n    ev.subjid || '-XXXX' AS subject_nsv,\n    CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n    ev.enroll_dt AS enrolldt,\n    CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n    ev.enroll_dt AS firstparticipantdate,\n    ev.first_dose_dt AS firstdosedate,\n    greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n    CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n    CASE WHEN ev.country = 'Japan'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n         WHEN ev.country = 'UK'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n         ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                   WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n    END AS race,\n    CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n    ev.end_dt,\n    ev.first_dose_dt IS NOT NULL OR u(ev.event_id, 'kit') < 0.5 AS kit_assigned,\n    ev.enrolled AND ev.first_dose_dt IS NULL\n      AND u(ev.event_id, 'nonstarter_confirmed') < 0.4 AS nonstarter_confirmed,\n    CASE WHEN ev.first_dose_dt IS NOT NULL\n         THEN coalesce(\n                (SELECT max(d.sdrgend_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                ev.end_dt)\n    END AS trt_end_dt,\n    ev.event_id,\n    ev.screen_dt AS entered_dt\n  FROM ev\n) s"
           },
-          "statements": ["INSERT INTO raw_subj BY NAME\nSELECT\n  s.*,\n  CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.invid,\n    ev.country,\n    ev.subjid,\n    ev.subjid || '-XXXX' AS subject_nsv,\n    CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n    ev.enroll_dt AS enrolldt,\n    CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n    ev.enroll_dt AS firstparticipantdate,\n    ev.first_dose_dt AS firstdosedate,\n    greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n    CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n    CASE WHEN ev.country = 'Japan'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n         WHEN ev.country = 'UK'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n         ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                   WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n    END AS race,\n    CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n    ev.end_dt,\n    CASE WHEN ev.first_dose_dt IS NOT NULL\n         THEN coalesce(\n                (SELECT max(d.sdrgend_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                ev.end_dt)\n    END AS trt_end_dt,\n    ev.event_id,\n    ev.screen_dt AS entered_dt\n  FROM ev\n) s"]
+          "statements": ["INSERT INTO raw_subj BY NAME\nSELECT\n  s.*,\n  CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.invid,\n    ev.country,\n    ev.subjid,\n    ev.subjid || '-XXXX' AS subject_nsv,\n    CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n    ev.enroll_dt AS enrolldt,\n    CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n    ev.enroll_dt AS firstparticipantdate,\n    ev.first_dose_dt AS firstdosedate,\n    greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n    CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n    CASE WHEN ev.country = 'Japan'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n         WHEN ev.country = 'UK'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n         ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                   WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n    END AS race,\n    CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n    ev.end_dt,\n    ev.first_dose_dt IS NOT NULL OR u(ev.event_id, 'kit') < 0.5 AS kit_assigned,\n    ev.enrolled AND ev.first_dose_dt IS NULL\n      AND u(ev.event_id, 'nonstarter_confirmed') < 0.4 AS nonstarter_confirmed,\n    CASE WHEN ev.first_dose_dt IS NOT NULL\n         THEN coalesce(\n                (SELECT max(d.sdrgend_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                ev.end_dt)\n    END AS trt_end_dt,\n    ev.event_id,\n    ev.screen_dt AS entered_dt\n  FROM ev\n) s"]
         }
       ]
     },
@@ -3777,7 +4372,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_visit",
-        "Description": "The visit record (Raw_VISIT): one row per visit, dated the day of the visit and entered with the visit's VISIT form.",
+        "Description": "The visit record (Raw_VISIT): one row per visit, dated the day of the visit (visit_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it) and entered with the visit's VISIT form.",
         "Reads": ["ev"],
         "Appends": ["raw_visit"],
         "Calls": []
@@ -3787,9 +4382,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_visit BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.invid,\n  ev.visnam AS foldername,\n  ev.visnam AS instancename,\n  ev.event_dt AS visit_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_visit BY NAME\nSELECT\n  ev.study_id AS studyid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,\n  ev.visnam AS foldername,\n  ev.visnam AS instancename,\n  ev.subjid,\n  ev.invid,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_visit BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.subjid,\n  ev.invid,\n  ev.visnam AS foldername,\n  ev.visnam AS instancename,\n  ev.event_dt AS visit_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_visit BY NAME\nSELECT\n  ev.study_id AS studyid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,\n  ev.visnam AS foldername,\n  ev.visnam AS instancename,\n  ev.subjid,\n  ev.invid,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -3800,7 +4395,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_vs",
-        "Description": "Vital signs (Raw_VS), one row per visit. Each measure is a normal draw kept within plausible limits; diastolic pressure is at least 20 mmHg below systolic. Height and the weight baseline are drawn once per participant. About 5% of visits have vital signs not done (vsperf_std N, measures empty).",
+        "Description": "Vital signs (Raw_VS), one row per visit. Each measure is a normal draw kept within plausible limits; diastolic pressure is at least 20 mmHg below systolic. Height and the weight baseline are drawn once per participant. About 5% of visits have vital signs not done (vsperf_std N, measures empty). Columns are in gsm.datasim's order.",
         "Reads": ["ev"],
         "Appends": ["raw_vs"],
         "Calls": []
@@ -3810,9 +4405,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_vs BY NAME\nSELECT\n  v.project, v.subjid, v.foldername, v.vs_dt, v.vsperf_std,\n  CASE WHEN v.done THEN round(v.wt, 1) END AS weight,\n  CASE WHEN v.done THEN round(v.ht, 1) END AS height,\n  CASE WHEN v.done THEN round(sqrt(v.ht * v.wt / 3600.0), 2) END AS bsaentry,\n  CASE WHEN v.done THEN v.sys END AS sysbp,\n  CASE WHEN v.done\n       THEN least(v.sys - 20, greatest(45, round(u_norm(v.event_id, 'diabp', 80, 10)))) END AS diabp,\n  CASE WHEN v.done THEN greatest(45, least(150, round(u_norm(v.event_id, 'pulse', 72, 12)))) END AS pulse,\n  CASE WHEN v.done THEN greatest(35.5, least(39.5, round(u_norm(v.event_id, 'temp', 36.8, 0.4), 1))) END AS temp,\n  CASE WHEN v.done THEN greatest(10, least(30, round(u_norm(v.event_id, 'resp', 16, 3)))) END AS resp,\n  v.event_id,\n  v.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS project,\n    ev.subjid,\n    ev.visnam AS foldername,\n    ev.event_dt AS vs_dt,\n    u(ev.event_id, 'vs_done') >= 0.05 AS done,\n    CASE WHEN u(ev.event_id, 'vs_done') >= 0.05 THEN 'Y' ELSE 'N' END AS vsperf_std,\n    greatest(40.0, u_norm(ev.parent_id, 'weight_base', 75, 12) + u_norm(ev.event_id, 'weight', 0, 1.5)) AS wt,\n    greatest(140.0, u_norm(ev.parent_id, 'height', 170, 10)) AS ht,\n    greatest(85, least(200, round(u_norm(ev.event_id, 'sysbp', 125, 15)))) AS sys,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) v"
+            "sql": "INSERT INTO raw_vs BY NAME\nSELECT\n  v.project, v.vs_dt, v.vsperf_std,\n  CASE WHEN v.done THEN round(v.wt, 1) END AS weight,\n  CASE WHEN v.done THEN round(v.ht, 1) END AS height,\n  CASE WHEN v.done THEN v.sys END AS sysbp,\n  CASE WHEN v.done\n       THEN least(v.sys - 20, greatest(45, round(u_norm(v.event_id, 'diabp', 80, 10)))) END AS diabp,\n  CASE WHEN v.done THEN greatest(45, least(150, round(u_norm(v.event_id, 'pulse', 72, 12)))) END AS pulse,\n  CASE WHEN v.done THEN greatest(35.5, least(39.5, round(u_norm(v.event_id, 'temp', 36.8, 0.4), 1))) END AS temp,\n  CASE WHEN v.done THEN greatest(10, least(30, round(u_norm(v.event_id, 'resp', 16, 3)))) END AS resp,\n  CASE WHEN v.done THEN round(sqrt(v.ht * v.wt / 3600.0), 2) END AS bsaentry,\n  v.subjid, v.foldername,\n  v.event_id,\n  v.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS project,\n    ev.subjid,\n    ev.visnam AS foldername,\n    ev.event_dt AS vs_dt,\n    u(ev.event_id, 'vs_done') >= 0.05 AS done,\n    CASE WHEN u(ev.event_id, 'vs_done') >= 0.05 THEN 'Y' ELSE 'N' END AS vsperf_std,\n    greatest(40.0, u_norm(ev.parent_id, 'weight_base', 75, 12) + u_norm(ev.event_id, 'weight', 0, 1.5)) AS wt,\n    greatest(140.0, u_norm(ev.parent_id, 'height', 170, 10)) AS ht,\n    greatest(85, least(200, round(u_norm(ev.event_id, 'sysbp', 125, 15)))) AS sys,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) v"
           },
-          "statements": ["INSERT INTO raw_vs BY NAME\nSELECT\n  v.project, v.subjid, v.foldername, v.vs_dt, v.vsperf_std,\n  CASE WHEN v.done THEN round(v.wt, 1) END AS weight,\n  CASE WHEN v.done THEN round(v.ht, 1) END AS height,\n  CASE WHEN v.done THEN round(sqrt(v.ht * v.wt / 3600.0), 2) END AS bsaentry,\n  CASE WHEN v.done THEN v.sys END AS sysbp,\n  CASE WHEN v.done\n       THEN least(v.sys - 20, greatest(45, round(u_norm(v.event_id, 'diabp', 80, 10)))) END AS diabp,\n  CASE WHEN v.done THEN greatest(45, least(150, round(u_norm(v.event_id, 'pulse', 72, 12)))) END AS pulse,\n  CASE WHEN v.done THEN greatest(35.5, least(39.5, round(u_norm(v.event_id, 'temp', 36.8, 0.4), 1))) END AS temp,\n  CASE WHEN v.done THEN greatest(10, least(30, round(u_norm(v.event_id, 'resp', 16, 3)))) END AS resp,\n  v.event_id,\n  v.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS project,\n    ev.subjid,\n    ev.visnam AS foldername,\n    ev.event_dt AS vs_dt,\n    u(ev.event_id, 'vs_done') >= 0.05 AS done,\n    CASE WHEN u(ev.event_id, 'vs_done') >= 0.05 THEN 'Y' ELSE 'N' END AS vsperf_std,\n    greatest(40.0, u_norm(ev.parent_id, 'weight_base', 75, 12) + u_norm(ev.event_id, 'weight', 0, 1.5)) AS wt,\n    greatest(140.0, u_norm(ev.parent_id, 'height', 170, 10)) AS ht,\n    greatest(85, least(200, round(u_norm(ev.event_id, 'sysbp', 125, 15)))) AS sys,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) v"]
+          "statements": ["INSERT INTO raw_vs BY NAME\nSELECT\n  v.project, v.vs_dt, v.vsperf_std,\n  CASE WHEN v.done THEN round(v.wt, 1) END AS weight,\n  CASE WHEN v.done THEN round(v.ht, 1) END AS height,\n  CASE WHEN v.done THEN v.sys END AS sysbp,\n  CASE WHEN v.done\n       THEN least(v.sys - 20, greatest(45, round(u_norm(v.event_id, 'diabp', 80, 10)))) END AS diabp,\n  CASE WHEN v.done THEN greatest(45, least(150, round(u_norm(v.event_id, 'pulse', 72, 12)))) END AS pulse,\n  CASE WHEN v.done THEN greatest(35.5, least(39.5, round(u_norm(v.event_id, 'temp', 36.8, 0.4), 1))) END AS temp,\n  CASE WHEN v.done THEN greatest(10, least(30, round(u_norm(v.event_id, 'resp', 16, 3)))) END AS resp,\n  CASE WHEN v.done THEN round(sqrt(v.ht * v.wt / 3600.0), 2) END AS bsaentry,\n  v.subjid, v.foldername,\n  v.event_id,\n  v.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS project,\n    ev.subjid,\n    ev.visnam AS foldername,\n    ev.event_dt AS vs_dt,\n    u(ev.event_id, 'vs_done') >= 0.05 AS done,\n    CASE WHEN u(ev.event_id, 'vs_done') >= 0.05 THEN 'Y' ELSE 'N' END AS vsperf_std,\n    greatest(40.0, u_norm(ev.parent_id, 'weight_base', 75, 12) + u_norm(ev.event_id, 'weight', 0, 1.5)) AS wt,\n    greatest(140.0, u_norm(ev.parent_id, 'height', 170, 10)) AS ht,\n    greatest(85, least(200, round(u_norm(ev.event_id, 'sysbp', 125, 15)))) AS sys,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) v"]
         }
       ]
     },
@@ -3823,7 +4418,7 @@
       "meta": {
         "Type": "participant",
         "ID": "participant",
-        "Description": "One screened participant. The draws were made when the participant was created; this step turns them into the participant's dates and fate, which everything below conforms to. Screening ends by the end of enrollment and the first dose comes by the end of the study, so a short study never enrolls or doses a participant after it ends. A nonstarter leaves end_day days after enrollment; anyone else enrolled leaves end_day days after the first dose. A participant whose planned end falls after the study end is 'ongoing': still on study on the study's last day, which becomes the last day on study.",
+        "Description": "One screened participant. The draws were made when the participant was created; this step turns them into the participant's dates and fate, which everything below conforms to. Screening ends by the end of enrollment and the first dose comes by the end of the study, so a short study never enrolls or doses a participant after it ends. A nonstarter leaves end_day days after enrollment; anyone else enrolled leaves end_day days after the first dose. A participant whose planned end falls after the study end is 'ongoing': still on study on the study's last day, which becomes the last day on study. A screen failure has a reason: half fail an eligibility criterion (sfreas blank; the criterion is in Raw_IE), the rest withdraw consent, are lost to follow-up, fall outside the visit window, have an adverse event, are not enrolled at the investigator's discretion, or fail for another reason (sfreas).",
         "Reads": ["ev"],
         "Appends": [],
         "Calls": ["participant_record"]
@@ -3840,7 +4435,8 @@
               "enroll_dt": "CASE WHEN ev.enrolled THEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) END",
               "first_dose_dt": "CASE WHEN ev.enrolled AND NOT ev.nonstarter\n     THEN least(ev.study_end_dt,\n                least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) + ev.dose_lag) END",
               "end_dt": "CASE WHEN ev.enrolled\n     THEN least(ev.study_end_dt,\n                least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag)\n                  + CASE WHEN ev.nonstarter THEN 0 ELSE ev.dose_lag END + ev.end_day)\n     ELSE least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) END",
-              "end_reason": "CASE WHEN NOT ev.enrolled THEN 'screen failure'\n     WHEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag)\n            + CASE WHEN ev.nonstarter THEN 0 ELSE ev.dose_lag END + ev.end_day\n          > ev.study_end_dt THEN 'ongoing'\n     ELSE ev.fate END"
+              "end_reason": "CASE WHEN NOT ev.enrolled THEN 'screen failure'\n     WHEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag)\n            + CASE WHEN ev.nonstarter THEN 0 ELSE ev.dose_lag END + ev.end_day\n          > ev.study_end_dt THEN 'ongoing'\n     ELSE ev.fate END",
+              "sfreas": "CASE WHEN ev.enrolled OR u(ev.event_id, 'sf_reason') < 0.5 THEN NULL\n     WHEN u(ev.event_id, 'sf_reason') < 0.65 THEN 'Withdrew consent'\n     WHEN u(ev.event_id, 'sf_reason') < 0.725 THEN 'Lost to follow-up'\n     WHEN u(ev.event_id, 'sf_reason') < 0.8 THEN 'Outside of visit window'\n     WHEN u(ev.event_id, 'sf_reason') < 0.875 THEN 'Adverse event'\n     WHEN u(ev.event_id, 'sf_reason') < 0.9375 THEN 'Investigator''s discretion'\n     ELSE 'Other' END"
             }
           }
         }
@@ -3866,7 +4462,7 @@
             "workflow": "screening",
             "with": {
               "event_dt": "ev.screen_dt",
-              "ie_failed_n": "CASE WHEN NOT ev.enrolled OR u(ev.event_id, 'ie_violation') < ev.ie_violation_rate\n     THEN u_int(ev.event_id, 'ie_failed_criterion', 1, (SELECT count(*) FROM ie_criteria)) END"
+              "ie_failed_n": "CASE WHEN (NOT ev.enrolled AND ev.sfreas IS NULL)\n          OR (ev.enrolled AND u(ev.event_id, 'ie_violation') < ev.ie_violation_rate)\n     THEN u_int(ev.event_id, 'ie_failed_criterion', 1, (SELECT count(*) FROM ie_criteria)) END"
             }
           }
         },
@@ -3903,7 +4499,7 @@
             "workflow": "deviations",
             "where": "ev.enrolled",
             "with": {
-              "ie_failed_n": "CASE WHEN NOT ev.enrolled OR u(ev.event_id, 'ie_violation') < ev.ie_violation_rate\n     THEN u_int(ev.event_id, 'ie_failed_criterion', 1, (SELECT count(*) FROM ie_criteria)) END"
+              "ie_failed_n": "CASE WHEN (NOT ev.enrolled AND ev.sfreas IS NULL)\n          OR (ev.enrolled AND u(ev.event_id, 'ie_violation') < ev.ie_violation_rate)\n     THEN u_int(ev.event_id, 'ie_failed_criterion', 1, (SELECT count(*) FROM ie_criteria)) END"
             }
           }
         },
@@ -3959,10 +4555,10 @@
       "meta": {
         "Type": "site",
         "ID": "site",
-        "Description": "One site, from its activation. Writes the site record, then screens the participants who come to this site. Every participant slot of the study picks one site with a draw, so the sites share n_participants exactly. A participant's fate is drawn here: death (death_rate), leaving early (dropout_rate) or completing. A third of those leaving early never start treatment (nonstarters) and leave within 28 days of enrollment, so nonstarters count inside dropout_rate.",
+        "Description": "One site, from its activation. Writes the site record, then screens the participants who come to this site. Every participant slot of the study picks one site with a draw, so the sites share n_participants exactly. A participant's fate is drawn here: death (death_rate), leaving early (dropout_rate) or completing. A third of those leaving early never start treatment (nonstarters) and leave within 28 days of enrollment, so nonstarters count inside dropout_rate. A share burden_missing_rate of sites has no active-protocol count on file (no Raw_BURDEN row), and a share sdr_missing_rate has no source data review workload on file (no Raw_SDRWORKLOAD row).",
         "Reads": ["ev"],
         "Appends": [],
-        "Calls": ["raw_site", "participant"]
+        "Calls": ["raw_site", "raw_burden", "raw_sdrworkload", "participant"]
       },
       "steps": [
         {
@@ -3974,6 +4570,24 @@
         },
         {
           "name": "sim.data::Call",
+          "output": "protocol_burden",
+          "params": {
+            "workflow": "raw_burden",
+            "as": "burden",
+            "where": "u(ev.event_id, 'burden_on_file') >= ev.burden_missing_rate"
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "review_workload",
+          "params": {
+            "workflow": "raw_sdrworkload",
+            "as": "sdr_workload",
+            "where": "u(ev.event_id, 'sdr_on_file') >= ev.sdr_missing_rate"
+          }
+        },
+        {
+          "name": "sim.data::Call",
           "output": "participants",
           "params": {
             "workflow": "participant",
@@ -3981,7 +4595,7 @@
             "repeat": "ev.n_participants",
             "where": "u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num",
             "with": {
-              "subjid": "'S' || lpad(CAST(ev.rep AS VARCHAR), 4, '0')",
+              "subjid": "'S' || printf('%04d', ev.rep)",
               "event_dt": "ev.site_active_dt + u_int(ev.event_id, 'screen_day', 0,\n  greatest(0, CAST(ev.enroll_end_dt - 35 - ev.site_active_dt AS INTEGER)))",
               "enrolled": "u(ev.event_id, 'screen_fail') >= ev.screen_fail_rate",
               "enroll_lag": "u_int(ev.event_id, 'enroll_lag', 1, 28)",
@@ -4005,7 +4619,7 @@
         "Description": "The tables as they stood on the date as_of. Before this runs, the engine makes the view out_<table> of the rows entered on or before as_of for every table; the workflows called here replace the views of tables with columns that depend on the date. Later domains add a Call here.",
         "Reads": ["ev"],
         "Appends": [],
-        "Calls": ["snapshot_subj", "snapshot_ae", "snapshot_conmeds", "snapshot_study", "snapshot_site", "snapshot_datachg", "snapshot_query"]
+        "Calls": ["snapshot_subj", "snapshot_ae", "snapshot_conmeds", "snapshot_study", "snapshot_site", "snapshot_datachg", "snapshot_query", "snapshot_sdrworkload"]
       },
       "steps": [
         {
@@ -4056,6 +4670,13 @@
           "params": {
             "workflow": "snapshot_query"
           }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "sdrworkload_view",
+          "params": {
+            "workflow": "snapshot_sdrworkload"
+          }
         }
       ]
     },
@@ -4066,7 +4687,7 @@
       "meta": {
         "Type": "snapshot",
         "ID": "snapshot_ae",
-        "Description": "Raw_AE on as_of: an adverse event that has not ended by as_of, or never ends on study, is ongoing and has no end date.",
+        "Description": "Raw_AE on as_of: an adverse event that has not ended by as_of, or never ends on study, is ongoing; its end date is the last day it was observed (as_of, or the participant's last day if earlier), its outcome the one shown while ongoing, and it has not resulted in death. A fatal event entered before the death is grade 4 until it ends, then grade 5.",
         "Reads": ["ev", "raw_ae"],
         "Appends": [],
         "Calls": [],
@@ -4077,9 +4698,9 @@
           "name": "sim.data::Sql",
           "output": "view",
           "params": {
-            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_ae AS\nSELECT a.* REPLACE (\n  CASE WHEN a.aeen_dt IS NULL OR a.aeen_dt > ev.as_of THEN 'Y' ELSE 'N' END AS aeongo,\n  CASE WHEN a.aeen_dt <= ev.as_of THEN a.aeen_dt END AS aeen_dt\n)\nFROM raw_ae a\nCROSS JOIN ev\nWHERE a.entered_dt <= ev.as_of"
+            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_ae AS\nSELECT a.* REPLACE (\n  CASE WHEN a.ended_dt <= ev.as_of THEN a.aetoxgr ELSE least(a.aetoxgr, 4) END AS aetoxgr,\n  CASE WHEN a.ended_dt <= ev.as_of THEN 'N' ELSE 'Y' END AS aeongo,\n  CASE WHEN a.ended_dt <= ev.as_of THEN a.aeout ELSE a.aeout_ongoing END AS aeout,\n  CASE WHEN a.ended_dt <= ev.as_of THEN a.aesdth ELSE 'No' END AS aesdth,\n  least(a.aeen_dt, ev.as_of) AS aeen_dt\n)\nFROM raw_ae a\nCROSS JOIN ev\nWHERE a.entered_dt <= ev.as_of"
           },
-          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_ae AS\nSELECT a.* REPLACE (\n  CASE WHEN a.aeen_dt IS NULL OR a.aeen_dt > ev.as_of THEN 'Y' ELSE 'N' END AS aeongo,\n  CASE WHEN a.aeen_dt <= ev.as_of THEN a.aeen_dt END AS aeen_dt\n)\nFROM raw_ae a\nCROSS JOIN ev\nWHERE a.entered_dt <= ev.as_of"]
+          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_ae AS\nSELECT a.* REPLACE (\n  CASE WHEN a.ended_dt <= ev.as_of THEN a.aetoxgr ELSE least(a.aetoxgr, 4) END AS aetoxgr,\n  CASE WHEN a.ended_dt <= ev.as_of THEN 'N' ELSE 'Y' END AS aeongo,\n  CASE WHEN a.ended_dt <= ev.as_of THEN a.aeout ELSE a.aeout_ongoing END AS aeout,\n  CASE WHEN a.ended_dt <= ev.as_of THEN a.aesdth ELSE 'No' END AS aesdth,\n  least(a.aeen_dt, ev.as_of) AS aeen_dt\n)\nFROM raw_ae a\nCROSS JOIN ev\nWHERE a.entered_dt <= ev.as_of"]
         }
       ]
     },
@@ -4138,7 +4759,7 @@
       "meta": {
         "Type": "snapshot",
         "ID": "snapshot_query",
-        "Description": "Raw_QUERY on as_of: a query is Open until it is answered, Answered until it is closed, then Closed; its age runs to as_of until it is closed. Answer and close dates after as_of are blank.",
+        "Description": "Raw_QUERY on as_of: a query is Open until it is answered, Answered until it is closed, then Closed; its age runs to as_of until it is closed. The answer and close dates are internal columns, not in the snapshot.",
         "Reads": ["ev", "raw_query"],
         "Appends": [],
         "Calls": [],
@@ -4149,9 +4770,33 @@
           "name": "sim.data::Sql",
           "output": "view",
           "params": {
-            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_query AS\nSELECT q.* REPLACE (\n  CASE WHEN q.closed_dt <= ev.as_of THEN 'Closed'\n       WHEN q.answered_dt <= ev.as_of THEN 'Answered'\n       ELSE 'Open' END AS querystatus,\n  CAST(least(ev.as_of, q.closed_dt) - q.created AS INTEGER) AS queryage,\n  CASE WHEN q.answered_dt <= ev.as_of THEN q.answered_dt END AS answered_dt,\n  CASE WHEN q.closed_dt <= ev.as_of THEN q.closed_dt END AS closed_dt\n)\nFROM raw_query q\nCROSS JOIN ev\nWHERE q.entered_dt <= ev.as_of"
+            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_query AS\nSELECT q.* REPLACE (\n  CASE WHEN q.closed_dt <= ev.as_of THEN 'Closed'\n       WHEN q.answered_dt <= ev.as_of THEN 'Answered'\n       ELSE 'Open' END AS querystatus,\n  CAST(least(ev.as_of, q.closed_dt) - q.created AS INTEGER) AS queryage\n)\nFROM raw_query q\nCROSS JOIN ev\nWHERE q.entered_dt <= ev.as_of"
           },
-          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_query AS\nSELECT q.* REPLACE (\n  CASE WHEN q.closed_dt <= ev.as_of THEN 'Closed'\n       WHEN q.answered_dt <= ev.as_of THEN 'Answered'\n       ELSE 'Open' END AS querystatus,\n  CAST(least(ev.as_of, q.closed_dt) - q.created AS INTEGER) AS queryage,\n  CASE WHEN q.answered_dt <= ev.as_of THEN q.answered_dt END AS answered_dt,\n  CASE WHEN q.closed_dt <= ev.as_of THEN q.closed_dt END AS closed_dt\n)\nFROM raw_query q\nCROSS JOIN ev\nWHERE q.entered_dt <= ev.as_of"]
+          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_query AS\nSELECT q.* REPLACE (\n  CASE WHEN q.closed_dt <= ev.as_of THEN 'Closed'\n       WHEN q.answered_dt <= ev.as_of THEN 'Answered'\n       ELSE 'Open' END AS querystatus,\n  CAST(least(ev.as_of, q.closed_dt) - q.created AS INTEGER) AS queryage\n)\nFROM raw_query q\nCROSS JOIN ev\nWHERE q.entered_dt <= ev.as_of"]
+        }
+      ]
+    },
+    "snapshot_sdrworkload": {
+      "id": "snapshot_sdrworkload",
+      "level": "snapshot",
+      "file": "inst/workflows/snapshot/snapshot_sdrworkload.yaml",
+      "meta": {
+        "Type": "snapshot",
+        "ID": "snapshot_sdrworkload",
+        "Description": "Raw_SDRWORKLOAD on as_of: the site's IMVs before as_of come from its IMV plan; visits entered by as_of and not before the last of those IMVs are pending source data review; the next IMV is upcoming when it falls on or before the study end and within six weeks (41 days) of as_of.",
+        "Reads": ["ev", "raw_sdrworkload", "raw_visit"],
+        "Appends": [],
+        "Calls": [],
+        "Creates": ["out_raw_sdrworkload"]
+      },
+      "steps": [
+        {
+          "name": "sim.data::Sql",
+          "output": "view",
+          "params": {
+            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_sdrworkload AS\nWITH n AS (\n  SELECT t.*,\n    ev.as_of AS _as_of,\n    CASE WHEN t.imv_last_dt IS NULL OR ev.as_of <= t.imv_first_dt THEN 0\n         ELSE CAST(floor(CAST(ev.as_of - 1 - t.imv_first_dt AS DOUBLE) / t.imv_gap_days) AS INTEGER) + 1\n    END AS _n\n  FROM raw_sdrworkload t\n  CROSS JOIN ev\n  WHERE t.entered_dt <= ev.as_of\n),\nd AS (\n  SELECT n.*,\n    CASE WHEN n._n > 0\n         THEN least(n.imv_last_dt, n.imv_first_dt + (n._n - 1) * n.imv_gap_days) END AS _last_imv,\n    CASE WHEN n.imv_first_dt + n._n * n.imv_gap_days <= n.imv_last_dt\n          AND n.imv_first_dt + n._n * n.imv_gap_days <= n._as_of + 41\n         THEN n.imv_first_dt + n._n * n.imv_gap_days END AS _next_imv\n  FROM n\n)\nSELECT d.* REPLACE (\n  CAST((SELECT count(*) FROM raw_visit v\n        WHERE v.invid = d.site_id AND v.entered_dt <= d._as_of\n          AND (d._last_imv IS NULL OR v.entered_dt >= d._last_imv)) AS INTEGER) AS pending_sdr_visit_count,\n  CASE WHEN d._next_imv IS NULL THEN 'No' ELSE 'Yes' END AS upcoming_imv_flag,\n  d._next_imv AS next_imv_start_date,\n  d._as_of AS as_of_date\n)\nFROM d"
+          },
+          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_sdrworkload AS\nWITH n AS (\n  SELECT t.*,\n    ev.as_of AS _as_of,\n    CASE WHEN t.imv_last_dt IS NULL OR ev.as_of <= t.imv_first_dt THEN 0\n         ELSE CAST(floor(CAST(ev.as_of - 1 - t.imv_first_dt AS DOUBLE) / t.imv_gap_days) AS INTEGER) + 1\n    END AS _n\n  FROM raw_sdrworkload t\n  CROSS JOIN ev\n  WHERE t.entered_dt <= ev.as_of\n),\nd AS (\n  SELECT n.*,\n    CASE WHEN n._n > 0\n         THEN least(n.imv_last_dt, n.imv_first_dt + (n._n - 1) * n.imv_gap_days) END AS _last_imv,\n    CASE WHEN n.imv_first_dt + n._n * n.imv_gap_days <= n.imv_last_dt\n          AND n.imv_first_dt + n._n * n.imv_gap_days <= n._as_of + 41\n         THEN n.imv_first_dt + n._n * n.imv_gap_days END AS _next_imv\n  FROM n\n)\nSELECT d.* REPLACE (\n  CAST((SELECT count(*) FROM raw_visit v\n        WHERE v.invid = d.site_id AND v.entered_dt <= d._as_of\n          AND (d._last_imv IS NULL OR v.entered_dt >= d._last_imv)) AS INTEGER) AS pending_sdr_visit_count,\n  CASE WHEN d._next_imv IS NULL THEN 'No' ELSE 'Yes' END AS upcoming_imv_flag,\n  d._next_imv AS next_imv_start_date,\n  d._as_of AS as_of_date\n)\nFROM d"]
         }
       ]
     },
@@ -4162,7 +4807,7 @@
       "meta": {
         "Type": "snapshot",
         "ID": "snapshot_site",
-        "Description": "Raw_SITE on as_of: a site is Active up to the study end and Closed after it.",
+        "Description": "Raw_SITE on as_of: a site is Active up to the study end and Closed after it; a site with no status on file (blank in the record) stays blank.",
         "Reads": ["ev", "raw_site"],
         "Appends": [],
         "Calls": [],
@@ -4173,9 +4818,9 @@
           "name": "sim.data::Sql",
           "output": "view",
           "params": {
-            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_site AS\nSELECT t.* REPLACE (\n  CASE WHEN CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 < ev.as_of\n       THEN 'Closed' ELSE 'Active' END AS site_status\n)\nFROM raw_site t\nCROSS JOIN ev\nWHERE t.entered_dt <= ev.as_of"
+            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_site AS\nSELECT t.* REPLACE (\n  CASE WHEN t.site_status = '' THEN ''\n       WHEN CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 < ev.as_of\n       THEN 'Closed' ELSE 'Active' END AS site_status\n)\nFROM raw_site t\nCROSS JOIN ev\nWHERE t.entered_dt <= ev.as_of"
           },
-          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_site AS\nSELECT t.* REPLACE (\n  CASE WHEN CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 < ev.as_of\n       THEN 'Closed' ELSE 'Active' END AS site_status\n)\nFROM raw_site t\nCROSS JOIN ev\nWHERE t.entered_dt <= ev.as_of"]
+          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_site AS\nSELECT t.* REPLACE (\n  CASE WHEN t.site_status = '' THEN ''\n       WHEN CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 < ev.as_of\n       THEN 'Closed' ELSE 'Active' END AS site_status\n)\nFROM raw_site t\nCROSS JOIN ev\nWHERE t.entered_dt <= ev.as_of"]
         }
       ]
     },
@@ -4210,8 +4855,8 @@
       "meta": {
         "Type": "snapshot",
         "ID": "snapshot_subj",
-        "Description": "Raw_SUBJ on as_of: enrollment and first dose shown once they have happened (enrollyn is N before enrollment). Time on study counts to as_of, or to the participant's last day once the end of study record (Raw_STUDCOMP) is in the snapshot; time on treatment counts to as_of, or to the end of treatment once that record (Raw_SDRGCOMP) is in it.",
-        "Reads": ["ev", "out_raw_sdrgcomp", "out_raw_studcomp", "raw_subj"],
+        "Description": "Raw_SUBJ on as_of: enrollment and first dose shown once they have happened (enrollyn is N before enrollment). Time on study counts to as_of, or to the participant's last day once the end of study record (Raw_STUDCOMP) is in the snapshot; time on treatment counts to as_of, or to the end of treatment once that record (Raw_SDRGCOMP) is in it. The derived drv_ columns (disposition, nonstarter status, treatment discontinuation, premature death, last contact, exposure days) and rbqm_flags are computed here from the records in the snapshot, so they agree with the other tables of the same date.",
+        "Reads": ["ev", "out_raw_ae", "out_raw_anticancer", "out_raw_consents", "out_raw_death", "out_raw_enroll", "out_raw_lb", "out_raw_overallresponse", "out_raw_pk", "out_raw_randomization", "out_raw_sdrgcomp", "out_raw_studcomp", "out_raw_visit", "raw_subj"],
         "Appends": [],
         "Calls": [],
         "Creates": ["out_raw_subj"]
@@ -4221,9 +4866,9 @@
           "name": "sim.data::Sql",
           "output": "view",
           "params": {
-            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_subj AS\nSELECT s.* REPLACE (\n  CASE WHEN s.enrolldt <= ev.as_of THEN s.enrollyn ELSE 'N' END AS enrollyn,\n  CASE WHEN s.enrolldt <= ev.as_of THEN s.enrolldt END AS enrolldt,\n  CASE WHEN s.enrolldt <= ev.as_of THEN s.firstparticipantdate END AS firstparticipantdate,\n  CASE WHEN s.firstdosedate <= ev.as_of THEN s.firstdosedate END AS firstdosedate,\n  CASE WHEN s.enrolldt <= ev.as_of\n       THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_studcomp c WHERE c.subjid = s.subjid)\n                      THEN least(ev.as_of, s.end_dt) ELSE ev.as_of END\n                 - s.enrolldt AS INTEGER) END AS timeonstudy,\n  CASE WHEN s.firstdosedate <= ev.as_of\n       THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_sdrgcomp d WHERE d.subjid = s.subjid)\n                      THEN least(ev.as_of, s.trt_end_dt) ELSE ev.as_of END\n                 - s.firstdosedate AS INTEGER) END AS timeontreatment\n)\nFROM raw_subj s\nCROSS JOIN ev\nWHERE s.entered_dt <= ev.as_of"
+            "sql": "CREATE OR REPLACE TEMP VIEW out_raw_subj AS\nWITH b AS (\n  SELECT s.* REPLACE (\n    CASE WHEN s.enrolldt <= ev.as_of THEN s.enrollyn ELSE 'N' END AS enrollyn,\n    CASE WHEN s.enrolldt <= ev.as_of THEN s.enrolldt END AS enrolldt,\n    CASE WHEN s.enrolldt <= ev.as_of THEN s.firstparticipantdate END AS firstparticipantdate,\n    CASE WHEN s.firstdosedate <= ev.as_of THEN s.firstdosedate END AS firstdosedate,\n    CASE WHEN s.enrolldt <= ev.as_of\n         THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_studcomp c WHERE c.subjid = s.subjid)\n                        THEN least(ev.as_of, s.end_dt) ELSE ev.as_of END\n                   - s.enrolldt AS INTEGER) END AS timeonstudy,\n    CASE WHEN s.firstdosedate <= ev.as_of\n         THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_sdrgcomp d WHERE d.subjid = s.subjid)\n                        THEN least(ev.as_of, s.trt_end_dt) ELSE ev.as_of END\n                   - s.firstdosedate AS INTEGER) END AS timeontreatment\n  ),\n  ev.as_of AS _as_of\n  FROM raw_subj s\n  CROSS JOIN ev\n  WHERE s.entered_dt <= ev.as_of\n),\ncontact AS (\n  SELECT x.subjid, max(x.dt) AS dt\n  FROM (\n    SELECT e.subjid, TRY_CAST(e.enroll_dt AS DATE) AS dt FROM out_raw_enroll e\n    UNION ALL SELECT c.subjid, TRY_CAST(c.cons_dt AS DATE) FROM out_raw_consents c\n    UNION ALL SELECT v.subjid, TRY_CAST(v.visit_dt AS DATE) FROM out_raw_visit v\n    UNION ALL SELECT r.subjid, TRY_CAST(r.rgmn_dt AS DATE) FROM out_raw_randomization r\n    UNION ALL SELECT l.subjid, TRY_CAST(l.lb_dt AS DATE) FROM out_raw_lb l\n    UNION ALL SELECT a.subjid, TRY_CAST(a.aest_dt AS DATE) FROM out_raw_ae a\n    UNION ALL SELECT a.subjid, TRY_CAST(a.aeen_dt AS DATE) FROM out_raw_ae a WHERE a.aeongo = 'N'\n    UNION ALL SELECT d.subjid, TRY_CAST(d.death_dt AS DATE) FROM out_raw_death d\n    UNION ALL SELECT o.subjid, TRY_CAST(o.rs_dt AS DATE) FROM out_raw_overallresponse o\n    UNION ALL SELECT t.subjid, TRY_CAST(t.cmst_dt AS DATE) FROM out_raw_anticancer t\n    UNION ALL SELECT p.subjid, TRY_CAST(p.pkdat AS DATE) FROM out_raw_pk p WHERE p.pkperf = 'Yes'\n  ) x\n  CROSS JOIN ev\n  WHERE x.dt <= ev.as_of\n  GROUP BY x.subjid\n),\nfatal AS (\n  SELECT a.subjid, a.mdrpt_nsv, a.aerel, TRY_CAST(a.aest_dt AS DATE) AS st_dt,\n         CASE WHEN a.aeongo = 'N' THEN TRY_CAST(a.aeen_dt AS DATE) END AS en_dt\n  FROM out_raw_ae a\n  WHERE CAST(a.aetoxgr AS VARCHAR) IN ('5', 'Grade 5')\n),\nrelated_terms AS (\n  SELECT t.subjid, string_agg(t.mdrpt_nsv, ', ' ORDER BY t.first_dt, t.mdrpt_nsv) AS terms\n  FROM (\n    SELECT f.subjid, f.mdrpt_nsv, min(f.st_dt) AS first_dt\n    FROM fatal f\n    WHERE f.aerel = 'Y' AND f.mdrpt_nsv IS NOT NULL AND f.mdrpt_nsv <> ''\n    GROUP BY f.subjid, f.mdrpt_nsv\n  ) t\n  GROUP BY t.subjid\n),\nf AS (\n  SELECT\n    b.*,\n    (SELECT max(c.compyn) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compyn,\n    (SELECT max(c.compreas) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compreas,\n    (SELECT max(TRY_CAST(c.compdt AS DATE)) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compdt,\n    (SELECT max(d.sdrgyn) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgyn,\n    (SELECT max(d.sdrgreas) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgreas,\n    (SELECT max(TRY_CAST(d.sdrgend_dt AS DATE)) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgend_dt,\n    (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c\n     WHERE c.subjid = b.subjid AND upper(c.constype) = 'WITHDRAWAL OF CONSENT'\n       AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _withdrawn_dt,\n    (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c\n     WHERE c.subjid = b.subjid AND upper(c.constype) <> 'WITHDRAWAL OF CONSENT'\n       AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _consent_dt,\n    (SELECT min(TRY_CAST(d.death_dt AS DATE)) FROM out_raw_death d\n     WHERE d.subjid = b.subjid AND TRY_CAST(d.death_dt AS DATE) <= b._as_of) AS _death_dt,\n    (SELECT min(d.deathcls) FROM out_raw_death d\n     WHERE d.subjid = b.subjid AND TRY_CAST(d.death_dt AS DATE) <= b._as_of) AS _deathcls,\n    (SELECT min(x.en_dt) FROM fatal x WHERE x.subjid = b.subjid AND x.en_dt <= b._as_of) AS _ae_death_dt,\n    EXISTS (SELECT 1 FROM fatal x WHERE x.subjid = b.subjid AND x.aerel = 'Y') AS _related_fatal,\n    (SELECT r.terms FROM related_terms r WHERE r.subjid = b.subjid) AS _terms,\n    EXISTS (SELECT 1 FROM out_raw_ae a WHERE a.subjid = b.subjid AND upper(a.aeser) = 'Y') AS _sae,\n    greatest(CAST(b.mincreated_dts AS DATE),\n             (SELECT c.dt FROM contact c WHERE c.subjid = b.subjid),\n             b.enrolldt, b.firstparticipantdate, b.firstdosedate) AS _last_contact_dt,\n    (SELECT count(*) FROM b b2\n     WHERE b2.studyid = b.studyid AND b2.subject_nsv = b.subject_nsv) AS _nsv_count,\n    b.enrollyn = 'Y' AS _enrolled,\n    b.enrollyn = 'Y' AND b.firstdosedate IS NOT NULL AS _dosed\n  FROM b\n),\nd AS (\n  SELECT\n    f.*,\n    CASE WHEN NOT f._enrolled AND EXISTS (SELECT 1 FROM out_raw_enroll n\n                                          WHERE n.subjid = f.subjid AND n.enrollyn = 'N') THEN 'Screen Failure'\n         WHEN NOT f._enrolled THEN 'In Screening'\n         WHEN f._withdrawn_dt IS NOT NULL THEN 'Withdrawal by Participant'\n         WHEN f._death_dt IS NOT NULL THEN 'Death'\n         WHEN f._compyn = 'Y' THEN 'Study Completion'\n         WHEN upper(f._compreas) = 'DEATH' THEN 'Death'\n         WHEN upper(f._compreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Participant'\n         WHEN upper(f._compreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-Up'\n         WHEN f._compyn IS NOT NULL THEN 'Study Discontinuation: Other'\n         ELSE 'Ongoing' END AS _disposition,\n    CASE WHEN f._enrolled THEN CAST(f._as_of - f.enrolldt AS INTEGER) + 1 END AS _days_since_enrl,\n    CASE WHEN f._enrolled AND f._death_dt IS NOT NULL\n         THEN CAST(f._death_dt - f.enrolldt AS INTEGER) + 1 END AS _death_days\n  FROM f\n),\ne AS (\n  SELECT\n    d.*,\n    CASE WHEN d._disposition = 'Ongoing' THEN d._as_of\n         ELSE least(d._as_of, coalesce(d._compdt, d._withdrawn_dt, d._death_dt, d._ae_death_dt, d._last_contact_dt))\n    END AS _study_end_dt\n  FROM d\n)\nSELECT e.* REPLACE (\n  e._disposition AS drv_study_disposition,\n  CASE WHEN e._enrolled THEN e.enrolldt END AS drv_enrollment_dt,\n  CASE WHEN e._dosed THEN 'Y' WHEN e._enrolled THEN 'N' END AS drv_ip_dosed,\n  CASE WHEN e._dosed THEN e.firstdosedate END AS drv_ip_first_dose_dt,\n  CASE WHEN e._dosed THEN CAST(e.firstdosedate - e.enrolldt AS INTEGER) + 1 END AS drv_enrl_first_dose_days,\n  CASE WHEN e._enrolled AND NOT e._dosed THEN e._days_since_enrl END AS drv_days_lapsed_since_enrl,\n  CASE WHEN NOT e._enrolled THEN NULL\n       WHEN e._dosed THEN 'Dosed'\n       WHEN e.nonstarter_confirmed AND e._compyn IS NOT NULL THEN 'Confirmed Non-Starter'\n       WHEN e._days_since_enrl > 30 THEN 'Potential Non-Starter outside window'\n       ELSE 'Potential Non-Starter within window' END AS drv_ip_nonstarter_status,\n  CASE WHEN NOT e._enrolled THEN NULL\n       WHEN e._dosed OR e.kit_assigned THEN 'Y' ELSE 'N' END AS drv_kit_assigned,\n  CASE WHEN e._dosed AND e._sdrgyn = 'N' THEN e._sdrgend_dt END AS drv_treatment_discontinuation_dt,\n  CASE WHEN NOT (e._dosed AND e._sdrgyn = 'N') THEN NULL\n       WHEN upper(e._sdrgreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Subject'\n       WHEN upper(e._sdrgreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-up'\n       WHEN upper(e._sdrgreas) = 'ADVERSE EVENT' THEN 'Adverse Event'\n       WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Adverse Event' THEN 'Adverse Event'\n       WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Progressive Disease' THEN 'Progressive Disease'\n       END AS drv_premature_discontinuation_reason,\n  CASE WHEN e._dosed AND e._sdrgyn = 'N'\n       THEN CAST(e._sdrgend_dt - e.enrolldt AS INTEGER) + 1 END AS drv_days_lapsed_enrl_discontinuation,\n  CASE WHEN e._dosed AND e._sdrgyn = 'Y' THEN 'Y'\n       WHEN e._dosed AND e._sdrgyn IS NOT NULL THEN 'N'\n       WHEN e._dosed AND (e._withdrawn_dt IS NOT NULL OR e._death_dt IS NOT NULL OR e._compyn = 'N')\n       THEN 'Potential No'\n       ELSE '' END AS drv_drg_completion,\n  e._death_days AS drv_days_lapsed_enrl_death,\n  CASE WHEN NOT e._enrolled THEN NULL\n       WHEN e._death_days BETWEEN 1 AND 30 THEN 'Premature Death (1-30 days)'\n       WHEN e._death_days BETWEEN 31 AND 90 THEN 'Premature Death (31-90 days)'\n       WHEN coalesce(e._death_days > 90, TRUE) AND e._days_since_enrl > 90 THEN 'Alive at 90 Days'\n       WHEN e._death_days IS NULL AND e._compyn IS NULL THEN 'Ongoing'\n       WHEN e._death_days IS NULL THEN 'Non-Death Study Completion <= 90 Days'\n       END AS drv_premature_death_status,\n  CASE WHEN e._enrolled AND e._death_dt IS NOT NULL AND e._related_fatal THEN 'Y' END AS drv_treatment_related_death,\n  CASE WHEN e._enrolled AND e._death_dt IS NOT NULL THEN e._terms END AS drv_ae_medra_coded_terms,\n  e._last_contact_dt AS drv_last_contact_dt,\n  e._withdrawn_dt AS drv_withdrawn_dt,\n  e._death_dt AS drv_death_dt,\n  e._ae_death_dt AS drv_ae_death_dt,\n  CASE WHEN e._enrolled\n       THEN greatest(1, CAST(e._study_end_dt - e.enrolldt AS INTEGER) + 1) END AS drv_time_on_study,\n  CASE WHEN e._dosed\n       THEN greatest(1, CAST(least(e._study_end_dt, coalesce(e._sdrgend_dt + 30, e._as_of))\n                             - e.firstdosedate AS INTEGER) + 1) END AS drv_time_on_treatment,\n  CASE WHEN e._enrolled AND e._sae\n       THEN greatest(1, CAST(e._study_end_dt - coalesce(e._consent_dt, e.enrolldt) AS INTEGER) + 1)\n       END AS drv_sae_exposure_period,\n  CASE WHEN e._nsv_count > 1 AND e.subject_nsv <> '' THEN 'Duplicate screening ID' END AS rbqm_flags\n)\nFROM e"
           },
-          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_subj AS\nSELECT s.* REPLACE (\n  CASE WHEN s.enrolldt <= ev.as_of THEN s.enrollyn ELSE 'N' END AS enrollyn,\n  CASE WHEN s.enrolldt <= ev.as_of THEN s.enrolldt END AS enrolldt,\n  CASE WHEN s.enrolldt <= ev.as_of THEN s.firstparticipantdate END AS firstparticipantdate,\n  CASE WHEN s.firstdosedate <= ev.as_of THEN s.firstdosedate END AS firstdosedate,\n  CASE WHEN s.enrolldt <= ev.as_of\n       THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_studcomp c WHERE c.subjid = s.subjid)\n                      THEN least(ev.as_of, s.end_dt) ELSE ev.as_of END\n                 - s.enrolldt AS INTEGER) END AS timeonstudy,\n  CASE WHEN s.firstdosedate <= ev.as_of\n       THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_sdrgcomp d WHERE d.subjid = s.subjid)\n                      THEN least(ev.as_of, s.trt_end_dt) ELSE ev.as_of END\n                 - s.firstdosedate AS INTEGER) END AS timeontreatment\n)\nFROM raw_subj s\nCROSS JOIN ev\nWHERE s.entered_dt <= ev.as_of"]
+          "statements": ["CREATE OR REPLACE TEMP VIEW out_raw_subj AS\nWITH b AS (\n  SELECT s.* REPLACE (\n    CASE WHEN s.enrolldt <= ev.as_of THEN s.enrollyn ELSE 'N' END AS enrollyn,\n    CASE WHEN s.enrolldt <= ev.as_of THEN s.enrolldt END AS enrolldt,\n    CASE WHEN s.enrolldt <= ev.as_of THEN s.firstparticipantdate END AS firstparticipantdate,\n    CASE WHEN s.firstdosedate <= ev.as_of THEN s.firstdosedate END AS firstdosedate,\n    CASE WHEN s.enrolldt <= ev.as_of\n         THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_studcomp c WHERE c.subjid = s.subjid)\n                        THEN least(ev.as_of, s.end_dt) ELSE ev.as_of END\n                   - s.enrolldt AS INTEGER) END AS timeonstudy,\n    CASE WHEN s.firstdosedate <= ev.as_of\n         THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_sdrgcomp d WHERE d.subjid = s.subjid)\n                        THEN least(ev.as_of, s.trt_end_dt) ELSE ev.as_of END\n                   - s.firstdosedate AS INTEGER) END AS timeontreatment\n  ),\n  ev.as_of AS _as_of\n  FROM raw_subj s\n  CROSS JOIN ev\n  WHERE s.entered_dt <= ev.as_of\n),\ncontact AS (\n  SELECT x.subjid, max(x.dt) AS dt\n  FROM (\n    SELECT e.subjid, TRY_CAST(e.enroll_dt AS DATE) AS dt FROM out_raw_enroll e\n    UNION ALL SELECT c.subjid, TRY_CAST(c.cons_dt AS DATE) FROM out_raw_consents c\n    UNION ALL SELECT v.subjid, TRY_CAST(v.visit_dt AS DATE) FROM out_raw_visit v\n    UNION ALL SELECT r.subjid, TRY_CAST(r.rgmn_dt AS DATE) FROM out_raw_randomization r\n    UNION ALL SELECT l.subjid, TRY_CAST(l.lb_dt AS DATE) FROM out_raw_lb l\n    UNION ALL SELECT a.subjid, TRY_CAST(a.aest_dt AS DATE) FROM out_raw_ae a\n    UNION ALL SELECT a.subjid, TRY_CAST(a.aeen_dt AS DATE) FROM out_raw_ae a WHERE a.aeongo = 'N'\n    UNION ALL SELECT d.subjid, TRY_CAST(d.death_dt AS DATE) FROM out_raw_death d\n    UNION ALL SELECT o.subjid, TRY_CAST(o.rs_dt AS DATE) FROM out_raw_overallresponse o\n    UNION ALL SELECT t.subjid, TRY_CAST(t.cmst_dt AS DATE) FROM out_raw_anticancer t\n    UNION ALL SELECT p.subjid, TRY_CAST(p.pkdat AS DATE) FROM out_raw_pk p WHERE p.pkperf = 'Yes'\n  ) x\n  CROSS JOIN ev\n  WHERE x.dt <= ev.as_of\n  GROUP BY x.subjid\n),\nfatal AS (\n  SELECT a.subjid, a.mdrpt_nsv, a.aerel, TRY_CAST(a.aest_dt AS DATE) AS st_dt,\n         CASE WHEN a.aeongo = 'N' THEN TRY_CAST(a.aeen_dt AS DATE) END AS en_dt\n  FROM out_raw_ae a\n  WHERE CAST(a.aetoxgr AS VARCHAR) IN ('5', 'Grade 5')\n),\nrelated_terms AS (\n  SELECT t.subjid, string_agg(t.mdrpt_nsv, ', ' ORDER BY t.first_dt, t.mdrpt_nsv) AS terms\n  FROM (\n    SELECT f.subjid, f.mdrpt_nsv, min(f.st_dt) AS first_dt\n    FROM fatal f\n    WHERE f.aerel = 'Y' AND f.mdrpt_nsv IS NOT NULL AND f.mdrpt_nsv <> ''\n    GROUP BY f.subjid, f.mdrpt_nsv\n  ) t\n  GROUP BY t.subjid\n),\nf AS (\n  SELECT\n    b.*,\n    (SELECT max(c.compyn) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compyn,\n    (SELECT max(c.compreas) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compreas,\n    (SELECT max(TRY_CAST(c.compdt AS DATE)) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compdt,\n    (SELECT max(d.sdrgyn) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgyn,\n    (SELECT max(d.sdrgreas) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgreas,\n    (SELECT max(TRY_CAST(d.sdrgend_dt AS DATE)) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgend_dt,\n    (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c\n     WHERE c.subjid = b.subjid AND upper(c.constype) = 'WITHDRAWAL OF CONSENT'\n       AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _withdrawn_dt,\n    (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c\n     WHERE c.subjid = b.subjid AND upper(c.constype) <> 'WITHDRAWAL OF CONSENT'\n       AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _consent_dt,\n    (SELECT min(TRY_CAST(d.death_dt AS DATE)) FROM out_raw_death d\n     WHERE d.subjid = b.subjid AND TRY_CAST(d.death_dt AS DATE) <= b._as_of) AS _death_dt,\n    (SELECT min(d.deathcls) FROM out_raw_death d\n     WHERE d.subjid = b.subjid AND TRY_CAST(d.death_dt AS DATE) <= b._as_of) AS _deathcls,\n    (SELECT min(x.en_dt) FROM fatal x WHERE x.subjid = b.subjid AND x.en_dt <= b._as_of) AS _ae_death_dt,\n    EXISTS (SELECT 1 FROM fatal x WHERE x.subjid = b.subjid AND x.aerel = 'Y') AS _related_fatal,\n    (SELECT r.terms FROM related_terms r WHERE r.subjid = b.subjid) AS _terms,\n    EXISTS (SELECT 1 FROM out_raw_ae a WHERE a.subjid = b.subjid AND upper(a.aeser) = 'Y') AS _sae,\n    greatest(CAST(b.mincreated_dts AS DATE),\n             (SELECT c.dt FROM contact c WHERE c.subjid = b.subjid),\n             b.enrolldt, b.firstparticipantdate, b.firstdosedate) AS _last_contact_dt,\n    (SELECT count(*) FROM b b2\n     WHERE b2.studyid = b.studyid AND b2.subject_nsv = b.subject_nsv) AS _nsv_count,\n    b.enrollyn = 'Y' AS _enrolled,\n    b.enrollyn = 'Y' AND b.firstdosedate IS NOT NULL AS _dosed\n  FROM b\n),\nd AS (\n  SELECT\n    f.*,\n    CASE WHEN NOT f._enrolled AND EXISTS (SELECT 1 FROM out_raw_enroll n\n                                          WHERE n.subjid = f.subjid AND n.enrollyn = 'N') THEN 'Screen Failure'\n         WHEN NOT f._enrolled THEN 'In Screening'\n         WHEN f._withdrawn_dt IS NOT NULL THEN 'Withdrawal by Participant'\n         WHEN f._death_dt IS NOT NULL THEN 'Death'\n         WHEN f._compyn = 'Y' THEN 'Study Completion'\n         WHEN upper(f._compreas) = 'DEATH' THEN 'Death'\n         WHEN upper(f._compreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Participant'\n         WHEN upper(f._compreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-Up'\n         WHEN f._compyn IS NOT NULL THEN 'Study Discontinuation: Other'\n         ELSE 'Ongoing' END AS _disposition,\n    CASE WHEN f._enrolled THEN CAST(f._as_of - f.enrolldt AS INTEGER) + 1 END AS _days_since_enrl,\n    CASE WHEN f._enrolled AND f._death_dt IS NOT NULL\n         THEN CAST(f._death_dt - f.enrolldt AS INTEGER) + 1 END AS _death_days\n  FROM f\n),\ne AS (\n  SELECT\n    d.*,\n    CASE WHEN d._disposition = 'Ongoing' THEN d._as_of\n         ELSE least(d._as_of, coalesce(d._compdt, d._withdrawn_dt, d._death_dt, d._ae_death_dt, d._last_contact_dt))\n    END AS _study_end_dt\n  FROM d\n)\nSELECT e.* REPLACE (\n  e._disposition AS drv_study_disposition,\n  CASE WHEN e._enrolled THEN e.enrolldt END AS drv_enrollment_dt,\n  CASE WHEN e._dosed THEN 'Y' WHEN e._enrolled THEN 'N' END AS drv_ip_dosed,\n  CASE WHEN e._dosed THEN e.firstdosedate END AS drv_ip_first_dose_dt,\n  CASE WHEN e._dosed THEN CAST(e.firstdosedate - e.enrolldt AS INTEGER) + 1 END AS drv_enrl_first_dose_days,\n  CASE WHEN e._enrolled AND NOT e._dosed THEN e._days_since_enrl END AS drv_days_lapsed_since_enrl,\n  CASE WHEN NOT e._enrolled THEN NULL\n       WHEN e._dosed THEN 'Dosed'\n       WHEN e.nonstarter_confirmed AND e._compyn IS NOT NULL THEN 'Confirmed Non-Starter'\n       WHEN e._days_since_enrl > 30 THEN 'Potential Non-Starter outside window'\n       ELSE 'Potential Non-Starter within window' END AS drv_ip_nonstarter_status,\n  CASE WHEN NOT e._enrolled THEN NULL\n       WHEN e._dosed OR e.kit_assigned THEN 'Y' ELSE 'N' END AS drv_kit_assigned,\n  CASE WHEN e._dosed AND e._sdrgyn = 'N' THEN e._sdrgend_dt END AS drv_treatment_discontinuation_dt,\n  CASE WHEN NOT (e._dosed AND e._sdrgyn = 'N') THEN NULL\n       WHEN upper(e._sdrgreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Subject'\n       WHEN upper(e._sdrgreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-up'\n       WHEN upper(e._sdrgreas) = 'ADVERSE EVENT' THEN 'Adverse Event'\n       WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Adverse Event' THEN 'Adverse Event'\n       WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Progressive Disease' THEN 'Progressive Disease'\n       END AS drv_premature_discontinuation_reason,\n  CASE WHEN e._dosed AND e._sdrgyn = 'N'\n       THEN CAST(e._sdrgend_dt - e.enrolldt AS INTEGER) + 1 END AS drv_days_lapsed_enrl_discontinuation,\n  CASE WHEN e._dosed AND e._sdrgyn = 'Y' THEN 'Y'\n       WHEN e._dosed AND e._sdrgyn IS NOT NULL THEN 'N'\n       WHEN e._dosed AND (e._withdrawn_dt IS NOT NULL OR e._death_dt IS NOT NULL OR e._compyn = 'N')\n       THEN 'Potential No'\n       ELSE '' END AS drv_drg_completion,\n  e._death_days AS drv_days_lapsed_enrl_death,\n  CASE WHEN NOT e._enrolled THEN NULL\n       WHEN e._death_days BETWEEN 1 AND 30 THEN 'Premature Death (1-30 days)'\n       WHEN e._death_days BETWEEN 31 AND 90 THEN 'Premature Death (31-90 days)'\n       WHEN coalesce(e._death_days > 90, TRUE) AND e._days_since_enrl > 90 THEN 'Alive at 90 Days'\n       WHEN e._death_days IS NULL AND e._compyn IS NULL THEN 'Ongoing'\n       WHEN e._death_days IS NULL THEN 'Non-Death Study Completion <= 90 Days'\n       END AS drv_premature_death_status,\n  CASE WHEN e._enrolled AND e._death_dt IS NOT NULL AND e._related_fatal THEN 'Y' END AS drv_treatment_related_death,\n  CASE WHEN e._enrolled AND e._death_dt IS NOT NULL THEN e._terms END AS drv_ae_medra_coded_terms,\n  e._last_contact_dt AS drv_last_contact_dt,\n  e._withdrawn_dt AS drv_withdrawn_dt,\n  e._death_dt AS drv_death_dt,\n  e._ae_death_dt AS drv_ae_death_dt,\n  CASE WHEN e._enrolled\n       THEN greatest(1, CAST(e._study_end_dt - e.enrolldt AS INTEGER) + 1) END AS drv_time_on_study,\n  CASE WHEN e._dosed\n       THEN greatest(1, CAST(least(e._study_end_dt, coalesce(e._sdrgend_dt + 30, e._as_of))\n                             - e.firstdosedate AS INTEGER) + 1) END AS drv_time_on_treatment,\n  CASE WHEN e._enrolled AND e._sae\n       THEN greatest(1, CAST(e._study_end_dt - coalesce(e._consent_dt, e.enrolldt) AS INTEGER) + 1)\n       END AS drv_sae_exposure_period,\n  CASE WHEN e._nsv_count > 1 AND e.subject_nsv <> '' THEN 'Duplicate screening ID' END AS rbqm_flags\n)\nFROM e"]
         }
       ]
     },
@@ -4329,6 +4974,21 @@
             "type": "number",
             "default": 0.5,
             "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
+          },
+          "burden_missing_rate": {
+            "type": "number",
+            "default": 0.08,
+            "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
+          },
+          "sdr_missing_rate": {
+            "type": "number",
+            "default": 0.08,
+            "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
+          },
+          "site_status_missing_rate": {
+            "type": "number",
+            "default": 0.08,
+            "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
           }
         }
       },
@@ -4349,12 +5009,13 @@
             "repeat": "ev.n_sites",
             "with": {
               "site_num": "ev.rep",
-              "invid": "'0X' || lpad(CAST(ev.rep AS VARCHAR), 3, '0')",
+              "invid": "'0X' || printf('%03d', ev.rep)",
               "geo_n": "u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography))",
               "country": "(SELECT g.country FROM geography g\n WHERE g.geo_n = u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography)))",
               "site_active_dt": "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))",
               "event_dt": "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))",
               "site_lag_factor": "0.5 + 1.5 * u(ev.event_id, 'lag_factor')",
+              "sae_late_prob": "CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0\n     ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END",
               "study_end_dt": "CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1",
               "enroll_end_dt": "CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1"
             }

@@ -16,12 +16,14 @@ rows <- end_rows(run)
 subj <- ds_table(run, "raw_subj")
 log <- ds_event_log(run)
 visit <- ds_table(run, "raw_visit")
+visit$visit_dt <- as.Date(visit$visit_dt)
 
 run9 <- ds_run(list(n_participants = 400, n_sites = 20, months = 9), seed = 2)
 rows9 <- end_rows(run9)
 subj9 <- ds_table(run9, "raw_subj")
 log9 <- ds_event_log(run9)
 visit9 <- ds_table(run9, "raw_visit")
+visit9$visit_dt <- as.Date(visit9$visit_dt)
 
 end_reasons <- c("", "Death", "Withdrew Consent", "Lost to Follow-Up", "Study Terminated by Sponsor")
 
@@ -122,7 +124,7 @@ test_that("end of treatment, end of study, consent and death agree", {
     expect_true(all(r$raw_consents$constype == "WITHDRAWAL OF CONSENT"))
     expect_true(all(r$raw_consents$conscat == "MAIN STUDY CONSENT"))
     expect_setequal(r$raw_death$subjid, sc$subjid[sc$compreas == "Death"])
-    expect_true(all(r$raw_randomization$status == "Randomized"))
+    expect_true(all(r$raw_randomization$status == "Active"))
   }
   # A participant never dosed has no end of treatment and did not complete.
   never <- subj9$subjid[subj9$enrollyn == "Y" & is.na(subj9$firstdosedate)]
@@ -179,7 +181,13 @@ test_that("an end after the snapshot date is not in the snapshot", {
   )
   for (nm in names(pairs)) {
     col <- pairs[[nm]]
-    expect_true(all(a[[nm]][[col]] <= as.Date("2024-06-30")), info = nm)
+    # The end dates of Raw_STUDCOMP and Raw_SDRGCOMP are internal columns
+    # (not in snapshots): read them from the whole table by event.
+    whole <- rows9[[tolower(nm)]]
+    dt <- whole[[col]][match(a[[nm]]$event_id, whole$event_id)]
+    expect_gt(length(dt), 0, label = nm)
+    expect_false(anyNA(dt), info = nm)
+    expect_true(all(dt <= as.Date("2024-06-30")), info = nm)
     expect_true(all(a[[nm]]$event_id %in% b[[nm]]$event_id), info = nm)
     expect_lte(nrow(a[[nm]]), nrow(b[[nm]]))
     # Rows do not change between snapshots.
@@ -214,6 +222,8 @@ test_that("treatment_end writes one end of treatment row per event", {
   expect_equal(x$sdrgyn, c("Y", "N", "N"))
   expect_equal(x$sdrgreas, ev$end_detail)
   expect_equal(x$sdrgend_dt, ev$event_dt)
+  # phase is a Date, as in gsm.datasim: the day treatment ended.
+  expect_equal(x$phase, ev$event_dt)
   expect_equal(x$entered_dt, ev$event_dt + ev$entry_lag)
 })
 
@@ -223,6 +233,7 @@ death_cols <- function(ev) {
   ev$enroll_dt <- ev$event_dt - 100L
   ev$first_dose_dt <- ev$event_dt - 95L
   ev$study_end_dt <- as.Date("2024-12-31")
+  ev$sae_late_prob <- 0.5
   ev
 }
 
@@ -274,7 +285,7 @@ test_that("death writes one death record per event, and a fatal adverse event wh
   expect_true(all(ae$mdrpt_nsv %in% c("Sepsis", "Pneumonia", "Febrile neutropenia")))
   # Its form is entered with it.
   de <- ds_table(r, "raw_dataent")
-  expect_equal(sort(de$subjectname[de$form == "AE"]), sort(paste0(ae$subjid, "-XXXX")))
+  expect_equal(sort(de$subjectname[de$form_domain == "AE"]), sort(paste0(ae$subjid, "-XXXX")))
   expect_equal(de$entered_dt[match(paste0(ae$subjid, "-XXXX"), de$subjectname)], ae$entered_dt)
 })
 
@@ -297,12 +308,15 @@ test_that("anticancer starts one or two therapies after first dose and by the en
 })
 
 test_that("enrollment randomizes enrolled participants only", {
-  ev <- fixture_ev(enrolled = c(TRUE, FALSE, TRUE))
+  ev <- fixture_ev(enrolled = c(TRUE, FALSE, TRUE), sfreas = c(NA, "Withdrew consent", NA))
   r <- ds_run_workflow("enrollment", ev)
   on.exit(ds_close(r))
   x <- ds_table(r, "raw_randomization")
   expect_equal(x$subjid, c("S0001", "S0003"))
   expect_equal(x$rgmn_dt, as.Date(c("2024-05-01", "2024-07-01")))
   expect_equal(x$event_id, c("p1/randomization:1", "p3/randomization:1"))
-  expect_equal(nrow(ds_table(r, "raw_enroll")), 3)
+  e <- ds_table(r, "raw_enroll")
+  expect_equal(nrow(e), 3)
+  expect_equal(e$enrollyn, c("Y", "N", "Y"))
+  expect_equal(e$sfreas, c(NA, "Withdrew consent", NA))
 })

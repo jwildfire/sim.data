@@ -225,17 +225,20 @@ run seed, an id and a draw name:
   `first_dose_dt`, `end_dt`, `end_reason`) built from those columns. A participant who
   never enrolled has no `enroll_dt`, and one who never started treatment has no
   `first_dose_dt`; `end_reason` is `screen failure`, `ongoing` or the drawn fate
-  (`completed`, `dropout`, `death`). Guard on these in a `where`, for example
+  (`completed`, `dropout`, `death`). A screen failure also has `sfreas`, its
+  reason when it is not a failed eligibility criterion (blank for those and for
+  anyone enrolled). Guard on these in a `where`, for example
   `ev.enrolled` or `ev.first_dose_dt IS NOT NULL`.
 - A participant's fate is drawn once at the participant level. Everything below
   conforms to it: draw start dates inside `[first_dose_dt or enroll_dt, end_dt]`
   (cap them with `least(ev.end_dt, ...)`), or filter with `where: ev.event_dt <= ev.end_dt`
   in the callee or a later Call (a `where` does not see the `event_dt` that its own
   Call sets in `with`). Nothing is undone later.
-- Start dates stay inside the time on study, and so do end dates: an adverse
-  event or medication that would end after the participant's last day has no
-  end date (it is still ongoing), except for a participant who died, whose
-  events end on the day of death.
+- Start dates stay inside the time on study, and so do end dates: a
+  medication that would end after the participant's last day has no end date
+  (it is still ongoing); an adverse event that would has `aeongo` Y and the
+  participant's last day as its end date (the last day it was observed).
+  A participant who died has every event end on the day of death.
 - Screening ends by the end of enrollment, and the first dose comes by the end of the
   study (`participant` caps both), so a short study never enrolls or doses anyone
   after it ends.
@@ -314,7 +317,7 @@ gets its own snapshot workflow that replaces its view, for example:
 
 ```sql
 CREATE OR REPLACE TEMP VIEW out_raw_ae AS
-SELECT a.* REPLACE (CASE WHEN a.aeen_dt IS NULL OR a.aeen_dt > ev.as_of THEN 'Y' ELSE 'N' END AS aeongo)
+SELECT a.* REPLACE (CASE WHEN a.ended_dt <= ev.as_of THEN 'N' ELSE 'Y' END AS aeongo)
 FROM raw_ae a
 CROSS JOIN ev
 WHERE a.entered_dt <= ev.as_of
@@ -353,13 +356,14 @@ test_that("raw_ae writes one row per adverse event", {
   ev <- data.frame(
     event_id = c("p1/ae:1", "p1/ae:2"), subjid = "S0001", study_id = "DS-X",
     event_dt = as.Date(c("2024-02-01", "2024-03-01")), entry_lag = c(2L, 5L),
-    ae_term_n = c(1L, 2L), first_dose_dt = as.Date("2024-01-15"),
+    sae_entry_lag = c(0L, 1L), ae_term_n = c(1L, 2L), first_dose_dt = as.Date("2024-01-15"),
     end_dt = as.Date("2024-12-31"), end_reason = "completed"
   )
   r <- ds_run_workflow("raw_ae", ev, seed = 7)
   on.exit(ds_close(r))
   x <- ds_table(r, "raw_ae")
-  expect_equal(x$entered_dt, as.Date(c("2024-02-03", "2024-03-06")))
+  # A serious event is entered sae_entry_lag days after onset, others entry_lag.
+  expect_equal(x$entered_dt, ev$event_dt + ifelse(x$aeser == "Y", ev$sae_entry_lag, ev$entry_lag))
 })
 ```
 
@@ -378,7 +382,8 @@ core of them. Protocol deviations per enrolled participant, about `pd_rate` per
 ```
 
 `event/deviations.yaml` (the first Call; the real file adds a second, keyed
-`'eligibility'`, for participants enrolled despite a failed criterion):
+`'eligibility'`, for participants enrolled despite a failed criterion, and a
+third, keyed `'stratification'`, for a randomization in the wrong stratum):
 
 ```yaml
 meta:
@@ -410,7 +415,8 @@ steps:
 
 - `pd_terms` is a reference table (`reference/pd_terms.yaml`) of categories and
   descriptions. The category and description are drawn once, with the same draw
-  name, so both come from the same row.
+  name, so both come from the same row. The leaf keeps the term in the internal
+  column `deviation_term` and writes gsm.datasim's one value in `description`.
 - The entry lag uses the site's factor, as every other domain does.
 
 `leaf/raw_pd.yaml`:
@@ -433,6 +439,7 @@ table:
     - {name: crocategory, type: VARCHAR, gsm: dvdecod}
     - {name: description, type: VARCHAR, gsm: dvterm}
     - {name: deviationdate, type: TIMESTAMP, gsm: dvdtm}
+    - {name: deviation_term, type: VARCHAR, internal: true}   # kept out of snapshots
 steps:
   - name: sim.data::Sql
     output: rows
@@ -446,8 +453,9 @@ steps:
                WHEN u(ev.event_id, 'important') < 0.5 THEN 'Yes'
                ELSE 'No' END AS deemedimportant,
           ev.pd_category AS crocategory,
-          ev.pd_description AS description,
+          'Inclusion/Exclusion description' AS description,
           CAST(ev.event_dt AS TIMESTAMP) AS deviationdate,
+          ev.pd_description AS deviation_term,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

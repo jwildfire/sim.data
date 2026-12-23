@@ -16,9 +16,9 @@ test_that("the default run makes sane data change and query counts", {
   # forms not listed in form_fields have the 4 fields of form "*".
   ff <- ds_table(run, "form_fields")
   n_fields <- table(ff$field_form)
-  per_form <- ifelse(dataent$form %in% names(n_fields), n_fields[dataent$form], n_fields[["*"]])
+  per_form <- ifelse(dataent$form_domain %in% names(n_fields), n_fields[dataent$form_domain], n_fields[["*"]])
   expect_equal(nrow(datachg), sum(per_form))
-  expect_equal(sum(datachg$form == "AE"), 6 * sum(dataent$form == "AE"))
+  expect_equal(sum(datachg$form_domain == "AE"), 6 * sum(dataent$form_domain == "AE"))
   expect_gt(nrow(query), 0.10 * nrow(dataent))
   expect_lt(nrow(query), 0.50 * nrow(dataent))
   expect_true(all(datachg$n_changes %in% 0:3))
@@ -53,7 +53,7 @@ test_that("data changes and queries belong to entered forms; screen failures hav
   expect_false(anyNA(i))
   expect_equal(datachg$entered_dt, dataent$entered_dt[i])
   expect_equal(datachg$visit_date, dataent$visit_date[i])
-  expect_equal(datachg$form, dataent$form[i])
+  expect_equal(datachg$form_domain, dataent$form_domain[i])
   # The record the form holds is from the participant's time on study.
   end <- subj$end_dt[match(datachg$subjectname, subj$subject_nsv)]
   expect_true(all(datachg$visit_date <= end))
@@ -62,6 +62,48 @@ test_that("data changes and queries belong to entered forms; screen failures hav
   last <- datachg$entered_dt + datachg$n_changes * datachg$chg_gap
   expect_true(all(last[datachg$n_changes > 0] <= study_end))
   expect_true(all(datachg$n_changes[datachg$entered_dt > study_end] == 0))
+})
+
+test_that("an adverse event form is filed under the latest visit on or before onset", {
+  visit <- ds_table(run, "raw_visit")
+  visit$visit_dt <- as.Date(visit$visit_dt)
+  plan <- ds_table(run, "visit_plan")
+  ae_forms <- dataent[dataent$form_domain == "AE", ]
+  expect_gt(nrow(ae_forms), 0)
+  expect_true(all(ae_forms$visnam %in% plan$visnam))
+  subjid <- sub("-XXXX$", "", ae_forms$subjectname)
+  for (k in seq_len(nrow(ae_forms))) {
+    v <- visit[visit$subjid == subjid[[k]] & visit$visit_dt <= ae_forms$visit_date[[k]], ]
+    o <- order(v$visit_dt, match(v$instancename, plan$visnam), decreasing = TRUE)
+    expect_equal(ae_forms$visnam[[k]], v$instancename[o[1]], info = ae_forms$event_id[[k]])
+  }
+  # Its changes and queries carry the same visit.
+  ch <- datachg[datachg$form_domain == "AE", ]
+  expect_equal(ch$visnam, dataent$visnam[match(parent_of(ch$event_id), dataent$event_id)])
+  aq <- query[query$form == "AE", ]
+  expect_gt(nrow(aq), 0)
+  de_id <- sub("(/query:1)+$", "", aq$event_id)
+  expect_equal(aq$visnam, dataent$visnam[match(de_id, dataent$event_id)])
+})
+
+test_that("data entry and data change records carry their form's code from form_codes", {
+  fc <- ds_table(run, "form_codes")
+  expect_equal(anyDuplicated(fc$code_form), 0)
+  # gsm.datasim's vocabulary: form1 to form8, every code used.
+  expect_setequal(fc$gsm_form, paste0("form", 1:8))
+  expect_true(all(datachg$form_domain %in% fc$code_form))
+  expect_equal(datachg$form, fc$gsm_form[match(datachg$form_domain, fc$code_form)])
+  expect_setequal(unique(datachg$form), paste0("form", 1:8))
+  # Raw_DATAENT carries the same codes, and a change row its entry row's code.
+  expect_true(all(dataent$form_domain %in% fc$code_form))
+  expect_equal(dataent$form, fc$gsm_form[match(dataent$form_domain, fc$code_form)])
+  expect_setequal(unique(dataent$form), paste0("form", 1:8))
+  expect_equal(datachg$form, dataent$form[match(parent_of(datachg$event_id), dataent$event_id)])
+  # Two forms share a code only when no visit collects both.
+  vf <- ds_table(run, "visit_forms")
+  vf$code <- fc$gsm_form[match(vf$form, fc$code_form)]
+  expect_false(anyNA(vf$code))
+  expect_equal(anyDuplicated(paste(vf$form_visit, vf$code)), 0)
 })
 
 test_that("query dates follow the entry and each other", {
@@ -100,9 +142,25 @@ test_that("query status, age and changes are worked out for the snapshot date", 
     ))
     expect_equal(q$queryage, as.integer(pmin(d, full$closed_dt) - full$created))
     expect_true(all(q$queryage >= 0))
-    expect_true(all(is.na(q$answered_dt) == (full$answered_dt > d)))
-    expect_true(all(is.na(q$closed_dt) == (full$closed_dt > d)))
+    # gsm.datasim's columns in its order; the dates behind status and age,
+    # the form and the query count are internal.
+    expect_equal(names(q), c(
+      "studyid", "querystatus", "queryage", "created", "subjectname", "visnam",
+      "event_id", "entered_dt"
+    ))
     expect_false("chg_gap" %in% names(s$Raw_DATACHG))
+    # gsm.datasim's columns in its order; the form itself and the gap between
+    # changes are internal.
+    expect_equal(names(s$Raw_DATACHG), c(
+      "studyid", "n_changes", "visit_date", "form", "field", "subjectname", "visnam",
+      "event_id", "entered_dt"
+    ))
+    # Raw_DATAENT likewise: gsm.datasim's columns in its order, the form
+    # itself internal.
+    expect_equal(names(s$Raw_DATAENT), c(
+      "studyid", "data_entry_lag", "visit_date", "form", "subjectname", "visnam",
+      "event_id", "entered_dt"
+    ))
     ch <- s$Raw_DATACHG
     stored <- datachg$n_changes[match(ch$event_id, datachg$event_id)]
     expect_true(all(ch$n_changes >= 0 & ch$n_changes <= stored))
@@ -137,14 +195,19 @@ test_that("data_entry writes one change row per field, with a fallback for unkno
   r <- ds_run_workflow("data_entry", entry_events(c("VS", "MYFORM", "AE")), params = list(query_rate = 0))
   on.exit(ds_close(r))
   ch <- ds_table(r, "raw_datachg")
-  by_form <- table(ch$form)
+  by_form <- table(ch$form_domain)
   expect_equal(as.integer(by_form[c("AE", "MYFORM", "VS")]), c(6L, 4L, 5L))
-  expect_setequal(ch$field[ch$form == "MYFORM"], c("VISDAT", "RESULT1", "RESULT2", "COMMENT"))
-  expect_setequal(ch$field[ch$form == "VS"], c("VSDAT", "SYSBP", "DIABP", "PULSE", "TEMP"))
+  expect_setequal(ch$field[ch$form_domain == "MYFORM"], c("VISDAT", "RESULT1", "RESULT2", "COMMENT"))
+  expect_setequal(ch$field[ch$form_domain == "VS"], c("VSDAT", "SYSBP", "DIABP", "PULSE", "TEMP"))
+  # Listed forms carry their code; a form form_codes does not list keeps its name.
+  expect_setequal(unique(ch$form), c("form8", "MYFORM", "form4"))
   expect_true(all(ch$entered_dt == as.Date("2024-03-05")))
   expect_true(all(ch$visit_date == as.Date("2024-03-01")))
   expect_setequal(ch$subjectname, c("S0001-XXXX", "S0002-XXXX", "S0003-XXXX"))
-  expect_equal(nrow(ds_table(r, "raw_dataent")), 3)
+  de <- ds_table(r, "raw_dataent")
+  expect_equal(nrow(de), 3)
+  expect_setequal(de$form, c("form8", "MYFORM", "form4"))
+  expect_setequal(de$form_domain, c("AE", "MYFORM", "VS"))
   # query_rate 0: no queries.
   expect_equal(nrow(ds_table(r, "raw_query")), 0)
 })

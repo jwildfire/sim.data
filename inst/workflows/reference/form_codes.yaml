@@ -1,0 +1,28 @@
+meta:
+  Type: reference
+  ID: form_codes
+  Description: >-
+    The form code a data entry record (Raw_DATAENT) and a data change record
+    (Raw_DATACHG) carry for each form, in gsm.datasim's vocabulary of eight
+    codes, form1 to form8. The ten forms
+    share eight codes: a code is shared only by two forms that are never
+    collected at the same visit in visit_forms (EX and DS; PK and RS), so a
+    participant's visit never has two forms under one code apart from its
+    adverse event forms. A form not listed here keeps its own name. The form
+    itself stays in the record as form_domain.
+table:
+  name: form_codes
+  columns:
+    - {name: code_form, type: VARCHAR}
+    - {name: gsm_form, type: VARCHAR}
+rows:
+  - [VISIT, form1]
+  - [DM, form2]
+  - [IE, form3]
+  - [VS, form4]
+  - [LB, form5]
+  - [EX, form6]
+  - [DS, form6]
+  - [PK, form7]
+  - [RS, form7]
+  - [AE, form8]

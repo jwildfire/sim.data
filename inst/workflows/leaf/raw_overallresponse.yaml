@@ -3,7 +3,8 @@ meta:
   ID: raw_overallresponse
   Description: >-
     The overall response assessment (Raw_OverallResponse) at a response
-    visit: CR 5%, PR 25%, SD 45%, PD 20%, NE 5%. Progression is final: once
+    visit, filed under the visit's folder and dated the visit's day (rs_dt,
+    text in the form YYYY-MM-DD, as gsm.datasim writes it): CR 5%, PR 25%, SD 45%, PD 20%, NE 5%. Progression is final: once
     an earlier response visit of the participant was PD, every later one is
     PD too. The earlier visits are found by their event ids (the
     participant's id, then /visit: and the visit_n of visit_plan), with the
@@ -16,10 +17,10 @@ table:
   gsm: Raw_OverallResponse
   columns:
     - {name: studyid, type: VARCHAR}
-    - {name: subjid, type: VARCHAR}
     - {name: foldername, type: VARCHAR, gsm: response_folder}
     - {name: ovrlresp, type: VARCHAR}
-    - {name: rs_dt, type: DATE}
+    - {name: subjid, type: VARCHAR}
+    - {name: rs_dt, type: VARCHAR, description: "The day of the response visit, as text YYYY-MM-DD."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -28,7 +29,6 @@ steps:
         INSERT INTO raw_overallresponse BY NAME
         SELECT
           ev.study_id AS studyid,
-          ev.subjid,
           ev.visnam AS foldername,
           CASE WHEN EXISTS (
                  SELECT 1 FROM visit_plan p
@@ -44,7 +44,8 @@ steps:
                WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'
                WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'
                ELSE 'NE' END AS ovrlresp,
-          ev.event_dt AS rs_dt,
+          ev.subjid,
+          strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

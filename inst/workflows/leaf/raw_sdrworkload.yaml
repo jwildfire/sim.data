@@ -1,0 +1,60 @@
+meta:
+  Type: leaf
+  ID: raw_sdrworkload
+  Description: >-
+    The site's source data review workload (Raw_SDRWORKLOAD), on file from
+    the day the site is activated: visits waiting for source data review and
+    whether an interim monitoring visit (IMV) is planned within six weeks.
+    The site's IMV plan is drawn here: a first visit 4 weeks to one interval
+    after activation, then one every 8 to 20 weeks up to the study end. The
+    stored row is the workload on the day of activation (no visits yet); a
+    snapshot recomputes it for its date. Its site_id is the site's pi_number
+    in Raw_SITE.
+  Reads: [ev, raw_visit]
+  Appends: [raw_sdrworkload]
+  Calls: []
+table:
+  name: raw_sdrworkload
+  gsm: Raw_SDRWORKLOAD
+  columns:
+    - {name: study_id, type: VARCHAR}
+    - {name: site_id, type: VARCHAR}
+    - {name: pending_sdr_visit_count, type: INTEGER, description: "Visits at the site entered on or before as_of_date and not before its last IMV; recomputed by the snapshot for its date."}
+    - {name: upcoming_imv_flag, type: VARCHAR, description: "Yes when the site's next IMV, on or before the study end, falls within six weeks (41 days) of as_of_date; recomputed by the snapshot."}
+    - {name: next_imv_start_date, type: DATE, description: "The next IMV, set only when upcoming_imv_flag is Yes; recomputed by the snapshot."}
+    - {name: as_of_date, type: DATE, description: "The date the workload is computed for: the snapshot date."}
+    - {name: imv_first_dt, type: DATE, internal: true, description: The site's first planned IMV.}
+    - {name: imv_gap_days, type: INTEGER, internal: true, description: Days between the site's IMVs.}
+    - {name: imv_last_dt, type: DATE, internal: true, description: "The site's last planned IMV on or before the study end; NULL when none falls in the study."}
+steps:
+  - name: sim.data::Sql
+    output: rows
+    params:
+      sql: |
+        INSERT INTO raw_sdrworkload BY NAME
+        WITH plan AS (
+          SELECT
+            ev.*,
+            7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20) AS gap,
+            ev.event_dt + u_int(ev.event_id, 'imv_first_day', 28,
+              7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20)) AS first_dt
+          FROM ev
+        )
+        SELECT
+          p.study_id,
+          p.invid AS site_id,
+          CAST((SELECT count(*) FROM raw_visit v
+                WHERE v.invid = p.invid AND v.entered_dt <= p.event_dt) AS INTEGER) AS pending_sdr_visit_count,
+          CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41
+               THEN 'Yes' ELSE 'No' END AS upcoming_imv_flag,
+          CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41
+               THEN p.first_dt END AS next_imv_start_date,
+          p.event_dt AS as_of_date,
+          p.first_dt AS imv_first_dt,
+          p.gap AS imv_gap_days,
+          CASE WHEN p.first_dt <= p.study_end_dt
+               THEN p.first_dt + CAST(floor(CAST(p.study_end_dt - p.first_dt AS DOUBLE) / p.gap) AS INTEGER) * p.gap
+          END AS imv_last_dt,
+          p.event_id,
+          p.event_dt AS entered_dt
+        FROM plan p

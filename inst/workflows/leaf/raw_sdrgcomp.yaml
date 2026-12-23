@@ -4,7 +4,10 @@ meta:
   Description: >-
     The end of treatment record (Raw_SDRGCOMP) of one dosed participant whose
     time on study has ended: sdrgyn Y when the participant completed, N with
-    the reason otherwise.
+    the reason otherwise. phase is a Date, as in gsm.datasim (which writes a
+    date there): the day the treatment phase ended. The reason (sdrgreas)
+    and the end date (sdrgend_dt) are internal columns (in ds_table(), not in
+    snapshots), since gsm.datasim's table has neither.
   Reads: [ev]
   Appends: [raw_sdrgcomp]
   Calls: []
@@ -15,10 +18,10 @@ table:
     - {name: studyid, type: VARCHAR}
     - {name: subjid, type: VARCHAR}
     - {name: sdrgyn, type: VARCHAR}
-    - {name: sdrgreas, type: VARCHAR, description: Reason treatment ended early; blank when completed.}
-    - {name: phase, type: VARCHAR}
-    - {name: sdrgend_dt, type: DATE, description: Last day of study treatment.}
+    - {name: phase, type: DATE, description: "Day the treatment phase ended (a Date, as in gsm.datasim)."}
     - {name: mincreated_dts, type: TIMESTAMP}
+    - {name: sdrgreas, type: VARCHAR, internal: true, description: "Reason treatment ended early; blank when completed (not a gsm.datasim column)."}
+    - {name: sdrgend_dt, type: DATE, internal: true, description: "Last day of study treatment (not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -29,10 +32,10 @@ steps:
           ev.study_id AS studyid,
           ev.subjid,
           CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS sdrgyn,
-          ev.end_detail AS sdrgreas,
-          'Treatment' AS phase,
-          ev.event_dt AS sdrgend_dt,
+          ev.event_dt AS phase,
           CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,
+          ev.end_detail AS sdrgreas,
+          ev.event_dt AS sdrgend_dt,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

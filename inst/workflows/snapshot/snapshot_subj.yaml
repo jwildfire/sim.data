@@ -7,30 +7,192 @@ meta:
     as_of, or to the participant's last day once the end of study record
     (Raw_STUDCOMP) is in the snapshot; time on treatment counts to as_of,
     or to the end of treatment once that record (Raw_SDRGCOMP) is in it.
-  Reads: [ev, out_raw_sdrgcomp, out_raw_studcomp, raw_subj]
+    The derived drv_ columns (disposition, nonstarter status, treatment
+    discontinuation, premature death, last contact, exposure days) and
+    rbqm_flags are computed here from the records in the snapshot, so they
+    agree with the other tables of the same date.
+  Reads: [ev, out_raw_ae, out_raw_anticancer, out_raw_consents, out_raw_death, out_raw_enroll, out_raw_lb, out_raw_overallresponse, out_raw_pk, out_raw_randomization, out_raw_sdrgcomp, out_raw_studcomp, out_raw_visit, raw_subj]
   Appends: []
   Calls: []
   Creates: [out_raw_subj]
 steps:
+  # Stages: b is the row as of as_of (the columns shown only once they have
+  # happened); f adds the facts other tables hold on that date; d adds the
+  # disposition and the end of time on study; the last SELECT fills the
+  # drv_ columns. Helper columns (named _x) stay in the view; a snapshot
+  # returns only the declared columns. An ongoing adverse event's end date is
+  # the last day it was observed, not a contact or a death: last contact and
+  # the adverse event death date read aeen_dt only when aeongo is N.
   - name: sim.data::Sql
     output: view
     params:
       sql: |
         CREATE OR REPLACE TEMP VIEW out_raw_subj AS
-        SELECT s.* REPLACE (
-          CASE WHEN s.enrolldt <= ev.as_of THEN s.enrollyn ELSE 'N' END AS enrollyn,
-          CASE WHEN s.enrolldt <= ev.as_of THEN s.enrolldt END AS enrolldt,
-          CASE WHEN s.enrolldt <= ev.as_of THEN s.firstparticipantdate END AS firstparticipantdate,
-          CASE WHEN s.firstdosedate <= ev.as_of THEN s.firstdosedate END AS firstdosedate,
-          CASE WHEN s.enrolldt <= ev.as_of
-               THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_studcomp c WHERE c.subjid = s.subjid)
-                              THEN least(ev.as_of, s.end_dt) ELSE ev.as_of END
-                         - s.enrolldt AS INTEGER) END AS timeonstudy,
-          CASE WHEN s.firstdosedate <= ev.as_of
-               THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_sdrgcomp d WHERE d.subjid = s.subjid)
-                              THEN least(ev.as_of, s.trt_end_dt) ELSE ev.as_of END
-                         - s.firstdosedate AS INTEGER) END AS timeontreatment
+        WITH b AS (
+          SELECT s.* REPLACE (
+            CASE WHEN s.enrolldt <= ev.as_of THEN s.enrollyn ELSE 'N' END AS enrollyn,
+            CASE WHEN s.enrolldt <= ev.as_of THEN s.enrolldt END AS enrolldt,
+            CASE WHEN s.enrolldt <= ev.as_of THEN s.firstparticipantdate END AS firstparticipantdate,
+            CASE WHEN s.firstdosedate <= ev.as_of THEN s.firstdosedate END AS firstdosedate,
+            CASE WHEN s.enrolldt <= ev.as_of
+                 THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_studcomp c WHERE c.subjid = s.subjid)
+                                THEN least(ev.as_of, s.end_dt) ELSE ev.as_of END
+                           - s.enrolldt AS INTEGER) END AS timeonstudy,
+            CASE WHEN s.firstdosedate <= ev.as_of
+                 THEN CAST(CASE WHEN EXISTS (SELECT 1 FROM out_raw_sdrgcomp d WHERE d.subjid = s.subjid)
+                                THEN least(ev.as_of, s.trt_end_dt) ELSE ev.as_of END
+                           - s.firstdosedate AS INTEGER) END AS timeontreatment
+          ),
+          ev.as_of AS _as_of
+          FROM raw_subj s
+          CROSS JOIN ev
+          WHERE s.entered_dt <= ev.as_of
+        ),
+        contact AS (
+          SELECT x.subjid, max(x.dt) AS dt
+          FROM (
+            SELECT e.subjid, TRY_CAST(e.enroll_dt AS DATE) AS dt FROM out_raw_enroll e
+            UNION ALL SELECT c.subjid, TRY_CAST(c.cons_dt AS DATE) FROM out_raw_consents c
+            UNION ALL SELECT v.subjid, TRY_CAST(v.visit_dt AS DATE) FROM out_raw_visit v
+            UNION ALL SELECT r.subjid, TRY_CAST(r.rgmn_dt AS DATE) FROM out_raw_randomization r
+            UNION ALL SELECT l.subjid, TRY_CAST(l.lb_dt AS DATE) FROM out_raw_lb l
+            UNION ALL SELECT a.subjid, TRY_CAST(a.aest_dt AS DATE) FROM out_raw_ae a
+            UNION ALL SELECT a.subjid, TRY_CAST(a.aeen_dt AS DATE) FROM out_raw_ae a WHERE a.aeongo = 'N'
+            UNION ALL SELECT d.subjid, TRY_CAST(d.death_dt AS DATE) FROM out_raw_death d
+            UNION ALL SELECT o.subjid, TRY_CAST(o.rs_dt AS DATE) FROM out_raw_overallresponse o
+            UNION ALL SELECT t.subjid, TRY_CAST(t.cmst_dt AS DATE) FROM out_raw_anticancer t
+            UNION ALL SELECT p.subjid, TRY_CAST(p.pkdat AS DATE) FROM out_raw_pk p WHERE p.pkperf = 'Yes'
+          ) x
+          CROSS JOIN ev
+          WHERE x.dt <= ev.as_of
+          GROUP BY x.subjid
+        ),
+        fatal AS (
+          SELECT a.subjid, a.mdrpt_nsv, a.aerel, TRY_CAST(a.aest_dt AS DATE) AS st_dt,
+                 CASE WHEN a.aeongo = 'N' THEN TRY_CAST(a.aeen_dt AS DATE) END AS en_dt
+          FROM out_raw_ae a
+          WHERE CAST(a.aetoxgr AS VARCHAR) IN ('5', 'Grade 5')
+        ),
+        related_terms AS (
+          SELECT t.subjid, string_agg(t.mdrpt_nsv, ', ' ORDER BY t.first_dt, t.mdrpt_nsv) AS terms
+          FROM (
+            SELECT f.subjid, f.mdrpt_nsv, min(f.st_dt) AS first_dt
+            FROM fatal f
+            WHERE f.aerel = 'Y' AND f.mdrpt_nsv IS NOT NULL AND f.mdrpt_nsv <> ''
+            GROUP BY f.subjid, f.mdrpt_nsv
+          ) t
+          GROUP BY t.subjid
+        ),
+        f AS (
+          SELECT
+            b.*,
+            (SELECT max(c.compyn) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compyn,
+            (SELECT max(c.compreas) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compreas,
+            (SELECT max(TRY_CAST(c.compdt AS DATE)) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compdt,
+            (SELECT max(d.sdrgyn) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgyn,
+            (SELECT max(d.sdrgreas) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgreas,
+            (SELECT max(TRY_CAST(d.sdrgend_dt AS DATE)) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgend_dt,
+            (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c
+             WHERE c.subjid = b.subjid AND upper(c.constype) = 'WITHDRAWAL OF CONSENT'
+               AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _withdrawn_dt,
+            (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c
+             WHERE c.subjid = b.subjid AND upper(c.constype) <> 'WITHDRAWAL OF CONSENT'
+               AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _consent_dt,
+            (SELECT min(TRY_CAST(d.death_dt AS DATE)) FROM out_raw_death d
+             WHERE d.subjid = b.subjid AND TRY_CAST(d.death_dt AS DATE) <= b._as_of) AS _death_dt,
+            (SELECT min(d.deathcls) FROM out_raw_death d
+             WHERE d.subjid = b.subjid AND TRY_CAST(d.death_dt AS DATE) <= b._as_of) AS _deathcls,
+            (SELECT min(x.en_dt) FROM fatal x WHERE x.subjid = b.subjid AND x.en_dt <= b._as_of) AS _ae_death_dt,
+            EXISTS (SELECT 1 FROM fatal x WHERE x.subjid = b.subjid AND x.aerel = 'Y') AS _related_fatal,
+            (SELECT r.terms FROM related_terms r WHERE r.subjid = b.subjid) AS _terms,
+            EXISTS (SELECT 1 FROM out_raw_ae a WHERE a.subjid = b.subjid AND upper(a.aeser) = 'Y') AS _sae,
+            greatest(CAST(b.mincreated_dts AS DATE),
+                     (SELECT c.dt FROM contact c WHERE c.subjid = b.subjid),
+                     b.enrolldt, b.firstparticipantdate, b.firstdosedate) AS _last_contact_dt,
+            (SELECT count(*) FROM b b2
+             WHERE b2.studyid = b.studyid AND b2.subject_nsv = b.subject_nsv) AS _nsv_count,
+            b.enrollyn = 'Y' AS _enrolled,
+            b.enrollyn = 'Y' AND b.firstdosedate IS NOT NULL AS _dosed
+          FROM b
+        ),
+        d AS (
+          SELECT
+            f.*,
+            CASE WHEN NOT f._enrolled AND EXISTS (SELECT 1 FROM out_raw_enroll n
+                                                  WHERE n.subjid = f.subjid AND n.enrollyn = 'N') THEN 'Screen Failure'
+                 WHEN NOT f._enrolled THEN 'In Screening'
+                 WHEN f._withdrawn_dt IS NOT NULL THEN 'Withdrawal by Participant'
+                 WHEN f._death_dt IS NOT NULL THEN 'Death'
+                 WHEN f._compyn = 'Y' THEN 'Study Completion'
+                 WHEN upper(f._compreas) = 'DEATH' THEN 'Death'
+                 WHEN upper(f._compreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Participant'
+                 WHEN upper(f._compreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-Up'
+                 WHEN f._compyn IS NOT NULL THEN 'Study Discontinuation: Other'
+                 ELSE 'Ongoing' END AS _disposition,
+            CASE WHEN f._enrolled THEN CAST(f._as_of - f.enrolldt AS INTEGER) + 1 END AS _days_since_enrl,
+            CASE WHEN f._enrolled AND f._death_dt IS NOT NULL
+                 THEN CAST(f._death_dt - f.enrolldt AS INTEGER) + 1 END AS _death_days
+          FROM f
+        ),
+        e AS (
+          SELECT
+            d.*,
+            CASE WHEN d._disposition = 'Ongoing' THEN d._as_of
+                 ELSE least(d._as_of, coalesce(d._compdt, d._withdrawn_dt, d._death_dt, d._ae_death_dt, d._last_contact_dt))
+            END AS _study_end_dt
+          FROM d
         )
-        FROM raw_subj s
-        CROSS JOIN ev
-        WHERE s.entered_dt <= ev.as_of
+        SELECT e.* REPLACE (
+          e._disposition AS drv_study_disposition,
+          CASE WHEN e._enrolled THEN e.enrolldt END AS drv_enrollment_dt,
+          CASE WHEN e._dosed THEN 'Y' WHEN e._enrolled THEN 'N' END AS drv_ip_dosed,
+          CASE WHEN e._dosed THEN e.firstdosedate END AS drv_ip_first_dose_dt,
+          CASE WHEN e._dosed THEN CAST(e.firstdosedate - e.enrolldt AS INTEGER) + 1 END AS drv_enrl_first_dose_days,
+          CASE WHEN e._enrolled AND NOT e._dosed THEN e._days_since_enrl END AS drv_days_lapsed_since_enrl,
+          CASE WHEN NOT e._enrolled THEN NULL
+               WHEN e._dosed THEN 'Dosed'
+               WHEN e.nonstarter_confirmed AND e._compyn IS NOT NULL THEN 'Confirmed Non-Starter'
+               WHEN e._days_since_enrl > 30 THEN 'Potential Non-Starter outside window'
+               ELSE 'Potential Non-Starter within window' END AS drv_ip_nonstarter_status,
+          CASE WHEN NOT e._enrolled THEN NULL
+               WHEN e._dosed OR e.kit_assigned THEN 'Y' ELSE 'N' END AS drv_kit_assigned,
+          CASE WHEN e._dosed AND e._sdrgyn = 'N' THEN e._sdrgend_dt END AS drv_treatment_discontinuation_dt,
+          CASE WHEN NOT (e._dosed AND e._sdrgyn = 'N') THEN NULL
+               WHEN upper(e._sdrgreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Subject'
+               WHEN upper(e._sdrgreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-up'
+               WHEN upper(e._sdrgreas) = 'ADVERSE EVENT' THEN 'Adverse Event'
+               WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Adverse Event' THEN 'Adverse Event'
+               WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Progressive Disease' THEN 'Progressive Disease'
+               END AS drv_premature_discontinuation_reason,
+          CASE WHEN e._dosed AND e._sdrgyn = 'N'
+               THEN CAST(e._sdrgend_dt - e.enrolldt AS INTEGER) + 1 END AS drv_days_lapsed_enrl_discontinuation,
+          CASE WHEN e._dosed AND e._sdrgyn = 'Y' THEN 'Y'
+               WHEN e._dosed AND e._sdrgyn IS NOT NULL THEN 'N'
+               WHEN e._dosed AND (e._withdrawn_dt IS NOT NULL OR e._death_dt IS NOT NULL OR e._compyn = 'N')
+               THEN 'Potential No'
+               ELSE '' END AS drv_drg_completion,
+          e._death_days AS drv_days_lapsed_enrl_death,
+          CASE WHEN NOT e._enrolled THEN NULL
+               WHEN e._death_days BETWEEN 1 AND 30 THEN 'Premature Death (1-30 days)'
+               WHEN e._death_days BETWEEN 31 AND 90 THEN 'Premature Death (31-90 days)'
+               WHEN coalesce(e._death_days > 90, TRUE) AND e._days_since_enrl > 90 THEN 'Alive at 90 Days'
+               WHEN e._death_days IS NULL AND e._compyn IS NULL THEN 'Ongoing'
+               WHEN e._death_days IS NULL THEN 'Non-Death Study Completion <= 90 Days'
+               END AS drv_premature_death_status,
+          CASE WHEN e._enrolled AND e._death_dt IS NOT NULL AND e._related_fatal THEN 'Y' END AS drv_treatment_related_death,
+          CASE WHEN e._enrolled AND e._death_dt IS NOT NULL THEN e._terms END AS drv_ae_medra_coded_terms,
+          e._last_contact_dt AS drv_last_contact_dt,
+          e._withdrawn_dt AS drv_withdrawn_dt,
+          e._death_dt AS drv_death_dt,
+          e._ae_death_dt AS drv_ae_death_dt,
+          CASE WHEN e._enrolled
+               THEN greatest(1, CAST(e._study_end_dt - e.enrolldt AS INTEGER) + 1) END AS drv_time_on_study,
+          CASE WHEN e._dosed
+               THEN greatest(1, CAST(least(e._study_end_dt, coalesce(e._sdrgend_dt + 30, e._as_of))
+                                     - e.firstdosedate AS INTEGER) + 1) END AS drv_time_on_treatment,
+          CASE WHEN e._enrolled AND e._sae
+               THEN greatest(1, CAST(e._study_end_dt - coalesce(e._consent_dt, e.enrolldt) AS INTEGER) + 1)
+               END AS drv_sae_exposure_period,
+          CASE WHEN e._nsv_count > 1 AND e.subject_nsv <> '' THEN 'Duplicate screening ID' END AS rbqm_flags
+        )
+        FROM e

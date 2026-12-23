@@ -12,8 +12,8 @@
 #      mapping returns its table, and that the mapped row counts agree with
 #      the raw tables.
 #
-# It needs gsm.mapping 1.1.6 (and its dependency gsm.core) installed
-# locally. Neither is on CRAN, so this is not run in CI and the package's
+# It needs gsm.mapping from its dev branch, version 1.3.0.9000 (written
+# against commit 60ed676), and its dependency gsm.core, installed locally. Neither is on CRAN, so this is not run in CI and the package's
 # tests do not use them. The Consents mapping calls gsm.endpoints; when that
 # is not installed the Consents mapping is reported as skipped.
 #
@@ -32,12 +32,14 @@ suppressMessages({
   }
 })
 
+mapping_version <- "1.3.0.9000"
 if (!requireNamespace("gsm.mapping", quietly = TRUE)) {
-  cat("gsm.mapping is not installed; this check needs gsm.mapping 1.1.6.\n")
+  cat("gsm.mapping is not installed; this check needs gsm.mapping", mapping_version,
+      "(its dev branch).\n")
   quit(status = 1)
 }
-if (utils::packageVersion("gsm.mapping") != "1.1.6") {
-  cat("This check is written for gsm.mapping 1.1.6; installed:",
+if (utils::packageVersion("gsm.mapping") != mapping_version) {
+  cat("This check is written for gsm.mapping", mapping_version, "(its dev branch); installed:",
       as.character(utils::packageVersion("gsm.mapping")), "\n")
   quit(status = 1)
 }
@@ -54,15 +56,20 @@ check <- function(ok, label) {
   invisible(ok)
 }
 
-# The raw domains read by the mapping workflows of gsm.mapping 1.1.6.
+# The raw domains read by the mapping workflows of gsm.mapping's dev branch
+# (the same list as gsm_raw_domains in tests/testthat/test-gsm-shape.R).
 gsm_raw_domains <- c(
-  "Raw_AE", "Raw_AntiCancer", "Raw_Baseline", "Raw_Consents", "Raw_DATACHG",
+  "Raw_AE", "Raw_AntiCancer", "Raw_Baseline", "Raw_BURDEN", "Raw_Consents", "Raw_DATACHG",
   "Raw_DATAENT", "Raw_Death", "Raw_ENROLL", "Raw_IE", "Raw_LB",
   "Raw_OverallResponse", "Raw_PD", "Raw_PK", "Raw_QUERY", "Raw_Randomization",
-  "Raw_SDRGCOMP", "Raw_SITE", "Raw_STUDCOMP", "Raw_STUDY", "Raw_SUBJ", "Raw_VISIT"
+  "Raw_SDRGCOMP", "Raw_SDRWORKLOAD", "Raw_SITE", "Raw_STUDCOMP", "Raw_STUDY", "Raw_SUBJ",
+  "Raw_VISIT", "Raw_VS"
 )
 
 all_wfs <- workr::MakeWorkflowList(strPath = "workflow/1_mappings", strPackage = "gsm.mapping")
+# The parameters of the Death mapping's complete_death step.
+death_params <- Filter(function(st) identical(st$name, "gsm.mapping::complete_death"),
+                       all_wfs$Death$steps)[[1]]$params
 
 # 1. The kept column lists ---------------------------------------------------
 
@@ -72,8 +79,10 @@ fixture <- utils::read.csv(file.path("tests", "testthat", "fixtures", "gsm_raw_c
 )
 spec <- gsm.mapping::CombineSpecs(all_wfs)
 read <- grep("^Raw_", names(spec), value = TRUE)
-check(setequal(read, gsm_raw_domains), "the mappings read exactly the 21 listed raw domains")
-check(setequal(unique(fixture$domain), gsm_raw_domains), "the kept list covers the same 21 domains")
+check(setequal(read, gsm_raw_domains),
+      paste("the mappings read exactly the", length(gsm_raw_domains), "listed raw domains"))
+check(setequal(unique(fixture$domain), gsm_raw_domains),
+      paste("the kept list covers the same", length(gsm_raw_domains), "domains"))
 for (dom in sort(unique(fixture$domain))) {
   cols <- spec[[dom]]
   if (!check(!is.null(cols), paste(dom, "is in the mapping specifications"))) next
@@ -136,8 +145,14 @@ map_case <- function(label, params, seed, as_of = NULL) {
   enrolled <- snap$Raw_SUBJ$subjid[snap$Raw_SUBJ$enrollyn == "Y"]
   check(nrow(mapped$Mapped_SUBJ) == length(enrolled), "Mapped_SUBJ has one row per enrolled participant")
   for (d in c("AE", "VISIT", "LB", "PK", "OverallResponse", "PD", "Baseline", "DATACHG", "QUERY",
-              "Randomization", "STUDCOMP", "SDRGCOMP")) {
+              "Randomization", "STUDCOMP", "SDRGCOMP", "VS")) {
     same_rows(paste0("Mapped_", d), paste0("Raw_", d))
+  }
+  # The site tables of the dev branch keep one row per site, with NA for a
+  # site that has no row on file.
+  for (m in c("Mapped_BURDEN", "Mapped_SDRWORKLOAD")) {
+    check(nrow(mapped[[m]]) == nrow(snap$Raw_SITE),
+          paste0(m, " has one row per site (", nrow(mapped[[m]]), ", ", nrow(snap$Raw_SITE), ")"))
   }
   check(nrow(mapped$Mapped_AntiCancer) == length(unique(snap$Raw_AntiCancer$subjid)),
         "Mapped_AntiCancer has one row per participant with anticancer therapy")
@@ -162,11 +177,15 @@ map_case <- function(label, params, seed, as_of = NULL) {
   }
   check(all(mapped$Mapped_PD$subjid %in% enrolled), "Mapped_PD: every row is an enrolled participant")
   # Mapped_Death has a row for each participant who died or had a first
-  # progression (overall response PD).
+  # progression: an overall response equal to the Death mapping's
+  # chrPDResponse. (In gsm.mapping's dev branch that is 'Progressive
+  # Disease', which neither gsm.datasim nor sim.data writes, as both write
+  # 'PD'; so there it holds the deaths only.)
   d <- mapped$Mapped_Death
   dead <- d[d$death %in% TRUE, , drop = FALSE]
   or <- snap$Raw_OverallResponse
-  pd_subj <- unique(or$subjid[or$ovrlresp %in% "PD" & !is.na(or$rs_dt)])
+  pd_value <- death_params$chrPDResponse %||% "PD"
+  pd_subj <- unique(or$subjid[or$ovrlresp %in% pd_value & !is.na(or$rs_dt)])
   check(nrow(dead) == nrow(snap$Raw_Death),
         paste0("Mapped_Death has one death row per Raw_Death row (", nrow(dead), ", ", nrow(snap$Raw_Death), ")"))
   check(nrow(d) == length(union(dead$subjid, pd_subj)),

@@ -9,7 +9,8 @@ meta:
     and related to long-term follow-up 10%. Without one, the cause is never
     the disease: adverse event 55%, not related to disease 25%, related to
     long-term follow-up 20%. Responses are written before deaths, so the
-    participant's are all in raw_overallresponse. The record is entered no
+    participant's are all in raw_overallresponse (whose rs_dt is text
+    YYYY-MM-DD, read here as a date). The record is entered no
     earlier than the end of study record (raw_studcomp) it belongs to.
   Reads: [ev, raw_overallresponse, raw_studcomp]
   Appends: [raw_death]
@@ -34,7 +35,7 @@ steps:
           ev.event_dt AS death_dt,
           CASE WHEN NOT EXISTS (
                       SELECT 1 FROM raw_overallresponse r
-                      WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND r.rs_dt <= ev.event_dt)
+                      WHERE r.subjid = ev.subjid AND r.ovrlresp = 'PD' AND CAST(r.rs_dt AS DATE) <= ev.event_dt)
                  THEN CASE WHEN u(ev.event_id, 'cause') < 0.55 THEN 'Adverse Event'
                            WHEN u(ev.event_id, 'cause') < 0.80 THEN 'Not related to disease'
                            ELSE 'Related to long-term follow-up and not related to study drug' END

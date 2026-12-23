@@ -2,17 +2,25 @@ meta:
   Type: reference
   ID: pk_samples
   Description: >-
-    Pharmacokinetic samples and the visits they are taken at (each such
-    visit also lists the PK form in visit_forms).
+    Pharmacokinetic samples of cycle 1 and the visit whose folder they are
+    filed under (that visit also lists the PK form in visit_forms). pk_day is
+    the day of the cycle the sample is taken, counted from 1 on the visit's
+    day (the day of first dose for VISIT 1); pk_time is the nominal time of
+    the sample. Three samples are taken on day 1, one each on days 2, 4, 8
+    and 15.
 table:
   name: pk_samples
   columns:
     - {name: pk_n, type: INTEGER}
     - {name: pk_visit, type: VARCHAR}
+    - {name: pk_day, type: INTEGER}
     - {name: pktpt, type: VARCHAR}
+    - {name: pk_time, type: VARCHAR}
 rows:
-  - [1, VISIT 1, Cycle 1 Day 1 Pre-dose]
-  - [2, VISIT 1, Cycle 1 Day 1 1 Hour Post-dose]
-  - [3, VISIT 1, Cycle 1 Day 1 4 Hours Post-dose]
-  - [4, VISIT 2, Cycle 2 Day 1 Pre-dose]
-  - [5, VISIT 3, Cycle 3 Day 1 Pre-dose]
+  - [1, VISIT 1, 1, Cycle 1 Day 1, Pre-dose]
+  - [2, VISIT 1, 1, Cycle 1 Day 1, 1 Hour Post-dose]
+  - [3, VISIT 1, 1, Cycle 1 Day 1, 4 Hours Post-dose]
+  - [4, VISIT 1, 2, Cycle 1 Day 2, 24 Hours Post-dose]
+  - [5, VISIT 1, 4, Cycle 1 Day 4, 72 Hours Post-dose]
+  - [6, VISIT 1, 8, Cycle 1 Day 8, 168 Hours Post-dose]
+  - [7, VISIT 1, 15, Cycle 1 Day 15, 336 Hours Post-dose]

@@ -71,7 +71,7 @@ ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = 
 #' @examples
 #' ev <- data.frame(
 #'   event_id = "p1/ae:1", subjid = "S0001",
-#'   event_dt = as.Date("2024-02-01"), entry_lag = 3L, ae_term_n = 2L,
+#'   event_dt = as.Date("2024-02-01"), entry_lag = 3L, sae_entry_lag = 1L, ae_term_n = 2L,
 #'   first_dose_dt = as.Date("2024-01-15"), end_dt = as.Date("2024-12-31"),
 #'   end_reason = "completed"
 #' )

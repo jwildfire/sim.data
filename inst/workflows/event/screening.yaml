@@ -4,10 +4,12 @@ meta:
   Description: >-
     Screening of one participant, enrolled or not. Every criterion in
     ie_criteria is assessed on the screening day, each its own event, with
-    results that match the enrollment decision: a screen failure fails the
-    criterion ie_failed_n and each other one with chance 0.1; an enrolled
-    participant meets every criterion except ie_failed_n, which is set for
-    the share ie_violation_rate of them. A baseline scan is done within 2
+    results that match the enrollment decision: a screen failure for a
+    failed eligibility criterion fails the criterion ie_failed_n and each
+    other one with chance 0.1; a screen failure for another reason (no
+    ie_failed_n) and an enrolled participant meet every criterion except
+    ie_failed_n, which is set for the share ie_violation_rate of enrolled
+    participants. A baseline scan is done within 2
     days of the screening day, and no later than enrollment.
   Reads: [ev, ie_criteria]
   Appends: []
@@ -24,7 +26,7 @@ steps:
         event_dt: ev.screen_dt
         ie_met: >-
           CASE WHEN ev.crit_n = ev.ie_failed_n THEN false
-               WHEN ev.enrolled THEN true
+               WHEN ev.enrolled OR ev.ie_failed_n IS NULL THEN true
                ELSE u(ev.event_id, 'also_failed') >= 0.1 END
         entry_lag: >-
           CAST(floor(u(ev.parent_id, 'ie_entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)

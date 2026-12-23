@@ -1,5 +1,141 @@
 # sim.data (development version)
 
+## Breaking changes
+
+For anyone who reads snapshots or `site/data/prebuilt.json` from 0.2.0. The
+same seed gives different rows in the tables named here.
+
+Columns gone from snapshots (still in `ds_table()`):
+
+- Raw_STUDCOMP `compdt`.
+- Raw_SDRGCOMP `sdrgreas` and `sdrgend_dt`; `phase` now holds the end date.
+- Raw_LB `lbresu`, `lbnrlo` and `lbnrhi`.
+- Raw_QUERY `form`, `query_seq`, `answered_dt` and `closed_dt`.
+
+Renamed:
+
+- Raw_LB `lbresn` is now `rptresn`.
+
+Order:
+
+- Many tables have their columns in a new order. Read columns by name.
+
+Different types or values:
+
+- Raw_VISIT `visit_dt`, Raw_OverallResponse `rs_dt` and Raw_PK `pkdat`: text as
+  YYYY-MM-DD in R, not dates. In `prebuilt.json` they look the same as before.
+- Raw_SDRGCOMP `phase`: the date treatment ended, not the text 'Treatment'.
+- Raw_AE `aeen_dt`: never blank. Use `aeongo` to find ongoing events.
+- Raw_AE `aetoxgr`: a fatal event is grade 4, not 5, until the day of death.
+- Raw_AE `entered_dt`: most serious events are entered within a day of onset.
+- Raw_Randomization `status`: 'Active', not 'Randomized'.
+- Raw_SITE `site_status`: can be blank.
+- Raw_DATAENT and Raw_DATACHG `form`: codes form1 to form8, not form names.
+- Raw_DATAENT, Raw_DATACHG and Raw_QUERY `visnam`: a visit name for adverse
+  event forms, not 'Adverse Events'.
+- Raw_IE `ietestcd`: codes incl1 to incl10 and excl1 to excl10; 20 rows per
+  participant, not 10.
+- Raw_IE results: a screen failure can meet every criterion. Its reason is then
+  in Raw_ENROLL `sfreas`.
+- Raw_LB `battrnam` and `lbtstnam`: two batteries and 30 tests, not 34;
+  `toxgrg_nsv` is blank for seven tests.
+- Raw_PK `pktpt` and `foldername`: seven cycle 1 samples, all under VISIT 1.
+- Raw_PD `description`: one fixed text for every deviation; `crocategory` can
+  be 'Stratification error'.
+
+## Raw tables follow gsm.datasim's schema
+
+The raw tables now have the column names, order, types and coded values of
+the raw tables gsm.datasim writes (its dev branch, 2.2.0.9000 at commit
+284398e): 9 known differences remain. Rows still come from sim.data's one
+timeline. README's "Differences from gsm.datasim" describes each table.
+Raw_Randomization keeps `arm`, the treatment arm: it is sim.data's own extra
+column, after gsm.datasim's columns.
+
+New tables, each with its own workflow called by `site`:
+
+- Raw_BURDEN: the number of protocols each site's investigator runs, one row
+  per site. New parameter `burden_missing_rate` (default 0.08), the share of
+  sites with no row.
+- Raw_SDRWORKLOAD: each site's visits waiting for source data review and its
+  next interim monitoring visit, worked out for the snapshot date by the new
+  workflow `snapshot_sdrworkload`. New parameter `sdr_missing_rate` (default
+  0.08).
+
+New columns:
+
+- Raw_SUBJ: the 23 derived `drv_` columns and `rbqm_flags`, worked out for the
+  snapshot date from the other tables of the same snapshot.
+- Raw_AE: `aeout`, `aereldrv`, `aesdth` and `drv_sae_late_flag`.
+- Raw_ENROLL: `sfreas`, the screen failure reason. Half of the screen failures
+  fail an eligibility criterion and have a blank reason; the rest meet every
+  criterion in Raw_IE.
+
+Changed values and rows:
+
+- Raw_LB: 30 tests in two batteries (was 34; the coagulation and urinalysis
+  tests are gone), a blank toxicity grade for the seven tests with no grading
+  scale, and a panel at the Follow-up visit.
+- Raw_PK: the cycle 1 schedule, seven samples on Days 1, 2, 4, 8 and 15, all
+  filed under VISIT 1 (was five samples over three visits).
+- Raw_PD: a new category, Stratification error, for some enrolled
+  participants; `description` is gsm.datasim's one value, and the deviation's
+  own term is the internal column `deviation_term`.
+- Raw_AE: a serious event is entered 0 or 1 days after onset at most sites;
+  four sites in ten enter some late. About 15 to 20% of serious events are
+  late.
+- Raw_DATAENT and Raw_DATACHG: `form` holds the codes form1 to form8, from the
+  new reference table `form_codes`; the form itself is the internal column
+  `form_domain`.
+- Adverse event forms in Raw_DATAENT, Raw_DATACHG and Raw_QUERY are filed under
+  the participant's latest visit on or before onset, not 'Adverse Events'.
+- Raw_SITE: `site_status` is blank for sites with no status on file. New
+  parameter `site_status_missing_rate` (default 0.08).
+
+Fixed:
+
+- Site ids past 999 sites and participant ids past 9,999 participants keep
+  every digit; before, two sites or participants could share one id.
+- Raw_STUDY `est_lpfv` is never after the study end when `enroll_months` is
+  longer than `months`.
+
+Checks:
+
+- `tests/testthat/test-gsm-schema.R` and the local tool
+  `tools/gsm-schema-check.R` compare the default study over seeds 1 to 20 with
+  `tests/testthat/fixtures/gsm_datasim_schema.json` (schema facts only, no data
+  rows; made by the local tool `tools/gsm-schema-build.R`). The test fails on
+  any difference that is not in
+  `tests/testthat/fixtures/gsm_schema_known_differences.txt`, and on a listed
+  one that is gone. Raw_ConMeds and Raw_Randomization `arm` are declared as
+  sim.data's own; any other extra table or column fails.
+- The 9 known differences, eight of them coded value sets:
+  - Raw_OverallResponse `foldername` holds the response visit; gsm.datasim
+    writes 'final response' in every row.
+  - Raw_PK `foldername` is VISIT 1 for every sample; gsm.datasim files samples
+    under all eight visits.
+  - Raw_STUDCOMP `compreas` has 'Study Terminated by Sponsor' and no 'Physician
+    Decision'.
+  - Raw_SUBJ `drv_premature_discontinuation_reason` lacks the reasons that need
+    treatment to stop while the participant stays on study, which sim.data does
+    not model.
+  - Raw_SUBJ `drv_ae_medra_coded_terms` holds the terms of sim.data's own fatal
+    related adverse events.
+  - Raw_SUBJ `drv_drg_completion` has no 'Potential No' in the snapshots
+    compared.
+  - Raw_SUBJ `drv_premature_death_status` also has 'Premature Death (31-90
+    days)'.
+  - Raw_SUBJ `drv_study_disposition` also has 'In Screening', for a participant
+    whose enrollment decision is not in yet.
+  - Raw_STUDCOMP `compyn` is never blank; gsm.datasim leaves some blank.
+- The comparison looks at every snapshot, writes every differing value out,
+  and lists the columns whose values it does not compare, with the reason.
+- The kept column list (`tests/testthat/fixtures/gsm_raw_columns.csv`) and
+  `tools/gsm-mapping-check.R` follow gsm.mapping's dev branch (1.3.0.9000,
+  commit 60ed676): 24 raw tables.
+
+## Site
+
 - The homepage shows the workflow tree: every workflow, call and raw table
   of one study, drawn in the browser from the package's own workflow graph
   (`site/data/graph.json`), so it stays current with the workflow files. A

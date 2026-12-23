@@ -8,15 +8,30 @@ meta:
     A participant's fate is drawn here: death (death_rate), leaving early
     (dropout_rate) or completing. A third of those leaving early never start
     treatment (nonstarters) and leave within 28 days of enrollment, so
-    nonstarters count inside dropout_rate.
+    nonstarters count inside dropout_rate. A share burden_missing_rate of
+    sites has no active-protocol count on file (no Raw_BURDEN row), and a
+    share sdr_missing_rate has no source data review workload on file (no
+    Raw_SDRWORKLOAD row).
   Reads: [ev]
   Appends: []
-  Calls: [raw_site, participant]
+  Calls: [raw_site, raw_burden, raw_sdrworkload, participant]
 steps:
   - name: sim.data::Call
     output: site_record
     params:
       workflow: raw_site
+  - name: sim.data::Call
+    output: protocol_burden
+    params:
+      workflow: raw_burden
+      as: burden
+      where: "u(ev.event_id, 'burden_on_file') >= ev.burden_missing_rate"
+  - name: sim.data::Call
+    output: review_workload
+    params:
+      workflow: raw_sdrworkload
+      as: sdr_workload
+      where: "u(ev.event_id, 'sdr_on_file') >= ev.sdr_missing_rate"
   - name: sim.data::Call
     output: participants
     params:
@@ -25,7 +40,7 @@ steps:
       repeat: ev.n_participants
       where: "u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num"
       with:
-        subjid: "'S' || lpad(CAST(ev.rep AS VARCHAR), 4, '0')"
+        subjid: "'S' || printf('%04d', ev.rep)"
         event_dt: >-
           ev.site_active_dt + u_int(ev.event_id, 'screen_day', 0,
             greatest(0, CAST(ev.enroll_end_dt - 35 - ev.site_active_dt AS INTEGER)))

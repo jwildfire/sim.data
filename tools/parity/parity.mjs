@@ -71,6 +71,7 @@ const CASES = [
     params: {
       study_id: "A'B|C", n_participants: 80, n_sites: 5, query_rate: 0.6, ie_violation_rate: 0.3,
       pd_rate: 0.9, consent_withdrawal_share: 0.8, anticancer_prob: 1, dropout_rate: 0.4, months: 10,
+      burden_missing_rate: 0.5, sdr_missing_rate: 0.5, site_status_missing_rate: 0.5,
     },
     as_of: ["2024-05-31", "2024-10-31", "2025-03-01"],
   },

@@ -19,9 +19,10 @@ meta:
   Calls: [raw_subj, screening, enrollment, visit_schedule, adverse_events, deviations, anticancer, treatment_end, study_end]
 steps:
   # ie_failed_n is the eligibility criterion this participant fails: one for
-  # every screen failure, and for the share ie_violation_rate of enrolled
-  # participants; NULL otherwise. The deviations Call below repeats the same
-  # draws on the same id, so both see the same criterion.
+  # every screen failure with no other reason (sfreas blank), and for the
+  # share ie_violation_rate of enrolled participants; NULL otherwise. The
+  # deviations Call below repeats the same draws on the same id, so both see
+  # the same criterion.
   - name: sim.data::Call
     output: screening_record
     params:
@@ -29,7 +30,8 @@ steps:
       with:
         event_dt: ev.screen_dt
         ie_failed_n: >-
-          CASE WHEN NOT ev.enrolled OR u(ev.event_id, 'ie_violation') < ev.ie_violation_rate
+          CASE WHEN (NOT ev.enrolled AND ev.sfreas IS NULL)
+                    OR (ev.enrolled AND u(ev.event_id, 'ie_violation') < ev.ie_violation_rate)
                THEN u_int(ev.event_id, 'ie_failed_criterion', 1, (SELECT count(*) FROM ie_criteria)) END
   - name: sim.data::Call
     output: enrollment_decision
@@ -54,7 +56,8 @@ steps:
       where: ev.enrolled
       with:
         ie_failed_n: >-
-          CASE WHEN NOT ev.enrolled OR u(ev.event_id, 'ie_violation') < ev.ie_violation_rate
+          CASE WHEN (NOT ev.enrolled AND ev.sfreas IS NULL)
+                    OR (ev.enrolled AND u(ev.event_id, 'ie_violation') < ev.ie_violation_rate)
                THEN u_int(ev.event_id, 'ie_failed_criterion', 1, (SELECT count(*) FROM ie_criteria)) END
   - name: sim.data::Call
     output: new_anticancer_therapy

@@ -5,7 +5,9 @@ meta:
     One data query (Raw_QUERY), entered the day it is opened (by the study
     end). It is answered answer_days later and closed close_days after that;
     like an adverse event's end, these may fall after the study end. The
-    stored status and age are final; a snapshot works them out for its date.
+    stored status and age are final; a snapshot works them out for its date
+    from the answer and close dates, which are internal columns (in
+    ds_table(), not in snapshots).
   Reads: [ev]
   Appends: [raw_query]
   Calls: []
@@ -14,15 +16,15 @@ table:
   gsm: Raw_QUERY
   columns:
     - {name: studyid, type: VARCHAR}
-    - {name: subjectname, type: VARCHAR, gsm: subject_nsv}
-    - {name: visnam, type: VARCHAR}
-    - {name: form, type: VARCHAR}
-    - {name: query_seq, type: INTEGER, description: 1 for the first query on a form, 2 and 3 for re-queries.}
     - {name: querystatus, type: VARCHAR, description: "Open, Answered or Closed on the snapshot date."}
     - {name: queryage, type: INTEGER, description: Days from opening to closing, or to the snapshot date while not closed.}
     - {name: created, type: DATE}
-    - {name: answered_dt, type: DATE, description: Blank in a snapshot dated before the answer.}
-    - {name: closed_dt, type: DATE, description: Blank in a snapshot dated before the close.}
+    - {name: subjectname, type: VARCHAR, gsm: subject_nsv}
+    - {name: visnam, type: VARCHAR, description: The visit of the queried form; for an adverse event form, the visit the event began after.}
+    - {name: form, type: VARCHAR, internal: true, description: The queried form (kept for checks; not a gsm.datasim column).}
+    - {name: query_seq, type: INTEGER, internal: true, description: "1 for the first query on a form, 2 and 3 for re-queries (kept for checks; not a gsm.datasim column)."}
+    - {name: answered_dt, type: DATE, internal: true, description: The day the site answers (kept for status and age; not a gsm.datasim column).}
+    - {name: closed_dt, type: DATE, internal: true, description: The day the query is closed (kept for status and age; not a gsm.datasim column).}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -30,10 +32,10 @@ steps:
       sql: |
         INSERT INTO raw_query BY NAME
         SELECT
-          q.studyid, q.subjectname, q.visnam, q.form, q.query_seq,
+          q.studyid,
           'Closed' AS querystatus,
           CAST(q.closed_dt - q.created AS INTEGER) AS queryage,
-          q.created, q.answered_dt, q.closed_dt, q.event_id, q.created AS entered_dt
+          q.created, q.subjectname, q.visnam, q.form, q.query_seq, q.answered_dt, q.closed_dt, q.event_id, q.created AS entered_dt
         FROM (
           SELECT
             ev.study_id AS studyid,

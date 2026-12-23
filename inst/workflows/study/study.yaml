@@ -26,6 +26,9 @@ meta:
     pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
     consent_withdrawal_share: {type: number, default: 0.4, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
     anticancer_prob: {type: number, default: 0.5, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
+    burden_missing_rate: {type: number, default: 0.08, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
+    sdr_missing_rate: {type: number, default: 0.08, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
+    site_status_missing_rate: {type: number, default: 0.08, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
 steps:
   - name: sim.data::Call
     output: study_record
@@ -39,7 +42,7 @@ steps:
       repeat: ev.n_sites
       with:
         site_num: ev.rep
-        invid: "'0X' || lpad(CAST(ev.rep AS VARCHAR), 3, '0')"
+        invid: "'0X' || printf('%03d', ev.rep)"
         geo_n: "u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography))"
         country: >-
           (SELECT g.country FROM geography g
@@ -47,5 +50,10 @@ steps:
         site_active_dt: "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))"
         event_dt: "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))"
         site_lag_factor: "0.5 + 1.5 * u(ev.event_id, 'lag_factor')"
+        # Most sites report serious adverse events on time; four in ten tend
+        # to report some late, each with its own chance from 0.2 to 0.7.
+        sae_late_prob: >-
+          CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0
+               ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END
         study_end_dt: "CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1"
         enroll_end_dt: "CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1"

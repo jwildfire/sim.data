@@ -3,7 +3,8 @@ meta:
   ID: ie_criteria
   Description: >-
     The inclusion and exclusion criteria assessed at screening; every
-    screened participant is assessed on every row.
+    screened participant is assessed on every row. The codes incl1 to incl10
+    and excl1 to excl10 are those gsm.datasim writes.
 table:
   name: ie_criteria
   columns:
@@ -12,13 +13,23 @@ table:
     - {name: ietest, type: VARCHAR}
     - {name: iecat, type: VARCHAR}
 rows:
-  - [1, INCL01, Age 18 to 55 years at screening, Inclusion]
-  - [2, INCL02, Signed informed consent before any study procedure, Inclusion]
-  - [3, INCL03, Confirmed diagnosis of the condition under study, Inclusion]
-  - [4, INCL04, Adequate organ function at screening, Inclusion]
-  - [5, INCL05, Agrees to use effective contraception, Inclusion]
-  - [6, EXCL01, Prior treatment with a drug of the same class, Exclusion]
-  - [7, EXCL02, Another interventional study within the last 30 days, Exclusion]
-  - [8, EXCL03, Active uncontrolled infection, Exclusion]
-  - [9, EXCL04, Pregnant or breastfeeding, Exclusion]
-  - [10, EXCL05, Known allergy to the study drug or its ingredients, Exclusion]
+  - [1, incl1, Age 18 years or older at screening, Inclusion]
+  - [2, incl2, Signed informed consent before any study procedure, Inclusion]
+  - [3, incl3, Confirmed diagnosis of the condition under study, Inclusion]
+  - [4, incl4, Measurable disease at baseline, Inclusion]
+  - [5, incl5, Performance status 0 or 1, Inclusion]
+  - [6, incl6, Adequate bone marrow function at screening, Inclusion]
+  - [7, incl7, Adequate liver function at screening, Inclusion]
+  - [8, incl8, Adequate kidney function at screening, Inclusion]
+  - [9, incl9, Life expectancy of at least 3 months, Inclusion]
+  - [10, incl10, Agrees to use effective contraception, Inclusion]
+  - [11, excl1, Prior treatment with a drug of the same class, Exclusion]
+  - [12, excl2, Another interventional study within the last 30 days, Exclusion]
+  - [13, excl3, Active uncontrolled infection, Exclusion]
+  - [14, excl4, Pregnant or breastfeeding, Exclusion]
+  - [15, excl5, Known allergy to the study drug or its ingredients, Exclusion]
+  - [16, excl6, Major surgery within the last 4 weeks, Exclusion]
+  - [17, excl7, Untreated or symptomatic brain metastases, Exclusion]
+  - [18, excl8, Significant heart disease within the last 6 months, Exclusion]
+  - [19, excl9, Another active cancer within the last 3 years, Exclusion]
+  - [20, excl10, "Known HIV, hepatitis B or hepatitis C infection that is not controlled", Exclusion]

@@ -4,7 +4,8 @@ meta:
   Description: >-
     The site record (Raw_SITE), entered on the day the site is activated.
     The stored status is the final one (Closed); a snapshot shows Active up
-    to the study end.
+    to the study end. A share site_status_missing_rate of sites has no
+    status on file: their status is blank ('') in every snapshot.
   Reads: [ev, geography]
   Appends: [raw_site]
   Calls: []
@@ -16,7 +17,7 @@ table:
     - {name: pi_number, type: VARCHAR, gsm: invid}
     - {name: pi_first_name, type: VARCHAR, gsm: InvestigatorFirstName}
     - {name: pi_last_name, type: VARCHAR, gsm: InvestigatorLastName}
-    - {name: site_status, type: VARCHAR, description: Active up to the study end and Closed after it; recomputed by the snapshot for its date.}
+    - {name: site_status, type: VARCHAR, description: "Active up to the study end and Closed after it, recomputed by the snapshot for its date; blank ('') for a site with no status on file."}
     - {name: site_active_dt, type: DATE}
     - {name: city, type: VARCHAR, gsm: City}
     - {name: state, type: VARCHAR, gsm: State}
@@ -34,7 +35,8 @@ steps:
             WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,
           CASE u_int(ev.event_id, 'pi_last_name', 1, 3)
             WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,
-          'Closed' AS site_status,
+          CASE WHEN u(ev.event_id, 'site_status_on_file') < ev.site_status_missing_rate
+               THEN '' ELSE 'Closed' END AS site_status,
           ev.site_active_dt,
           g.city,
           g.state,

@@ -70,6 +70,17 @@ subjid_of <- function(w, t) {
 
 raw_tables <- names(subject_col)
 
+# A date column as a Date: a timestamp's day, or a text date YYYY-MM-DD (as
+# gsm.datasim writes some dates, Raw_PK pkdat). Other columns as they are.
+as_date_col <- function(v) {
+  if (inherits(v, "POSIXct")) return(as.Date(v))
+  if (is.character(v) && any(!is.na(v)) &&
+      all(is.na(v) | grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", v))) {
+    return(as.Date(v, format = "%Y-%m-%d"))
+  }
+  v
+}
+
 test_that("every table names known participants and sites", {
   for (nm in names(whole)) {
     w <- whole[[nm]]
@@ -91,7 +102,7 @@ test_that("every row is an event in the log, and every event's parent is too", {
     expect_equal(anyDuplicated(log$event_id), 0, info = nm)
     expect_true(all(is.na(log$parent_id) == (log$event_id == "study")), info = nm)
     expect_true(all(log$parent_id[!is.na(log$parent_id)] %in% log$event_id), info = nm)
-    for (t in c(raw_tables, "raw_site", "raw_study")) {
+    for (t in c(raw_tables, "raw_site", "raw_burden", "raw_sdrworkload", "raw_study")) {
       x <- w[[t]]
       expect_false(anyNA(x$event_id), info = paste(nm, t))
       expect_true(all(x$event_id %in% log$event_id), info = paste(nm, t))
@@ -103,15 +114,14 @@ test_that("rows are entered on or after their event, and none is dated before th
   for (nm in names(whole)) {
     w <- whole[[nm]]
     log <- w$event_log
-    for (t in c(raw_tables, "raw_site", "raw_study")) {
+    for (t in c(raw_tables, "raw_site", "raw_burden", "raw_sdrworkload", "raw_study")) {
       x <- w[[t]]
       dt <- log$event_dt[match(x$event_id, log$event_id)]
       expect_false(anyNA(x$entered_dt), info = paste(nm, t))
       expect_true(all(x$entered_dt >= dt), info = paste(nm, t))
       expect_true(all(dt >= w$.start), info = paste(nm, t))
       for (col in names(x)) {
-        v <- x[[col]]
-        if (inherits(v, "POSIXct")) v <- as.Date(v)
+        v <- as_date_col(x[[col]])
         if (!inherits(v, "Date")) next
         expect_true(all(v[!is.na(v)] >= w$.start), info = paste(nm, t, col))
       }
@@ -133,8 +143,8 @@ test_that("nothing happens after a participant's last day", {
       end <- subj$end_dt[match(subjid_of(w, t), subj$subjid)]
       col <- activity_col[[t]]
       if (!is.null(col)) {
-        v <- x[[col]]
-        if (inherits(v, "POSIXct")) v <- as.Date(v)
+        v <- as_date_col(x[[col]])
+        expect_true(inherits(v, "Date"), info = paste(nm, t, col))
         expect_true(all(v <= end), info = paste(nm, t, col))
       }
       if (!t %in% entry_tables) {
@@ -179,16 +189,16 @@ test_that("visit forms are entered, changed and queried like the adverse event f
   for (nm in names(whole)) {
     w <- whole[[nm]]
     de <- w$raw_dataent
-    visit_forms <- setdiff(unique(de$form), "AE")
+    visit_forms <- setdiff(unique(de$form_domain), "AE")
     expect_true(all(c("VISIT", "VS", "LB") %in% visit_forms), info = nm)
     # Every entered form, visit form or not, has its data change rows.
     parent <- sub("/[^/]+$", "", w$raw_datachg$event_id)
     expect_true(all(de$event_id %in% parent), info = nm)
-    expect_true(any(w$raw_datachg$form %in% visit_forms), info = nm)
+    expect_true(any(w$raw_datachg$form_domain %in% visit_forms), info = nm)
     expect_true(any(w$raw_query$form %in% visit_forms), info = nm)
     expect_true(any(w$raw_query$form == "AE"), info = nm)
     # Each visit record has its VISIT form, entered the same day as the row.
-    key_de <- paste(de$subjectname, de$visnam, de$form, de$entered_dt)
+    key_de <- paste(de$subjectname, de$visnam, de$form_domain, de$entered_dt)
     v <- w$raw_visit
     nsv <- w$raw_subj$subject_nsv[match(v$subjid, w$raw_subj$subjid)]
     expect_true(all(paste(nsv, v$foldername, "VISIT", v$entered_dt) %in% key_de), info = nm)
@@ -249,7 +259,7 @@ test_that("an earlier snapshot is part of a later one, and the study-end snapsho
       }
     }
     at_end <- snaps[[length(snaps)]]
-    for (t in c(raw_tables, "raw_site", "raw_study")) {
+    for (t in c(raw_tables, "raw_site", "raw_burden", "raw_sdrworkload", "raw_study")) {
       dom <- r$workflows$tables[[t]]$gsm
       x <- w[[t]]
       expect_setequal(at_end[[dom]]$event_id, x$event_id[x$entered_dt <= w$.end])
