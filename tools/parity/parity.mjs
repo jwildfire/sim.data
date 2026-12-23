@@ -46,7 +46,10 @@ const CASES = [
   {
     name: "seed7-busy",
     seed: 7,
-    params: { n_participants: 60, n_sites: 4, ae_rate: 1.2, screen_fail_rate: 0.4, conmed_prob: 0.7 },
+    params: {
+      n_participants: 60, n_sites: 4, ae_rate: 1.2, screen_fail_rate: 0.4, conmed_prob: 0.7,
+      conmed_repeat_prob: 0.5, conmed_dup_rate: 0.3,
+    },
     as_of: ["2024-03-01", "2024-09-30"],
   },
   {
@@ -61,7 +64,7 @@ const CASES = [
   {
     name: "tiny-no-ae",
     seed: 20261217,
-    params: { n_participants: 5, n_sites: 3, ae_rate: 0, conmed_prob: 0 },
+    params: { n_participants: 5, n_sites: 3, ae_rate: 0, conmed_prob: 0, conmed_repeat_prob: 0 },
     as_of: ["2024-02-01", "2024-12-31"],
   },
   {
@@ -72,6 +75,7 @@ const CASES = [
       study_id: "A'B|C", n_participants: 80, n_sites: 5, query_rate: 0.6, ie_violation_rate: 0.3,
       pd_rate: 0.9, consent_withdrawal_share: 0.8, anticancer_prob: 1, dropout_rate: 0.4, months: 10,
       burden_missing_rate: 0.5, sdr_missing_rate: 0.5, site_status_missing_rate: 0.5,
+      conmed_repeat_prob: 1, conmed_dup_rate: 1,
     },
     as_of: ["2024-05-31", "2024-10-31", "2025-03-01"],
   },

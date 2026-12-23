@@ -16,8 +16,8 @@ test_that("ds_graph covers every workflow", {
   }
   edges <- vapply(g$edges, function(e) paste(e$from, e$to), character(1))
   expect_true("study site" %in% edges)
-  expect_true("adverse_event raw_conmeds" %in% edges)
-  conmed <- g$edges[[which(edges == "adverse_event raw_conmeds")]]
+  expect_true("adverse_event conmed" %in% edges)
+  conmed <- g$edges[[which(edges == "adverse_event conmed")]]
   expect_equal(conmed$`repeat`, "u_int(ev.event_id, 'n_conmed', 1, 3)")
   for (e in g$edges) {
     expect_equal(sum(names(e) == "from"), 1L, info = paste(e$from, e$to))

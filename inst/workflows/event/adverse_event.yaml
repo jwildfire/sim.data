@@ -7,13 +7,14 @@ meta:
     and one to three medications are drawn, each its own event, started up to
     3 days after onset and no later than the participant's last day. A term
     lists one or two different medications (ae_terms), so at most two are
-    given, never the same one twice. The form is filed under the visit the
-    event began after: the participant's latest visit on or before onset (the
+    given, never the same one twice, apart from the repeat course and the
+    copies that conmed makes. The form is filed under the visit the event
+    began after: the participant's latest visit on or before onset (the
     Screening visit for an event before any later visit), and entered with
     the adverse event record.
   Reads: [ae_terms, ev, raw_ae, raw_visit, visit_plan]
   Appends: []
-  Calls: [raw_ae, raw_conmeds, data_entry]
+  Calls: [raw_ae, conmed, data_entry]
 steps:
   - name: sim.data::Call
     output: ae_record
@@ -24,7 +25,7 @@ steps:
   - name: sim.data::Call
     output: conmed_records
     params:
-      workflow: raw_conmeds
+      workflow: conmed
       as: conmed
       repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)"
       where: >-
@@ -34,6 +35,9 @@ steps:
                                         WHERE t.term_n = ev.ae_term_n AND t.cm1 <> t.cm2)))
       with:
         cm_n: "CASE WHEN u(ev.parent_id || '/conmed:1', 'cmtrt') < 0.5 THEN ev.rep ELSE 3 - ev.rep END"
+        cm_days: "u_int(ev.event_id, 'cm_days', 1, 14)"
+        cm_repeats: "CASE WHEN ev.rep = 1 THEN 1 ELSE 0 END"
+        cm_copy_lag: "0"
         ae_entered_dt: "(SELECT a.entered_dt FROM raw_ae a WHERE a.event_id = ev.parent_id)"
         event_dt: "least(ev.end_dt, ev.event_dt + u_int(ev.event_id, 'start_day', 0, 3))"
         entry_lag: >-

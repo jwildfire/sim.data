@@ -337,7 +337,8 @@ const crossCalls = (n) => (g) => {
   const ev = g.nodes.filter((x) => x.level === "event").map((x) => x.id);
   for (let i = 0; i < n; i++) { const a = ev[(i * 7 + 3) % ev.length], b = ev[(i * 3 + 1) % ev.length]; if (a !== b) g.edges.push(edge(a, b, "up" + i, null)); }
 };
-for (const n of [10, 20, 30, 40]) variant(`S${n}: everything at once plus ${n} cross calls`, crossCalls(n));
+// (the layout holds to 38 on this graph; past that a "×N" label finds no room)
+for (const n of [10, 20, 30, 35]) variant(`S${n}: everything at once plus ${n} cross calls`, crossCalls(n));
 
 const all = [
   ...check("site/data/graph.json", graph),

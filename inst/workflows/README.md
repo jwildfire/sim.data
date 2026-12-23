@@ -72,7 +72,7 @@ with a deprecation warning. A later release will refuse them.
 - name: sim.data::Call
   output: conmed_records
   params:
-    workflow: raw_conmeds                          # required: the callee's id
+    workflow: conmed                               # required: the callee's id
     as: conmed                                     # optional: make new events of this type
     repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)" # optional: rows per parent event
     from: lab_tests t                              # optional: a table to join
@@ -275,8 +275,14 @@ steps:
   the row reached the database, on or after the event's `event_dt`. Events carry
   `entry_lag` for this: `ev.event_dt + ev.entry_lag`.
 - Make each row its own event: a Call with `as` gives every row its own `event_id`,
-  so snapshots and row-by-row comparisons never meet ties. `raw_conmeds` is called
+  so snapshots and row-by-row comparisons never meet ties. `conmed` is called
   `as: conmed` for this.
+- A second record of the same thing is an event of its own under the first one.
+  `conmed` shows both kinds: a repeat course (`as: repeat`) draws its own dates, and
+  a record entered twice (`as: dup`) takes every column of the event it copies and
+  changes only the entry date. So a leaf that may be copied takes its draws as
+  columns from the caller (`cm_days`) instead of drawing them from `ev.event_id`,
+  which differs between the two.
 - Write `INSERT INTO <table> BY NAME`: it matches columns by name, and columns left
   out are NULL. `ds_workflows()` refuses a positional insert into a declared table,
   and an insert into a leaf's table from any other workflow.
