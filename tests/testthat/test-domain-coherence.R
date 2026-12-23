@@ -25,10 +25,10 @@ test_that("time on treatment runs to the end of treatment record", {
     w <- coherence[[nm]]
     m <- merge(w$raw_subj, w$raw_sdrgcomp, by = "subjid")
     expect_equal(nrow(m), sum(!is.na(w$raw_subj$firstdosedate)), info = nm)
-    expect_equal(m$timeontreatment, as.integer(m$sdrgend_dt - m$firstdosedate), info = nm)
+    expect_equal(m$timeontreatment, as.integer(m$treatment_end_dt - m$firstdosedate), info = nm)
     s <- ds_snapshot(w$.run, "2030-01-01")$Raw_SUBJ
     m <- merge(s, w$raw_sdrgcomp, by = "subjid")
-    expect_equal(m$timeontreatment, as.integer(m$sdrgend_dt - m$firstdosedate), info = nm)
+    expect_equal(m$timeontreatment, as.integer(m$treatment_end_dt - m$firstdosedate), info = nm)
   }
 })
 

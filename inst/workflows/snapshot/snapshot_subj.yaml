@@ -88,10 +88,10 @@ steps:
             b.*,
             (SELECT max(c.compyn) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compyn,
             (SELECT max(c.compreas) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compreas,
-            (SELECT max(TRY_CAST(c.compdt AS DATE)) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _compdt,
+            (SELECT max(TRY_CAST(c.study_end_dt AS DATE)) FROM out_raw_studcomp c WHERE c.subjid = b.subjid) AS _last_day_dt,
             (SELECT max(d.sdrgyn) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgyn,
             (SELECT max(d.sdrgreas) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgreas,
-            (SELECT max(TRY_CAST(d.sdrgend_dt AS DATE)) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _sdrgend_dt,
+            (SELECT max(TRY_CAST(d.treatment_end_dt AS DATE)) FROM out_raw_sdrgcomp d WHERE d.subjid = b.subjid) AS _treatment_end_dt,
             (SELECT min(TRY_CAST(c.cons_dt AS DATE)) FROM out_raw_consents c
              WHERE c.subjid = b.subjid AND upper(c.constype) = 'WITHDRAWAL OF CONSENT'
                AND upper(c.conscat) = 'MAIN STUDY CONSENT' AND TRY_CAST(c.cons_dt AS DATE) <= b._as_of) AS _withdrawn_dt,
@@ -138,7 +138,7 @@ steps:
           SELECT
             d.*,
             CASE WHEN d._disposition = 'Ongoing' THEN d._as_of
-                 ELSE least(d._as_of, coalesce(d._compdt, d._withdrawn_dt, d._death_dt, d._ae_death_dt, d._last_contact_dt))
+                 ELSE least(d._as_of, coalesce(d._last_day_dt, d._withdrawn_dt, d._death_dt, d._ae_death_dt, d._last_contact_dt))
             END AS _study_end_dt
           FROM d
         )
@@ -156,7 +156,7 @@ steps:
                ELSE 'Potential Non-Starter within window' END AS drv_ip_nonstarter_status,
           CASE WHEN NOT e._enrolled THEN NULL
                WHEN e._dosed OR e.kit_assigned THEN 'Y' ELSE 'N' END AS drv_kit_assigned,
-          CASE WHEN e._dosed AND e._sdrgyn = 'N' THEN e._sdrgend_dt END AS drv_treatment_discontinuation_dt,
+          CASE WHEN e._dosed AND e._sdrgyn = 'N' THEN e._treatment_end_dt END AS drv_treatment_discontinuation_dt,
           CASE WHEN NOT (e._dosed AND e._sdrgyn = 'N') THEN NULL
                WHEN upper(e._sdrgreas) IN ('WITHDREW CONSENT', 'WITHDRAWAL BY SUBJECT') THEN 'Withdrawal by Subject'
                WHEN upper(e._sdrgreas) = 'LOST TO FOLLOW-UP' THEN 'Lost to Follow-up'
@@ -165,7 +165,7 @@ steps:
                WHEN upper(e._sdrgreas) = 'DEATH' AND e._deathcls = 'Progressive Disease' THEN 'Progressive Disease'
                END AS drv_premature_discontinuation_reason,
           CASE WHEN e._dosed AND e._sdrgyn = 'N'
-               THEN CAST(e._sdrgend_dt - e.enrolldt AS INTEGER) + 1 END AS drv_days_lapsed_enrl_discontinuation,
+               THEN CAST(e._treatment_end_dt - e.enrolldt AS INTEGER) + 1 END AS drv_days_lapsed_enrl_discontinuation,
           CASE WHEN e._dosed AND e._sdrgyn = 'Y' THEN 'Y'
                WHEN e._dosed AND e._sdrgyn IS NOT NULL THEN 'N'
                WHEN e._dosed AND (e._withdrawn_dt IS NOT NULL OR e._death_dt IS NOT NULL OR e._compyn = 'N')
@@ -188,7 +188,7 @@ steps:
           CASE WHEN e._enrolled
                THEN greatest(1, CAST(e._study_end_dt - e.enrolldt AS INTEGER) + 1) END AS drv_time_on_study,
           CASE WHEN e._dosed
-               THEN greatest(1, CAST(least(e._study_end_dt, coalesce(e._sdrgend_dt + 30, e._as_of))
+               THEN greatest(1, CAST(least(e._study_end_dt, coalesce(e._treatment_end_dt + 30, e._as_of))
                                      - e.firstdosedate AS INTEGER) + 1) END AS drv_time_on_treatment,
           CASE WHEN e._enrolled AND e._sae
                THEN greatest(1, CAST(e._study_end_dt - coalesce(e._consent_dt, e.enrolldt) AS INTEGER) + 1)

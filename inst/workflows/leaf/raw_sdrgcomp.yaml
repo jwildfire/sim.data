@@ -2,12 +2,18 @@ meta:
   Type: leaf
   ID: raw_sdrgcomp
   Description: >-
-    The end of treatment record (Raw_SDRGCOMP) of one dosed participant whose
-    time on study has ended: sdrgyn Y when the participant completed, N with
-    the reason otherwise. phase is a Date, as in gsm.datasim (which writes a
-    date there): the day the treatment phase ended. The reason (sdrgreas)
-    and the end date (sdrgend_dt) are internal columns (in ds_table(), not in
-    snapshots), since gsm.datasim's table has neither.
+    The end of treatment record (Raw_SDRGCOMP) of one dosed participant:
+    sdrgyn Y when the participant completed treatment, N with the reason
+    otherwise. phase is a Date, as in gsm.datasim (which writes a date
+    there): the day the treatment phase ended. treatment_end_dt is the same
+    day under a clear name: sim.data's own extra column, which gsm.datasim's
+    table does not have, so it comes after gsm.datasim's columns. A snapshot
+    has the row only once it is entered, on or after the last day of
+    treatment: a participant still on treatment then has no row, and
+    treatment_end_dt is never after the snapshot date. Every dosed
+    participant ends with exactly one row, deaths included; an enrolled
+    participant who was never dosed has none. The reason (sdrgreas) is an
+    internal column (in ds_table(), not in snapshots).
   Reads: [ev]
   Appends: [raw_sdrgcomp]
   Calls: []
@@ -20,8 +26,8 @@ table:
     - {name: sdrgyn, type: VARCHAR}
     - {name: phase, type: DATE, description: "Day the treatment phase ended (a Date, as in gsm.datasim)."}
     - {name: mincreated_dts, type: TIMESTAMP}
+    - {name: treatment_end_dt, type: DATE, description: "Last day of study treatment: the End of Treatment visit when treatment ran its planned course, else the last day on study (Raw_STUDCOMP study_end_dt). The same day as phase. sim.data's own extra column; gsm.datasim's table does not have it."}
     - {name: sdrgreas, type: VARCHAR, internal: true, description: "Reason treatment ended early; blank when completed (not a gsm.datasim column)."}
-    - {name: sdrgend_dt, type: DATE, internal: true, description: "Last day of study treatment (not a gsm.datasim column)."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -34,8 +40,8 @@ steps:
           CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS sdrgyn,
           ev.event_dt AS phase,
           CAST(ev.event_dt + ev.entry_lag AS TIMESTAMP) AS mincreated_dts,
+          ev.event_dt AS treatment_end_dt,
           ev.end_detail AS sdrgreas,
-          ev.event_dt AS sdrgend_dt,
           ev.event_id,
           ev.event_dt + ev.entry_lag AS entered_dt
         FROM ev

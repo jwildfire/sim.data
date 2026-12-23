@@ -105,7 +105,7 @@ steps:
               AND u(ev.event_id, 'nonstarter_confirmed') < 0.4 AS nonstarter_confirmed,
             CASE WHEN ev.first_dose_dt IS NOT NULL
                  THEN coalesce(
-                        (SELECT max(d.sdrgend_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),
+                        (SELECT max(d.treatment_end_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),
                         ev.end_dt)
             END AS trt_end_dt,
             ev.event_id,
