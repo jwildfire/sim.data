@@ -983,7 +983,7 @@ function snapshotCols(engine, table, names) {
   if (names !== "sim.data" && names !== "gsm") throw new Error('`names` must be "sim.data" or "gsm".');
   const cols = tb.columns.filter((c) => !c.internal);
   if (names === "sim.data") return cols.map((c) => ({ name: c.name, sql: c.name }));
-  return [...cols, ...(tb.only_gsm ?? [])].map((c) => ({ name: c.gsm ?? c.name, sql: c.sql_gsm ?? c.name }));
+  return [...cols, ...(tb.only_gsm ?? [])].map((c) => ({ name: c.gsm ?? c.name, type: c.type, sql: c.sql_gsm ?? c.name }));
 }
 
 // The columns ds_snapshot() returns for a table: the non-internal columns,
@@ -997,12 +997,14 @@ export function snapshotColumns(engine, table, names = "sim.data") {
 // R: the read in ds_snapshot(): same columns, same order.
 export function snapshotSql(engine, table, names = "sim.data") {
   const cols = snapshotCols(engine, table, names);
+  // DuckDB turns a value into the type the column says, as in R.
+  const typed = (c) => (names === "gsm" ? "CAST(" + c.sql + " AS " + c.type + ")" : c.sql);
   const own = snapshotCols(engine, table, "sim.data").map((c) => c.name);
   // By the table's own columns, whatever they are called here, then by what
   // only this output shows (by its place): rows that tie before may differ there.
   const more = cols.flatMap((c, i) => (own.includes(c.sql) ? [] : [i + 1]));
   return (
-    "SELECT " + [...cols.map((c) => c.sql + " AS " + c.name), "event_id", "entered_dt"].join(", ") + " FROM out_" + table +
+    "SELECT " + [...cols.map((c) => typed(c) + " AS " + c.name), "event_id", "entered_dt"].join(", ") + " FROM out_" + table +
     " ORDER BY " + [...["event_id", ...own, "entered_dt"].map((c) => "out_" + table + "." + c), ...more].join(", ")
   );
 }

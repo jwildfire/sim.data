@@ -97,7 +97,10 @@ ds_snapshot <- function(run, as_of, engine_columns = TRUE, names = "sim.data") {
     tb <- wfs$tables[[t]]
     if (isTRUE(tb$optional) && !has_rows(con, t)) next
     cols <- snapshot_columns(tb, names)
-    sel <- c(vapply(cols, function(c) paste(c$sql, "AS", c$name), ""), if (engine_columns) c("event_id", "entered_dt"))
+    # DuckDB, not R, turns a value into the type the column says, so that the
+    # browser engine gives the same.
+    typed <- function(c) if (names == "gsm") paste0("CAST(", c$sql, " AS ", c$type, ")") else c$sql
+    sel <- c(vapply(cols, function(c) paste(typed(c), "AS", c$name), ""), if (engine_columns) c("event_id", "entered_dt"))
     # By the table's own columns, whatever they are called here, then by what
     # only this output shows (by its place): rows that tie before may differ there.
     own <- vapply(snapshot_columns(tb), `[[`, "", "name")

@@ -155,6 +155,24 @@ test_that("rows that differ only in entered_dt come back in entered_dt order", {
   expect_equal(s$entered_dt, sort(s$entered_dt))
 })
 
+test_that("with gsm's names DuckDB gives each value the type its column says", {
+  typed <- function(type, sql) {
+    leaf <- sub("steps:\n", paste0("  only_gsm:\n    - {name: more, type: ", type, ", sql_gsm: \"", sql, "\"}\nsteps:\n"), rec_leaf, fixed = TRUE)
+    study <- study_yaml("  - name: sim.data::Call\n    output: go\n    params:\n      workflow: rec\n      repeat: 3\n      with: {note: \"'x'\"}\n",
+      calls = "[rec]")
+    r <- ds_run(workflows = ds_workflows(write_workflows(list("study/study.yaml" = study, "leaf/rec.yaml" = leaf))))
+    on.exit(ds_close(r))
+    list(got = ds_snapshot(r, "2030-01-01", names = "gsm")$rec$more,
+         cast = DBI::dbGetQuery(r$con, paste0("SELECT CAST(", sql, " AS ", type, ") AS x FROM rec ORDER BY event_id"))$x)
+  }
+  # DuckDB rounds where R would cut.
+  whole <- typed("INTEGER", "rep * 0.9")
+  expect_identical(whole$got, c(1L, 2L, 3L))
+  expect_identical(whole$got, whole$cast)
+  expect_identical(typed("VARCHAR", "rep")$got, c("1", "2", "3"))
+  expect_error(typed("DATE", "'2024-01-05 x'"), "Conversion Error")
+})
+
 test_that("rows that only gsm's names tell apart come back in one order at any thread count", {
   leaf <- paste0(
     "meta:\n  Type: leaf\n  ID: tie\n  Description: Rows told apart only by a column with gsm's names.\n",

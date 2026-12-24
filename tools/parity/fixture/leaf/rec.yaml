@@ -4,7 +4,8 @@ meta:
   Description: >-
     Records each event it runs over; a second statement, run only when
     prob > 0.4, records it again with the note 'when', in two rows that only
-    the snapshot with gsm's names tells apart.
+    the snapshot with gsm's names tells apart. That snapshot also has two
+    values that are not yet of the type of their column.
   Reads: [ev]
   Appends: [rec]
   Calls: []
@@ -19,6 +20,8 @@ table:
     - {name: unit, type: INTEGER, internal: true}
   only_gsm:
     - {name: unit, type: INTEGER}
+    - {name: part, type: INTEGER, sql_gsm: "draw * 100"}
+    - {name: words, type: VARCHAR, sql_gsm: "draw * 100 > 50"}
 steps:
   - name: sim.data::Sql
     output: rows
