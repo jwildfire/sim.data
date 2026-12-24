@@ -1665,7 +1665,8 @@
       "conduct": {
         "n_participants": 100,
         "months": 3,
-        "dropout_rate": 0.14999999999999999
+        "dropout_rate": 0.14999999999999999,
+        "outliers": "few"
       }
     },
     "settings": {
@@ -1679,6 +1680,7 @@
         "n_participants": 100,
         "months": 3,
         "dropout_rate": 0.14999999999999999,
+        "outliers": "few",
         "study_id": "changed-settings"
       },
       "reference": {
@@ -2983,11 +2985,11 @@
         "kind": "setting",
         "label": "Unusual sites picked at random",
         "unit": null,
-        "value": "none",
+        "value": "few",
         "start": "none",
-        "from": "default",
+        "from": "study file",
         "planned": null,
-        "departs": null
+        "departs": "default"
       },
       {
         "name": "consent_withdrawal_share",

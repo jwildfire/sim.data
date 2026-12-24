@@ -17,8 +17,11 @@ A data frame of texts, \code{NA} where there is nothing to say:
 \itemize{
 \item \code{name}, \code{group}, \code{label} and \code{unit}, as in \code{\link[=ds_params]{ds_params()}};
 \item \code{kind}: \code{setting} or \code{table}. The value of a table is its number of rows;
-\item \code{value}: what the run uses. \code{NA} for a \code{months} that only the run itself can
-work out;
+\item \code{value}: what the run is given. What it makes of that by itself is not here:
+a \code{months} that only the run can work out is \code{NA}; the rows that \code{outliers}
+adds to \code{site_traits} are not counted; and an \code{n_planned} of 0, or an empty
+\code{phase}, \code{indication}, \code{study_title} or \code{product}, is one that the run fills
+in on the study record;
 \item \code{start}: the same with this one setting taken out of the file: what the
 protocol says, else the default, or what is worked out then;
 \item \code{from}: where \code{value} comes from: \verb{study file}, \code{protocol}, \code{default}, or

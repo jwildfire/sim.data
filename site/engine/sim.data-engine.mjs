@@ -447,8 +447,9 @@ export function readConfig(document, engine) {
 // parameter of engine.params, then for each table of settings in
 // engine.reference:
 //   name, group, label, unit; kind: "setting" or "table";
-//   value: what a run uses, null for a `months` that only the run works out,
-//     the number of rows for a table;
+//   value: what a run is given, null for a `months` that only the run works out,
+//     the number of rows for a table, without those that `outliers` adds;
+//     where n_planned is 0 or a text such as phase is empty, the run fills it in;
 //   start: the same with this one setting taken out of the file;
 //   from: "study file", "protocol", "default" or "worked out";
 //   planned: what the protocol says; absent when it does not say it, as always

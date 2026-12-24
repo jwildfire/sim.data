@@ -19,3 +19,4 @@ conduct:
   n_participants: 100              # the default, and not what the plan needs
   months: 3                        # so study_end is months again, and enrollment shorter
   dropout_rate: 0.15               # the default
+  outliers: few                    # sites the run picks, and no rows of site_traits

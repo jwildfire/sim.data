@@ -299,8 +299,11 @@ follow_links <- function(file, folder) {
 #' @return A data frame of texts, `NA` where there is nothing to say:
 #' * `name`, `group`, `label` and `unit`, as in [ds_params()];
 #' * `kind`: `setting` or `table`. The value of a table is its number of rows;
-#' * `value`: what the run uses. `NA` for a `months` that only the run itself can
-#'   work out;
+#' * `value`: what the run is given. What it makes of that by itself is not here:
+#'   a `months` that only the run can work out is `NA`; the rows that `outliers`
+#'   adds to `site_traits` are not counted; and an `n_planned` of 0, or an empty
+#'   `phase`, `indication`, `study_title` or `product`, is one that the run fills
+#'   in on the study record;
 #' * `start`: the same with this one setting taken out of the file: what the
 #'   protocol says, else the default, or what is worked out then;
 #' * `from`: where `value` comes from: `study file`, `protocol`, `default`, or

@@ -83,6 +83,9 @@ test_that("the list says where a value comes from, what it was, and what it depa
   row("study_end", "months", "months", "default")
   row("enroll_months", "3", "3", "worked out")
   row("n_sites", "10", "10", "default")
+  # The rows that the run adds for outliers are not the file's.
+  row("outliers", "few", "none", "study file", NA, "default")
+  row("site_traits", 0, 0, "default")
 
   # What is left without a setting need not be a study that runs.
   x <- ds_settings(fixture("study_settings-that-go-together.yaml"))

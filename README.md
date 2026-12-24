@@ -589,9 +589,10 @@ const list = settingsOf(config, engine);                 // every setting, and w
   its `group`. A name in the wrong part, a name sim.data does not know, or a
   wrong value stops with one sentence.
 - `ds_settings()` and `settingsOf()` give one row for each setting and each table:
-  its label and unit, the value a run uses, where it comes from, what the
+  its label and unit, the value a run is given, where it comes from, what the
   protocol says (`planned`), and whether the file changes it (`departs`: from the
   `protocol`, or from the `default` where the protocol says nothing).
+  What a run adds by itself is not in it, such as the sites that `outliers` picks.
 - What wins, from first to last: `params`, `reference` and `seed` in the call; the
   settings and tables of the file; the protocol file it names; the defaults.
 - A `protocol` in the call stands in for the file's whole protocol part: the
