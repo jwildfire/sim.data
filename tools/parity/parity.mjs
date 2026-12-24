@@ -79,6 +79,12 @@ const CASES = [
     },
     as_of: ["2024-05-31", "2024-10-31", "2025-03-01"],
   },
+  // Text seeds that hold what a JavaScript replacement text would expand, then
+  // two that try to go on as SQL, and one with backslashes and the seed's token.
+  ...["a$$b", "$&", "$'", "$`", "$`) >> 11) / 9007199254740992.0; CREATE TABLE pwn AS SELECT 42 AS a; SELECT 1 --",
+    "a\nCREATE TABLE pwn AS SELECT 42 AS a; --", "a\\1\\\\b{{seed}}"].map(
+    (seed, i) => ({ name: "seed-text-" + (i + 1), seed, params: { n_participants: 8, n_sites: 2 }, as_of: ["2024-06-30"] })
+  ),
   // Adverse events all treated, the entry lag at its largest and the visit
   // gap at its smallest, in the shortest study.
   {

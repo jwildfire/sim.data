@@ -1,9 +1,11 @@
 -- sim.data random-draw macros.
 --
 -- Every draw is a pure function of the run seed, an event id and a draw
--- name. The seed is the only substitution: an engine replaces the token
--- {{seed}} with the seed as text before running this file. Nothing else in
--- this file is templated.
+-- name. The seed is the only substitution: an engine puts the seed as text in
+-- place of the token below, with its single quotes doubled, before running
+-- this file. The token may stand only inside single quotes, never in a
+-- comment: a seed with a line break would end the comment and run as SQL.
+-- Nothing else in this file is templated.
 --
 -- Portable SQL: these macros use only md5_number_lower, a shift, a division
 -- by 2^53, addition and multiplication, so DuckDB on any platform (native or

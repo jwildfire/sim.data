@@ -166,7 +166,8 @@ async function columnsOf(db, from) {
 // R: load_macros()
 async function loadMacros(db, engine, seed) {
   const s = seed.replaceAll("'", "''");
-  for (const st of engine.macro_statements) await db.exec(st.replaceAll("{{seed}}", s));
+  // A function, so that $ signs in the seed are not read as a pattern.
+  for (const st of engine.macro_statements) await db.exec(st.replaceAll("{{seed}}", () => s));
 }
 
 // R: create_tables()
