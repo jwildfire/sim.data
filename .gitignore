@@ -6,3 +6,4 @@
 *.tar.gz
 *.Rcheck/
 node_modules/
+tests/testthat/_problems/

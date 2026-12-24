@@ -8,3 +8,4 @@
 ^tools$
 ^.*\.tar\.gz$
 ^.*\.Rcheck$
+^tests/testthat/_problems$
