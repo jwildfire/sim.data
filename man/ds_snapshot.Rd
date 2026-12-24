@@ -58,7 +58,7 @@ gsm.mapping's \code{Ingest()} renames columns itself, so give it the default nam
 \item Raw_DATACHG: \code{subjectname} is \code{subject_nsv}.
 \item Raw_DATAENT: \code{subjectname} is \code{subject_nsv}.
 \item Raw_ENROLL: \code{sfreas} is \code{sf_reason}.
-\item Raw_LB also has \code{lbresn}. The same number as rptresn, under gsm.mapping's older name for it.
+\item Raw_LB also has \code{lbresn}. The same number as rptresn, under the name study.builder's workflows read.
 \item Raw_LB also has \code{lbresu}. Unit of the result.
 \item Raw_LB also has \code{lbnrlo}. Low end of the normal range.
 \item Raw_LB also has \code{lbnrhi}. High end of the normal range.
