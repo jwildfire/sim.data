@@ -435,8 +435,9 @@ read_protocol_file <- function(protocol) {
 #'
 #' @return What the file holds: a list, or one value or `NULL` when it holds no
 #'   more. A file that is not there or cannot be read stops with one sentence, which
-#'   names no folder, in an error of the class `sim_data_unread`. `ds_config()` and
-#'   `ds_protocol()` stop with the same class then.
+#'   names no folder, in an error of the class `sim_data_unread`. [ds_config()],
+#'   [ds_protocol()], [ds_settings()] and [ds_run()] stop with the same class then,
+#'   and so does [ds_write_config()] for the file it would write over.
 #' @seealso [ds_config()], which reads a study file and checks its settings.
 #' @export
 #' @examples

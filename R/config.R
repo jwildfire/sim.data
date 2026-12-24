@@ -416,7 +416,9 @@ same_rows <- function(a, b) nrow(a) == nrow(b) && all(mapply(same_values, a, b))
 #' know: `study`, with at least a `title`, and `build`. Add them by hand; sim.data
 #' reads the file without them. When there is a file already, of the same study,
 #' its `study`, `build` and `source` parts are kept with everything in them.
-#' Its comments are not kept, nor is the way it was laid out.
+#' Its comments are not kept, nor is the way it was laid out. A file that cannot be
+#' read is not written over: that stops with an error of the class
+#' `sim_data_unread` (see [ds_read_document()]).
 #'
 #' @param x A run from [ds_run()], or a study from [ds_config()] (or the path of
 #'   its file).

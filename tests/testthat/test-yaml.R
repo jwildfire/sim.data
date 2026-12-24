@@ -316,6 +316,14 @@ test_that("a file that is not read stops with one sentence and the class sim_dat
   # The same from the functions that check what they read, and only for the file itself.
   expect_identical(said(ds_config(tagged, shared)), paste("The study file could not be read: line 2 holds", tag))
   expect_identical(said(ds_config("gone.yaml", shared)), "There is no study file called gone.yaml.")
+  expect_identical(said(ds_settings("gone.yaml", shared)), "There is no study file called gone.yaml.")
+  expect_identical(said(ds_run(workflows = shared, config = "gone.yaml")), "There is no study file called gone.yaml.")
+  # A file that cannot be read is not written over.
+  good <- c("format: study.portfolio/study/1", "id: a", "origin: simulated", "seed: 1")
+  old <- yaml_file(c(good, "study: {code: 012}"))
+  before <- readLines(old)
+  expect_match(said(ds_write_config(yaml_file(good, "good.yaml"), old, shared)), "^The study file could not be read: line 5 holds a whole number that starts with a zero")
+  expect_identical(readLines(old), before)
   expect_identical(said(ds_protocol(tagged, shared)), paste("The protocol file could not be read: line 2 holds", tag))
   expect_identical(said(ds_protocol("gone.json", shared)), "There is no protocol file called gone.json.")
   expect_identical(said(ds_protocol(file.path(folder, "gone.json"), shared)), "There is no protocol file called gone.json.")

@@ -40,7 +40,9 @@ A new file lacks two parts that the format asks for and sim.data does not
 know: \code{study}, with at least a \code{title}, and \code{build}. Add them by hand; sim.data
 reads the file without them. When there is a file already, of the same study,
 its \code{study}, \code{build} and \code{source} parts are kept with everything in them.
-Its comments are not kept, nor is the way it was laid out.
+Its comments are not kept, nor is the way it was laid out. A file that cannot be
+read is not written over: that stops with an error of the class
+\code{sim_data_unread} (see \code{\link[=ds_read_document]{ds_read_document()}}).
 }
 \examples{
 f <- file.path(tempdir(), "demo-2.yaml")

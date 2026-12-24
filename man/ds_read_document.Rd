@@ -15,8 +15,9 @@ YAML is told from JSON, and what a message calls the file.}
 \value{
 What the file holds: a list, or one value or \code{NULL} when it holds no
 more. A file that is not there or cannot be read stops with one sentence, which
-names no folder, in an error of the class \code{sim_data_unread}. \code{ds_config()} and
-\code{ds_protocol()} stop with the same class then.
+names no folder, in an error of the class \code{sim_data_unread}. \code{\link[=ds_config]{ds_config()}},
+\code{\link[=ds_protocol]{ds_protocol()}}, \code{\link[=ds_settings]{ds_settings()}} and \code{\link[=ds_run]{ds_run()}} stop with the same class then,
+and so does \code{\link[=ds_write_config]{ds_write_config()}} for the file it would write over.
 }
 \description{
 Gives the whole file as a list, and judges nothing in it: not its format, its
