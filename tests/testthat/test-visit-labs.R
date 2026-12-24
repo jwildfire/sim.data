@@ -25,6 +25,27 @@ test_that("visit_labs says which tests a visit draws, and keeps their values", {
   expect_identical(x, y)
 })
 
+test_that("a visit where no lab test is drawn has no lab form", {
+  forms_at <- function(...) {
+    r <- ds_run(p, seed = 8, ...)
+    on.exit(ds_close(r))
+    e <- ds_table(r, "raw_dataent")
+    lb <- ds_table(r, "raw_lb")
+    log <- ds_event_log(r)
+    drawn <- unique(sub("/lab_panel:.*$", "", lb$event_id))
+    # One lab form per visit with a result, and no lab event anywhere else.
+    expect_setequal(sub("/entry:LB$", "", e$event_id[e$form_domain == "LB"]), drawn)
+    expect_setequal(sub("/lab_panel:LB$", "", log$event_id[log$event_type == "lab_panel"]), drawn)
+    list(lab = unique(e$visnam[e$form_domain == "LB"]), other = e[e$form_domain != "LB", c("event_id", "entered_dt")])
+  }
+  all <- forms_at()
+  one <- forms_at(reference = list(visit_labs = data.frame(lab_visit = "Screening", lab_n = 1:3)))
+  none <- forms_at(reference = list(lab_tests = ds_reference("lab_tests")[0, ]))
+  expect_identical(one$lab, "Screening")
+  expect_length(none$lab, 0)
+  expect_equal(one$other, all$other, ignore_attr = TRUE)
+})
+
 test_that("a test with no range has a record and no result", {
   labs <- rbind(ds_reference("lab_tests")[1, ], NA)
   labs[2, c("lb_test_n", "battrnam", "lbtstnam")] <- list(2L, "PANEL", "Odd marker")
@@ -64,6 +85,14 @@ test_that("the lab catalogue agrees with lab_tests and can be used as lab_tests"
   expect_setequal(lb$lbtstnam, tests$lbtstnam)
   i <- match(lb$lbtstnam, tests$lbtstnam)
   expect_true(all(lb$rptresn >= tests$lb_min[i] & lb$rptresn <= tests$lb_max[i]))
+  # A graded result lies outside the normal range, whatever the decimals.
+  graded <- lb$toxgrg_nsv %in% c("1", "2", "3", "4")
+  expect_true(all(lb$rptresn[graded] < tests$lb_lo[i[graded]] | lb$rptresn[graded] > tests$lb_hi[i[graded]]))
+  measured <- tests[is.na(tests$lb_from), ]
+  edge <- 0.1 * (measured$lb_hi - measured$lb_lo) + 1e-9
+  high <- measured$lb_side == "H"
+  expect_true(all(round(measured$lb_hi + edge, measured$lb_dec)[high] > measured$lb_hi[high]))
+  expect_true(all(round(measured$lb_lo - edge, measured$lb_dec)[!high] < measured$lb_lo[!high]))
   w <- reshape(lb[lb$lbtstnam %in% c("Leukocytes", "Neutrophils", "Lymphocytes", "Monocytes", "Eosinophils", "Basophils"),
                   c("subjid", "visnam", "lbtstnam", "rptresn")],
                direction = "wide", idvar = c("subjid", "visnam"), timevar = "lbtstnam")

@@ -98,14 +98,16 @@ steps:
                ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END
         # From visit_plan: the longest time from first dose to the last day on
         # study, and, for a plan by study day with visits before day 1, the
-        # days from screening to first dose. screen_max is the most of them;
-        # both are empty for a plan that leaves the screening lag to a draw.
+        # days from screening to first dose, as few as screen_min and as many
+        # as screen_max. Screening is no later than the last allowed day of
+        # any visit before day 1, so that each of them can be held in its own
+        # window. Both are empty for a plan that leaves the lag to a draw.
         course_days: >-
           (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days) + coalesce(p.visit_after, 0)) AS INTEGER)
            FROM visit_plan p)
         screen_min: >-
-          (SELECT greatest(1, -p.visit_day - coalesce(p.visit_after, 0)) FROM visit_plan p WHERE p.visit_day < 0
-           ORDER BY p.visit_n LIMIT 1)
+          (SELECT greatest(1, max(-p.visit_day - coalesce(p.visit_after, 0))) FROM visit_plan p WHERE p.visit_day < 0
+           HAVING count(*) > 0)
         screen_max: >-
           (SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0
            ORDER BY p.visit_n LIMIT 1)

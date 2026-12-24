@@ -85,15 +85,40 @@ test_that("a plan with no visit before day 1 has no screening visit", {
   expect_true(all(v$at == v$plan))
 })
 
-test_that("a visit that would come before screening moves to the screening day", {
-  # Screening 9 to 42 days before the first dose; the call is planned 21 days before it.
-  p <- plan(visnam = c("Screen", "Call", "Day 1"), visit_day = c(-42, -21, 1), visit_after = c(33, 0, 0))
-  r <- ds_run(list(n_participants = 60, n_sites = 3), reference = p)
-  on.exit(ds_close(r))
-  v <- visits_of(r)
-  a <- v[v$visit == "Screen", ]
-  b <- v[v$visit == "Call", ]
-  expect_true(all(b$dt >= a$dt[match(b$subjid, a$subjid)]))
+test_that("screening leaves room for every other visit before day 1", {
+  # Screening could be up to 9 days before the first dose, but the call is 21
+  # days before it, or up to 5 days later: screening is on day -16 at the latest.
+  for (late in c(0, 5)) {
+    p <- plan(visnam = c("Screen", "Call", "Day 1"), visit_day = c(-42, -21, 1),
+              visit_before = 0, visit_after = c(33, late, 0))
+    r <- ds_run(list(n_participants = 150, n_sites = 3), reference = p)
+    v <- visits_of(r)
+    ds_close(r)
+    call <- v[v$visit == "Call" & !is.na(v$at), ]
+    screen <- v[v$visit == "Screen" & !is.na(v$at), ]
+    expect_true(all(call$at >= -21 & call$at <= -21 + late))
+    expect_equal(range(screen$at), c(-42, -21 + late), tolerance = 0.1)
+    expect_true(all(v$dt[v$visit == "Call"] >= v$dt[v$visit == "Screen"][match(v$subjid[v$visit == "Call"], v$subjid[v$visit == "Screen"])]))
+  }
+})
+
+test_that("a plan that ends on the day of first dose ends everyone then", {
+  plans <- list(
+    plan(visnam = "Only", visit_day = 1),
+    plan(visnam = c("Screen", "Dose"), visit_day = c(-7, 1))
+  )
+  for (p in plans) {
+    for (months in c(12, 0)) {
+      r <- ds_run(list(n_participants = 300, n_sites = 8, months = months, death_rate = 0.2, dropout_rate = 0.4),
+                  reference = p)
+      s <- ds_table(r, "raw_subj")
+      s <- s[s$enrollyn == "Y", ]
+      left <- ds_table(r, "raw_studcomp")
+      ds_close(r)
+      expect_true(all(c("Death", "Withdrew Consent", "Lost to Follow-Up") %in% left$compreas))
+      expect_true(all(s$end_dt == ifelse(is.na(s$firstdosedate), s$enrolldt, s$firstdosedate)))
+    }
+  }
 })
 
 test_that("a plan that cannot be followed stops the run with one sentence", {

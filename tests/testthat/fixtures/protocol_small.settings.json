@@ -627,7 +627,7 @@
         "lb_lo": 0.8,
         "lb_hi": 1.1,
         "lb_side": "H",
-        "lb_dec": 1,
+        "lb_dec": 2,
         "lb_min": 0.5,
         "lb_max": 15,
         "lb_from": null,

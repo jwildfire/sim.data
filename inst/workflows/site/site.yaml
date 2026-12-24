@@ -57,12 +57,13 @@ steps:
           CASE WHEN u(ev.event_id, 'fate') < ev.death_rate THEN 'death'
                WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate THEN 'dropout'
                ELSE 'completed' END
+        # 0 in a plan that ends on the day of first dose, which leaves no day to draw.
         end_day: >-
           CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
                     AND u(ev.event_id, 'nonstarter') < 1.0 / 3
-               THEN u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days))
+               THEN coalesce(u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days)), 0)
                WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
-               THEN u_int(ev.event_id, 'end_day', 1, ev.course_days)
+               THEN coalesce(u_int(ev.event_id, 'end_day', 1, ev.course_days), 0)
                ELSE ev.course_days END
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)

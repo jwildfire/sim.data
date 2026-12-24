@@ -72,7 +72,7 @@ rows:
   - [37, test, URINALYSIS, Urine Specific Gravity, ~, 1.005, 1.03, H, 3, 1, 1.05, ~, ~, ~, false, "specific gravity in urine|urine specific gravity|specific gravity"]
   - [38, test, URINALYSIS, Urine pH, ~, 4.5, 8, H, 1, 4, 9, ~, ~, ~, false, "ph concentration in urine|ph in urine|urine ph"]
   - [39, test, COAGULATION, Prothrombin Time, s, 11, 13.5, H, 1, 8, 120, ~, ~, ~, false, "prothrombin time|pt"]
-  - [40, test, COAGULATION, International Normalized Ratio, ~, 0.8, 1.1, H, 1, 0.5, 15, ~, ~, ~, true, "international normalized ratio|inr"]
+  - [40, test, COAGULATION, International Normalized Ratio, ~, 0.8, 1.1, H, 2, 0.5, 15, ~, ~, ~, true, "international normalized ratio|inr"]
   - [41, test, COAGULATION, Activated Partial Thromboplastin Time, s, 25, 35, H, 0, 15, 200, ~, ~, ~, true, "activated partial thromboplastin time|partial thromboplastin time|aptt|ptt"]
   - [101, yes_no, ~, HIV test, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "hiv|hiv antibody|human immunodeficiency virus"]
   - [102, yes_no, ~, Hepatitis B surface antigen, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "hepatitis b surface antigen|hbsag"]

@@ -4,7 +4,8 @@ meta:
   Description: >-
     One visit and what is collected at it: the visit record, the lab panel,
     vital signs, pharmacokinetic samples, the response assessment, and one
-    data entry record per form listed for the visit in visit_forms. Each
+    data entry record per form listed for the visit in visit_forms (no lab
+    form at a visit where no lab test is drawn). Each
     form is entered a lag after the visit drawn as an adverse event's is
     (site factor times entry_lag_mean), and never before the visit's own
     VISIT form; a table is entered with its form. A pharmacokinetic sample
@@ -14,7 +15,7 @@ meta:
     taken. The End of Treatment visit
     of a participant whose treatment ran its planned course also writes the
     end of treatment record.
-  Reads: [ev, pk_samples, visit_forms]
+  Reads: [ev, lab_tests, pk_samples, visit_forms, visit_labs]
   Appends: []
   Calls: [data_entry, lab_panel, raw_overallresponse, raw_pk, raw_visit, raw_vs, treatment_end]
 steps:
@@ -34,6 +35,9 @@ steps:
       key: "'LB'"
       where: >-
         EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'LB')
+        AND EXISTS (SELECT 1 FROM lab_tests)
+        AND (NOT EXISTS (SELECT 1 FROM visit_labs)
+             OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam))
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -83,7 +87,13 @@ steps:
       as: entry
       from: visit_forms f
       key: f.form
-      where: ev.form_visit = ev.visnam
+      # No lab form where no lab test is drawn.
+      where: >-
+        ev.form_visit = ev.visnam
+        AND (ev.form <> 'LB'
+             OR (EXISTS (SELECT 1 FROM lab_tests)
+                 AND (NOT EXISTS (SELECT 1 FROM visit_labs)
+                      OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam))))
       with:
         activity_dt: ev.event_dt
         event_dt: >-

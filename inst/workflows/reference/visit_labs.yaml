@@ -5,7 +5,7 @@ meta:
     Which lab tests (lb_test_n of lab_tests) are drawn at which visit. Empty,
     as here, every visit that lists the LB form in visit_forms draws every
     test of lab_tests; with any row in it, a visit draws the tests listed for
-    it and no others.
+    it and no others, and a visit with none listed has no lab form.
 table:
   name: visit_labs
   replace: true

@@ -3490,7 +3490,7 @@
           "0.8",
           "1.1",
           "H",
-          "1",
+          "2",
           "0.5",
           "15",
           null,
@@ -5426,8 +5426,8 @@
       "meta": {
         "Type": "event",
         "ID": "visit",
-        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms. Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record.",
-        "Reads": ["ev", "pk_samples", "visit_forms"],
+        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record.",
+        "Reads": ["ev", "lab_tests", "pk_samples", "visit_forms", "visit_labs"],
         "Appends": [],
         "Calls": ["data_entry", "lab_panel", "raw_overallresponse", "raw_pk", "raw_visit", "raw_vs", "treatment_end"]
       },
@@ -5450,7 +5450,7 @@
             "workflow": "lab_panel",
             "as": "lab_panel",
             "key": "'LB'",
-            "where": "EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'LB')",
+            "where": "EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'LB') AND EXISTS (SELECT 1 FROM lab_tests) AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n     OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam))",
             "with": {
               "event_dt": "ev.event_dt",
               "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_LB') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
@@ -5504,7 +5504,7 @@
             "as": "entry",
             "from": "visit_forms f",
             "key": "f.form",
-            "where": "ev.form_visit = ev.visnam",
+            "where": "ev.form_visit = ev.visnam AND (ev.form <> 'LB'\n     OR (EXISTS (SELECT 1 FROM lab_tests)\n         AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n              OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam))))",
             "with": {
               "activity_dt": "ev.event_dt",
               "event_dt": "ev.event_dt + greatest(\n  CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n  CAST(floor(u(ev.parent_id, 'entry_lag_' || ev.form)\n             * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
@@ -5533,7 +5533,7 @@
       "meta": {
         "Type": "event",
         "ID": "visit_schedule",
-        "Description": "The visits of one screened participant, from visit_plan. The first visit, planned before first dose, is on the screening date for everyone screened; so is any other visit planned before day 1, on its own day, counted back from the first dose (for a participant never dosed, from the day it was planned). Visits from first dose on are for a dosed participant only: the one planned for the first dose on that day, later ones on their planned day moved within the visit's window. A visit planned by visit gaps has a window of up to 3 days (at most a tenth of the gap) either way unless the plan gives one. Only visits planned by the participant's last day (and by the study end) take place, and none is dated later than that day. A participant who leaves early, other than by death, has the visit marked if_left_early on the last day instead.",
+        "Description": "The visits of one screened participant, from visit_plan. The first visit, planned before first dose, is on the screening date for everyone screened; so is any other visit planned before day 1, on its planned day moved within its window, counted back from the first dose (for a participant never dosed, from the day it was planned), and never before the screening date. Visits from first dose on are for a dosed participant only: the one planned for the first dose on that day, later ones on their planned day moved within the visit's window. A visit planned by visit gaps has a window of up to 3 days (at most a tenth of the gap) either way unless the plan gives one. Only visits planned by the participant's last day (and by the study end) take place, and none is dated later than that day. A participant who leaves early, other than by death, has the visit marked if_left_early on the last day instead.",
         "Reads": ["ev", "visit_plan"],
         "Appends": [],
         "Calls": ["visit"]
@@ -5838,7 +5838,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_overallresponse",
-        "Description": "The overall response assessment (Raw_OverallResponse) at a response visit, filed under the visit's folder and dated the visit's day (rs_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it): CR 5%, PR 25%, SD 45%, PD 20%, NE 5%. Progression is final: once an earlier response visit of the participant was PD, every later one is PD too. The earlier visits are found by their event ids (the participant's id, then /visit: and the visit_n of visit_plan), with the rule visit_schedule uses to keep a visit.",
+        "Description": "The overall response assessment (Raw_OverallResponse) at a response visit, filed under the visit's folder and dated the visit's day (rs_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it): CR 5%, PR 25%, SD 45%, PD 20%, NE 5%. Progression is final: once an earlier response visit of the participant was PD, every later one is PD too. Earlier and later are the order of the visit plan, not of the dates: in a plan whose response visits have windows that overlap, a visit held after a PD visit but planned before it can have another response. The earlier visits are found by their event ids (the participant's id, then /visit: and the visit_n of visit_plan), with the rule visit_schedule uses to keep a visit.",
         "Reads": ["ev", "visit_forms", "visit_plan"],
         "Appends": ["raw_overallresponse"],
         "Calls": []
@@ -6322,7 +6322,7 @@
               "dose_lag": "CASE WHEN ev.screen_max IS NULL THEN u_int(ev.event_id, 'dose_lag', 0, 7) ELSE 0 END",
               "nonstarter": "u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate AND u(ev.event_id, 'nonstarter') < 1.0 / 3",
               "fate": "CASE WHEN u(ev.event_id, 'fate') < ev.death_rate THEN 'death'\n     WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate THEN 'dropout'\n     ELSE 'completed' END",
-              "end_day": "CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n          AND u(ev.event_id, 'nonstarter') < 1.0 / 3\n     THEN u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days))\n     WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n     THEN u_int(ev.event_id, 'end_day', 1, ev.course_days)\n     ELSE ev.course_days END",
+              "end_day": "CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n          AND u(ev.event_id, 'nonstarter') < 1.0 / 3\n     THEN coalesce(u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days)), 0)\n     WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n     THEN coalesce(u_int(ev.event_id, 'end_day', 1, ev.course_days), 0)\n     ELSE ev.course_days END",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
             }
           }
@@ -6829,7 +6829,7 @@
               "site_lag_factor": "0.5 + 1.5 * u(ev.event_id, 'lag_factor')",
               "sae_late_prob": "CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0\n     ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END",
               "course_days": "(SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days) + coalesce(p.visit_after, 0)) AS INTEGER)\n FROM visit_plan p)",
-              "screen_min": "(SELECT greatest(1, -p.visit_day - coalesce(p.visit_after, 0)) FROM visit_plan p WHERE p.visit_day < 0\n ORDER BY p.visit_n LIMIT 1)",
+              "screen_min": "(SELECT greatest(1, max(-p.visit_day - coalesce(p.visit_after, 0))) FROM visit_plan p WHERE p.visit_day < 0\n HAVING count(*) > 0)",
               "screen_max": "(SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0\n ORDER BY p.visit_n LIMIT 1)",
               "study_end_dt": "CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1",
               "enroll_end_dt": "CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1"

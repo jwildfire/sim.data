@@ -4,9 +4,10 @@ meta:
   Description: >-
     The visits of one screened participant, from visit_plan. The first visit,
     planned before first dose, is on the screening date for everyone
-    screened; so is any other visit planned before day 1, on its own day,
-    counted back from the first dose (for a participant never dosed, from the
-    day it was planned). Visits from first dose on are for a dosed
+    screened; so is any other visit planned before day 1, on its planned day
+    moved within its window, counted back from the first dose (for a
+    participant never dosed, from the day it was planned), and never before
+    the screening date. Visits from first dose on are for a dosed
     participant only: the one planned for the first dose on that day, later
     ones on their planned day moved within the visit's window. A visit planned
     by visit gaps has a window of up to 3 days (at most a tenth of the gap)
