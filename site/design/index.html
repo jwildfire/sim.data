@@ -78,7 +78,7 @@
 <dt><span class="lvl lvl-event">event</span></dt><dd>Things that happen to a participant: enrollment, an adverse event, a form being entered. Event workflows may call each other.</dd>
 <dt><span class="lvl lvl-leaf">leaf</span></dt><dd>One output table each. A leaf appends rows to its own table and calls nothing. No other workflow writes to that table.</dd>
 <dt><span class="lvl lvl-snapshot">snapshot</span></dt><dd>Run after the study, for a chosen date. They shape the tables as they would have looked on that day.</dd>
-<dt><span class="lvl lvl-reference">reference</span></dt><dd>Plain lookup rows (adverse event terms, countries). Not workflows: they are loaded before the run and read by draws.</dd>
+<dt><span class="lvl lvl-reference">reference</span></dt><dd>Plain lookup rows (adverse event terms, countries). Not workflows: they are loaded before the run and read by draws. The arms, the visit plan and the forms and lab tests of each visit are such rows too; a run can be given its own, by hand or from a study protocol.</dd>
 </dl>
 </section>
 

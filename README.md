@@ -52,6 +52,7 @@ ds_close(run)
 - `ds_params()` lists the study parameters, their defaults and their limits (see "Parameters" below).
 - `ds_event_log(run)` lists every event, and `ds_trace(run)` shows which step made what.
 - `ds_graph()` describes every workflow, for drawing.
+- `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
 - A default run takes about two seconds.
 
 ## Parameters
@@ -70,7 +71,7 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 | `n_participants` | 100 | 0 to 100,000 | Participants screened |
 | `n_sites` | 10 | 1 to 5,000 | Sites |
 | `start_dt` | 2024-01-01 | 1900-01-01 to 2100-12-31 | First day of the study |
-| `months` | 12 | 1 to 240 | Length of the study in calendar months |
+| `months` | 12 | 0 to 240 | Length of the study in calendar months; 0 runs it until the last participant enrolled has had the last planned visit |
 | `enroll_months` | 6 | 1 to 240 | Length of the enrollment period in calendar months; above `months` it counts as `months` |
 | `screen_fail_rate` | 0.25 | 0 to 1 | Share of screened participants who fail screening |
 | `ae_rate` | 0.5 | 0 to 3 | Adverse events per participant per 30 days on study |
@@ -89,6 +90,91 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 | `burden_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_BURDEN row |
 | `sdr_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_SDRWORKLOAD row |
 | `site_status_missing_rate` | 0.08 | 0 to 1 | Share of sites with a blank `site_status` |
+| `phase` | drawn | any text | Phase on the study record |
+| `therapeutic_area` | Oncology | any text | Therapeutic area on the study record; it changes no rate |
+| `indication` | drawn | any text | Indication on the study record |
+| `study_title` | drawn | any text | Protocol title on the study record |
+| `product` | drawn | any text | Product name on the study record |
+| `n_planned` | 0 | 0 to 1,000,000 | Planned enrollment on the study record; 0 works it out from `n_participants` and `screen_fail_rate` |
+
+## Settings, arms and protocols
+
+A study is described in three ways, from the simplest to the fullest. All three
+work the same in R and in the browser engine.
+
+Single values are parameters. Six of them only fill in the study record
+(Raw_STUDY): `phase`, `therapeutic_area`, `indication`, `study_title`,
+`product` and `n_planned`. They change no rate and no other table.
+
+```r
+ds_run(list(n_participants = 120, phase = "P2", therapeutic_area = "Neurology"))
+```
+
+Lists are reference tables, and you can hand over your own rows for them:
+
+| Table | What it holds |
+|---|---|
+| `arms` | the treatment arms and their randomization weights |
+| `visit_plan` | the visits, by study day and window or by visit gaps, and the visit that ends treatment |
+| `visit_forms` | the forms of each visit: vital signs (VS), labs (LB), and so on |
+| `visit_labs` | which lab tests are drawn at which visit |
+| `lab_tests` | the lab tests, with unit and normal range |
+| `pk_samples` | the pharmacokinetic samples |
+
+```r
+# Three arms, 2:1:1
+ds_run(reference = list(
+  arms = data.frame(arm_name = c("Placebo", "Low", "High"), arm_weight = c(2, 1, 1))
+))
+```
+
+Rows you give replace all the rows of their table. Weights are whole numbers.
+A new `visit_plan` needs its own `visit_forms` and `pk_samples` too, since
+those name the visits. Rows that do not fit together stop the run with one
+sentence that says what is wrong.
+
+A protocol fills in both. sim.data reads files of the format
+`study.builder/protocol/1`, which study.builder makes from a CDISC USDM study
+definition:
+
+```r
+p <- ds_protocol("my-study.protocol.json")
+p                    # the settings, and notes on what is not simulated
+run <- ds_run(list(n_participants = 120, n_sites = 12), protocol = p)
+```
+
+In the browser engine (`site/engine/sim.data-engine.mjs`), with rows as objects
+and the protocol as parsed JSON:
+
+```js
+const run = await runStudy(db, engine, {
+  params: { n_participants: 120 },
+  reference: { arms: [{ arm_name: "Placebo", arm_weight: 1 }, { arm_name: "Drug", arm_weight: 2 }] },
+  protocol,
+  seed: 1,
+});
+```
+
+- Used: the visits with their study days and windows, the arms, the vital signs
+  and lab tests of each visit, and the study's name, title, phase, indication
+  and planned size.
+- Anything you give in `params` or `reference` wins over the protocol. The
+  format holds no randomization ratio, so arms are equal unless you give `arms`.
+- Study length: a protocol study runs until the last participant enrolled has
+  had the last planned visit. To stop it at a set length, give one argument:
+  `ds_run(list(months = 7), protocol = p)`. A study without a protocol runs for
+  `months` (default 12); `months = 0` runs it to the last visit too.
+- Lab tests are matched by name to the reference table `lab_catalog`. A test
+  with a usual range gets results; a test without one is recorded with no
+  result; a test whose answer is not a number, such as an HIV test, is left out.
+- Not simulated: ECG, questionnaires and other scores, procedures, and any
+  difference between arms. `run$notes` lists what the protocol asked for and
+  did not get.
+- With visits before day 1, a participant is enrolled and randomized on the day
+  of first dose. Each visit moves in its own window, so visits whose windows
+  overlap can fall out of order.
+- Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
+  every study, whatever its indication.
 
 ## Raw domains
 
@@ -217,7 +303,7 @@ appends the rows and the event workflow that calls it.
 
 ## Not in 0.4.0
 
-- Optional study design and study results, such as outcomes by arm.
+- Study results, such as outcomes by arm.
 - Lab result modeling beyond simple draws (each result is one draw with a
   grade share, and the related results of a sample follow it; no trends, no
   drug effect).
@@ -242,8 +328,6 @@ appends the rows and the event workflow that calls it.
   fate, a change to how every domain is driven that 0.4.0 does not make.
 - Lab, vital sign and response values that change over time: each value is
   drawn on its own at each visit, kept within plausible limits.
-- Visit, form, lab and pharmacokinetic sample lists as parameters: they are
-  fixed reference tables.
 - A TypeScript engine (planned for a later release). The browser engine in 0.4.0 is
   JavaScript on DuckDB-Wasm.
 
@@ -285,7 +369,7 @@ appends the rows and the event workflow that calls it.
 - Raw_VISIT has gsm.datasim's columns in its order (studyid, visit_dt, foldername, instancename, subjid, invid), with `visit_dt` as text YYYY-MM-DD, as gsm.datasim writes it. Its rows keep the one timeline described above (each participant's own dates, later visits only for dosed participants, none after the participant's end).
 - Raw_OverallResponse has gsm.datasim's columns in its order (studyid, foldername, ovrlresp, subjid, rs_dt), with `rs_dt` as text YYYY-MM-DD, as gsm.datasim writes it. It has one row per response visit, dated the visit's day, with a different response mix, and progression is final; gsm.datasim draws each response and its visit date apart from the others. `foldername` is the response visit (VISIT 3, VISIT 5, End of Treatment); gsm.datasim writes 'final response' in every row, so this value set is a known difference.
 - Raw_PK has gsm.datasim's columns in its order and its cycle 1 schedule: three samples on Cycle 1 Day 1 and one each on Days 2, 4, 8 and 15, filed under VISIT 1, each dated its own day (`pkdat` as text YYYY-MM-DD, as gsm.datasim writes it) and taken only while the participant is on study. gsm.datasim files each sample under a visit and date drawn at random from the participant's visits, so its `foldername` holds all eight visits (Screening and Follow-up included) while sim.data's holds VISIT 1 only; this value set is a known difference. The nominal time of a sample (Pre-dose, 1 Hour Post-dose, ...) is the internal column `pk_time`, in `ds_table()` but not in snapshots.
-- Raw_Randomization has gsm.datasim's columns in its order, with status 'Active' as gsm.datasim writes it; there is one record per enrolled participant, dated the day of enrollment (gsm.datasim dates every record the study's start date). The last column, `arm`, is the treatment arm (Arm A or Arm B, half each): sim.data's own extra column, which gsm.datasim's table does not have.
+- Raw_Randomization has gsm.datasim's columns in its order, with status 'Active' as gsm.datasim writes it; there is one record per enrolled participant, dated the day of enrollment (gsm.datasim dates every record the study's start date). The last column, `arm`, is the treatment arm (Arm A or Arm B, half each, unless you give other `arms`): sim.data's own extra column, which gsm.datasim's table does not have.
 - Raw_SDRGCOMP has gsm.datasim's columns in its order (studyid, subjid, sdrgyn, phase, mincreated_dts), with one record per dosed participant once treatment has ended. `phase` is a Date, as gsm.datasim writes it: here the day treatment ended (gsm.datasim writes there the start date of the snapshot that first holds the record). The last column, `treatment_end_dt`, is the same day under a clear name, the last day of treatment: sim.data's own extra column, which gsm.datasim's table does not have. The reason treatment ended early is the internal column `sdrgreas`, in `ds_table()` but not in snapshots.
 - Raw_STUDCOMP has gsm.datasim's columns in its order (studyid, compyn, compreas, mincreated_dts, subjid, invid), with one record per enrolled participant whose time on study has ended, dated by the participant's own last day; gsm.datasim samples participants from Raw_SUBJ apart from any record. The reason follows the participant's fate: Death, Withdrew Consent, Lost to Follow-Up, or 'Study Terminated by Sponsor' for a participant still on study at the study's end (see above); gsm.datasim draws Lost to Follow-Up, Death, Withdrew Consent or Physician Decision. The last column, `study_end_dt`, is the last day on study: sim.data's own extra column, which gsm.datasim's table does not have.
 - Raw_VS has gsm.datasim's columns in its order (project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername), with one row per visit on the one timeline. Height is drawn once per participant, weight as a baseline plus small variation, and body surface area computed.
@@ -318,16 +402,21 @@ The full guide, with a worked example, is
 
 The Demo page runs the same SQL in `site/engine/sim.data-engine.mjs`, a small
 JavaScript engine over DuckDB-Wasm. `tools/parity/` checks that it makes
-exactly the rows the R package makes: it runs six studies in both engines and
-compares every table, the snapshots (with their row order) and the order of
+exactly the rows the R package makes: it runs a set of studies in both engines, with
+and without a protocol, and compares every table, the snapshots (with their row order) and the order of
 every statement, then runs a small set of test workflows that skip steps by
 `when` and stop with errors, and checks that both engines accept or reject the
-same parameters and seeds alike. Both engines run with the same DuckDB
+same parameters, seeds and reference rows alike. Both engines run with the same DuckDB
 settings as the Demo page (no extensions, no file or network access, settings
 locked). The check
 runs on your machine only (`npm install --prefix tools/parity`, then
 `Rscript tools/build-site-data.R` and `node tools/parity/parity.mjs`); CI does
 not run it. See `tools/parity/README.md`.
+
+`node tools/check-protocol.mjs` checks that the protocol reader in
+`site/engine/protocol.mjs` gives the same settings as `ds_protocol()`: from kept
+settings for the made-up protocols of the tests, or, given your own protocol
+files or a folder of them, by running both readers.
 
 CI does check that `site/data/engine.json` and `site/data/graph.json` match
 the workflow files: it rebuilds them with
