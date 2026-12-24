@@ -388,9 +388,15 @@ const CASES = [
   // An activity with no domain that names an ECG or a score and more than that.
   ...['"name": "Vital signs and ECG"', '"name": "12-lead ECG", "collects": ["Heart Rate"]', '"name": "ECG", "collects": ["Heart rate", "Blood pressure"]',
     '"name": "Child-Pugh score", "collects": ["Albumin", "Total Bilirubin"]', '"name": "Body weight (digital scale)"',
-    '"name": "Vital signs and ECG", "domain": null', '"name": "' + "ECG and weight ".repeat(300) + '"'].map((words, i) => ({
+    '"name": "Vital signs and ECG", "domain": null', '"name": "' + "ECG and body weight ".repeat(300) + '"',
+    '"name": "MELD score", "collects": ["Total Bilirubin", "Creatinine", "INR"]', '"name": "SF-36", "collects": ["Physical functioning", "Vitality"]',
+    '"name": "St. George\'s Respiratory Questionnaire (SGRQ)"', '"name": "Weighted pain score"', '"name": "Impact of Weight questionnaire"',
+    '"name": "Vital signs, chemistry and ECG"'].map((words, i) => ({
     name: "protocol-two-things-" + (i + 1), seed: 36, params: { n_participants: 6, n_sites: 1 },
-    protocol: made("things" + i, '"id": "a9", "name": "12-lead ECG", "domain": null, "collects": []', '"id": "a9", ' + words),
+    // At a visit with vital signs and no lab test, and at one the other way round, besides its own two.
+    protocol: (made("things" + i, '"id": "a9", "name": "12-lead ECG", "domain": null, "collects": []', '"id": "a9", ' + words),
+      madeAgain("things" + i, '"v2": ["a2", "a7", "a8"]', '"v2": ["a2", "a7", "a8", "a9"]'),
+      madeAgain("things" + i, '"v2b": ["a10"]', '"v2b": ["a10", "a9"]')),
   })),
   // A visit plan of one's own over a protocol with ECGs and scores: refused
   // until the visits of those are given too, also as no rows.

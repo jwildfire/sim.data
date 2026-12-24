@@ -30,11 +30,8 @@ test_that("the shipped set is kept until a file changes, and another folder is r
   on.exit(shipped$files <- NULL)
   shipped$workflows$path <- "kept"
   expect_identical(ds_workflows()$path, "kept")
-  # Another time or size of one file, or a file more or less.
-  for (change in list(
-    function(x) { x$mtime[[1]] <- x$mtime[[1]] - 1; x }, function(x) { x$size[[2]] <- x$size[[2]] + 1; x },
-    function(x) x[-3, ]
-  )) {
+  # Another byte in one file, or a file more or less.
+  for (change in list(function(x) { x[[2]][[1]] <- as.raw(1); x }, function(x) x[-3], function(x) c(x, new.yaml = list(raw())))) {
     shipped$workflows$path <- "kept"
     shipped$files <- change(shipped$files)
     expect_identical(ds_workflows(), first)
@@ -48,6 +45,13 @@ test_that("the shipped set is kept until a file changes, and another folder is r
   writeLines(sub("Arm A", "Arm X", readLines(f)), f)
   expect_identical(ds_workflows(own)$reference$arms$rows[[1]][[2]], "Arm X")
   expect_identical(ds_workflows()$reference$arms$rows[[1]][[2]], "Arm A")
+  # A change that keeps the size and the time of a file is seen too.
+  was <- contents(f)
+  at <- file.info(f)
+  writeLines(sub("Arm X", "Arm Y", readLines(f)), f)
+  Sys.setFileTime(f, at$mtime)
+  expect_identical(file.info(f)[c("size", "mtime")], at[c("size", "mtime")])
+  expect_false(identical(contents(f), was))
 })
 
 test_that("ids must be unique", {

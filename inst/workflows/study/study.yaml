@@ -110,10 +110,10 @@ meta:
              || ' starts within 2 standard deviations of '
              || CASE WHEN n.near_min AND n.near_max THEN 'its least and its largest value (score_min, score_max)'
                      WHEN n.near_min THEN 'its least value (score_min)' ELSE 'its largest value (score_max)' END
-             || ', where results are cut, so from the first visit after first dose its mean '
-             || CASE WHEN n.near_min AND n.near_max THEN 'is pushed away from both'
-                     WHEN n.near_min THEN 'is pushed up' ELSE 'is pushed down' END
-             || ', whatever change is asked for.' AS note
+             || ', where results are cut, so its mean can come out '
+             || CASE WHEN n.near_min AND n.near_max THEN 'higher or lower'
+                     WHEN n.near_min THEN 'higher' ELSE 'lower' END
+             || ' than asked for at any visit, also before first dose and with no change asked for.' AS note
       FROM (SELECT s.score_name,
                    coalesce(s.score_base - s.score_min < 2 * s.spread, false) AS near_min,
                    coalesce(s.score_max - s.score_base < 2 * s.spread, false) AS near_max
@@ -126,15 +126,15 @@ meta:
     # A mean that starts further off and that its change, or an arm's effect,
     # brings there. One note per score and limit, with the arms it holds for.
     - >-
-      SELECT 'The change of the score '
+      SELECT 'The full change of the score '
              || CASE WHEN length(m.score_name) > 200 THEN left(m.score_name, 200) || '...' ELSE m.score_name END
              || CASE WHEN count(*) = m.arms_all THEN ''
                      WHEN count(*) > 5 THEN ' on ' || count(*) || ' of the ' || m.arms_all || ' arms'
                      ELSE ' on ' || string_agg(CASE WHEN length(m.arm_name) > 200 THEN left(m.arm_name, 200) || '...'
                                                     ELSE m.arm_name END, ', ' ORDER BY m.arm_n) END
-             || ' brings its mean within 2 standard deviations of '
+             || ' would bring its mean within 2 standard deviations of '
              || CASE WHEN m.near_min THEN 'its least value (score_min)' ELSE 'its largest value (score_max)' END
-             || ', where results are cut, so the change comes out smaller than asked for.' AS note
+             || ', where results are cut, so what comes out can differ from the change asked for.' AS note
       FROM (SELECT x.score_name, x.arm_n, x.arm_name, (SELECT count(*) FROM arms b) AS arms_all,
                    coalesce(x.to_min >= 2 * x.spread AND x.to_min + x.moved < 2 * x.spread, false) AS near_min,
                    coalesce(x.to_max >= 2 * x.spread AND x.to_max - x.moved < 2 * x.spread, false) AS near_max

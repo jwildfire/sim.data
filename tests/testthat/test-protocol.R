@@ -266,28 +266,52 @@ test_that("an ECG or a score is one by its name, whatever it collects and with a
   expect_identical(read(name = weight, domain = "VS"), vitals)
 })
 
-test_that("an ECG or a score whose words also name vital signs or labs is noted", {
-  notes <- function(...) {
+test_that("an ECG or a score whose words also name vital signs or labs is noted, at a visit that has none", {
+  notes <- function(..., schedule = NULL) {
     p <- small_list()
     p$activities <- lapply(seq_along(list(...)), function(i) c(list(id = paste0("a", i)), list(...)[[i]]))
-    p$schedule <- list(v1 = lapply(p$activities, `[[`, "id"))
+    p$schedule <- if (is.null(schedule)) list(v1 = lapply(p$activities, `[[`, "id")) else schedule
     grep("^Activities read as an ECG or a score", ds_protocol(p)$notes, value = TRUE)
   }
-  both <- list(
-    list(name = "Vital signs and 12-lead ECG"), list(name = "Hematology, chemistry and ECG"),
-    list(name = "Child-Pugh score", collects = list("Albumin", "Total Bilirubin", "Serum creatinine")),
-    list(name = "ECG", collects = list("Heart rate", "Blood pressure")), list(name = "Body weight (digital scale)")
+  says <- function(what, ...) {
+    paste0("Activities read as an ECG or a score by their name, at a visit where no other activity gives the ", what,
+           " that their words also name, so that visit has none unless you give it some (", ...length(), "): ",
+           paste(c(...), collapse = "; "), ".")
+  }
+  a <- function(name, ...) list(name = name, collects = list(...))
+  both <- a("Vital signs, chemistry and ECG")
+  child <- a("Child-Pugh score", "Albumin", "Total Bilirubin")
+  expect_identical(
+    notes(a("Vital signs and 12-lead ECG"), both, child, a("ECG", "Heart rate", "Blood pressure"), a("Body weight (digital scale)")),
+    c(says("vital signs", "Vital signs and 12-lead ECG", both$name, "ECG", "Body weight (digital scale)"),
+      says("lab tests", both$name, child$name))
   )
-  expect_identical(do.call(notes, c(both, list(list(name = "Hematology")))), paste0(
-    "Activities read as an ECG or a score by their name, so the vital signs or lab tests that their words also name are not ",
-    "simulated (5): Vital signs and 12-lead ECG; Hematology, chemistry and ECG; Child-Pugh score; ECG; Body weight (digital scale)."
-  ))
-  # Nothing is lost: an ECG has a heart rate, and a domain that is given, also null, is the file's own word.
-  expect_length(notes(
-    list(name = "12-lead ECG"), list(name = "ECG at rest", collects = list("Heart rate", "QTcF")), list(name = "MMSE"),
-    list(name = "Vital signs and ECG", domain = NULL), list(name = "Weight scale", domain = "QS")
-  ), 0)
-  long <- notes(list(name = paste("ECG and weight", strrep("n", 3000))))
+  # Each kind for itself: what another activity gives at the visit is not lost.
+  vitals <- list(name = "Vital signs")
+  labs <- list(name = "Hematology")
+  expect_identical(notes(both, child, vitals), says("lab tests", both$name, child$name))
+  expect_identical(notes(both, child, labs), says("vital signs", both$name))
+  expect_length(notes(both, child, labs, vitals), 0)
+  # A lab activity that says no tests gives none.
+  expect_identical(notes(child, list(name = "Laboratory")), says("lab tests", child$name))
+  # One visit without is enough.
+  expect_length(notes(both, vitals, labs, schedule = list(v1 = list("a1", "a2", "a3"), v2 = list("a2"))), 0)
+  expect_identical(notes(both, vitals, labs, schedule = list(v1 = list("a1", "a2", "a3"), v2 = list("a1", "a3"))), says("vital signs", both$name))
+  # Whole words that name a measurement.
+  for (x in list(
+    a("St. George's Respiratory Questionnaire (SGRQ)"), a("Chronic Respiratory Questionnaire"), a("SF-36", "Physical functioning", "Vitality"),
+    a("Vitality scale"), a("Weighted pain score"), a("Impact of Weight questionnaire"), a("ECG prior to PK blood sample"), a("MMSE"),
+    a("12-lead ECG", "Heart rate"), a("ECG at rest", "Heart-rate", "QTcF"), a("Mood score", "Blood", "Pressure"),
+    # A domain that is given, also null, is the file's own word.
+    list(name = "Vital signs and ECG", domain = NULL), list(name = "Pulse scale", domain = "QS")
+  )) expect_length(notes(x), 0)
+  for (x in list(a("Pulse and pain score"), a("Dyspnea scale", "Respiratory rate"), a("Pain score", "HEART-RATE"), a("ECG and vital sign"))) {
+    expect_identical(notes(x), says("vital signs", x$name))
+  }
+  for (x in list(a("MELD score", "Total Bilirubin", "Creatinine", "INR"), a("Fatigue score", "Hemoglobin (g/dL)"), a("ECG and labs"))) {
+    expect_identical(notes(x), says("lab tests", x$name))
+  }
+  long <- notes(list(name = paste("ECG and body weight", strrep("n", 3000))))
   expect_lt(nchar(long), 1300)
   # The rows are as they were: the ECG, and no vital signs.
   p <- small_list()

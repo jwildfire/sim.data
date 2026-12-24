@@ -148,12 +148,12 @@ test_that("a change or an arm effect that brings the mean near a limit is noted"
     on.exit(ds_close(r))
     r$notes
   }
-  end <- ", where results are cut, so the change comes out smaller than asked for."
-  down <- paste0("The change of the score Down brings its mean within 2 standard deviations of its least value (score_min)", end)
+  end <- ", where results are cut, so what comes out can differ from the change asked for."
+  down <- paste0("The full change of the score Down would bring its mean within 2 standard deviations of its least value (score_min)", end)
   expect_identical(noted(effect_arm = "Drug", effect_of = c("PASI", "Up"), effect_add = c(-15, 45)), c(
     down,
-    paste0("The change of the score PASI on Drug brings its mean within 2 standard deviations of its least value (score_min)", end),
-    paste0("The change of the score Up on Drug brings its mean within 2 standard deviations of its largest value (score_max)", end)
+    paste0("The full change of the score PASI on Drug would bring its mean within 2 standard deviations of its least value (score_min)", end),
+    paste0("The full change of the score Up on Drug would bring its mean within 2 standard deviations of its largest value (score_max)", end)
   ))
   # 20 - 3 is 17, and 2 standard deviations are 2 * sqrt(6^2 + 6^2), just under 17.
   expect_identical(noted(effect_arm = "Drug", effect_of = c("PASI", "Up"), effect_add = c(-0.02, 1)), down)
@@ -166,9 +166,25 @@ test_that("a change or an arm effect that brings the mean near a limit is noted"
   # The arms are named up to five, and counted from there on.
   arms <- c(LETTERS[1:7], strrep("n", 3000))
   some <- function(k) grep("PASI", noted(effect_arm = arms[k], effect_of = "PASI", effect_add = -15, arms = arms), value = TRUE)
-  expect_match(some(c(3, 1, 7)), "^The change of the score PASI on A, C, G brings")
-  expect_match(some(2:7), "^The change of the score PASI on 6 of the 8 arms brings")
-  expect_match(some(8), paste0("^The change of the score PASI on n{200}\\.\\.\\. brings"))
+  expect_match(some(c(3, 1, 7)), "^The full change of the score PASI on A, C, G would bring")
+  expect_match(some(2:7), "^The full change of the score PASI on 6 of the 8 arms would bring")
+  expect_match(some(8), paste0("^The full change of the score PASI on n{200}\\.\\.\\. would bring"))
+})
+
+test_that("what the notes on a limit say of the mean is so", {
+  # 12 is 1.3 standard deviations from 0, before first dose too.
+  s <- data.frame(score_name = c("Low", "Slow"), score_base = c(12, 50), score_sd = c(9, 10), score_change = c(0, -40),
+                  score_day = 1000L, score_min = 0)
+  r <- study(s)
+  on.exit(ds_close(r))
+  expect_length(r$notes, 2)
+  q <- ds_table(r, "raw_qs")
+  at <- function(score, visit) mean(q$qsresn[q$qststnam == score & q$visnam == visit])
+  expect_gt(at("Low", "Screening"), 12.15)
+  expect_gt(at("Low", "VISIT 1"), 12.15)
+  # The study ends long before day 1000, so nothing is lost: the note is of the full change.
+  expect_match(r$notes[[2]], "^The full change of the score Slow would bring its mean within")
+  expect_equal(at("Slow", "Follow-up"), 50 - 40 * 196 / 999, tolerance = 0.03)
 })
 
 test_that("the notes on a score cut a long name", {
@@ -177,8 +193,8 @@ test_that("the notes on a score cut a long name", {
   on.exit(ds_close(r))
   expect_length(r$notes, 2)
   expect_true(all(nchar(r$notes) < 1000))
-  expect_match(r$notes[[1]], "whatever change is asked for\\.$")
-  expect_match(r$notes[[2]], "smaller than asked for\\.$")
+  expect_match(r$notes[[1]], "with no change asked for\\.$")
+  expect_match(r$notes[[2]], "can differ from the change asked for\\.$")
 })
 
 test_that("a score near a limit is pushed away from it, and the run says so", {
@@ -187,8 +203,8 @@ test_that("a score near a limit is pushed away from it, and the run says so", {
   r <- study(s, at(rep(s$score_name, each = 2), c("VISIT 1", "VISIT 2")))
   on.exit(ds_close(r))
   expect_length(r$notes, 2)
-  expect_match(r$notes[[1]], "^The score High starts within 2 standard deviations of its largest value \\(score_max\\).* is pushed down,")
-  expect_match(r$notes[[2]], "^The score Low starts within 2 standard deviations of its least value \\(score_min\\).* is pushed up,")
+  expect_match(r$notes[[1]], "^The score High starts within 2 standard deviations of its largest value \\(score_max\\), .* can come out lower than asked for at any visit,")
+  expect_match(r$notes[[2]], "^The score Low starts within 2 standard deviations of its least value \\(score_min\\), .* can come out higher than asked for at any visit,")
   q <- ds_table(r, "raw_qs")
   moved <- function(n) {
     x <- q[q$qststnam == n, ]

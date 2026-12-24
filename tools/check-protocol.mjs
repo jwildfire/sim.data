@@ -72,14 +72,29 @@ function small() {
     if (!same) bad++;
     console.log((same ? "equal     " : "DIFFERENT ") + "read by its name: " + JSON.stringify(activity));
   }
-  // Which of those are noted, since their words also name vital signs or labs.
-  const albumin = { name: "Child-Pugh score", collects: ["Albumin", "Total Bilirubin", "Serum creatinine"] };
-  const { notes } = read(["v"], [
-    { name: "Vital signs and 12-lead ECG" }, albumin, { name: "12-lead ECG", ...pulse }, { name: "MMSE" }, { name: "Vital signs, ECG", domain: null },
-  ]);
-  const noted = notes.some((n) => n.endsWith("not simulated (2): Vital signs and 12-lead ECG; Child-Pugh score."));
-  if (!noted) bad++;
-  console.log((noted ? "equal     " : "DIFFERENT ") + "an ECG or a score whose words also name vital signs or labs is noted");
+  // Which of those are noted, since their words also name vital signs or lab
+  // tests that the visit then has none of.
+  const vitals = { name: "Vital signs" };
+  const labs = { name: "Hematology" };
+  const both = { name: "Vital signs, chemistry and ECG" };
+  const meld = { name: "MELD score", collects: ["Total Bilirubin", "Creatinine", "INR"] };
+  for (const [activities, noVitals, noLabs] of [
+    [[both, meld], [both], [both, meld]], [[both, meld, vitals], [], [both, meld]], [[both, meld, labs], [both], []], [[both, meld, labs, vitals], [], []],
+    [[meld, { name: "Laboratory" }], [], [meld]], [[{ name: "ECG", collects: ["Heart rate", "Blood pressure"] }], ["ECG"], []],
+    ...["St. George's Respiratory Questionnaire (SGRQ)", "Chronic Respiratory Questionnaire", "Vitality scale", "Weighted pain score", weight,
+      "ECG prior to PK blood sample", "MMSE"].map((name) => [[{ name }], [], []]),
+    [[{ name: "SF-36", collects: ["Physical functioning", "Vitality"] }], [], []], [[{ name: "12-lead ECG", ...pulse }], [], []],
+    [[{ name: "Mood score", collects: ["Blood", "Pressure"] }], [], []], [[{ name: "Vital signs, ECG", domain: null }], [], []],
+    [[{ name: "Pain score", collects: ["HEART-RATE"] }], ["Pain score"], []],
+  ]) {
+    const { notes } = read(["v"], activities);
+    const want = [["vital signs", noVitals], ["lab tests", noLabs]].filter(([, x]) => x.length).map(([what, x]) =>
+      "Activities read as an ECG or a score by their name, at a visit where no other activity gives the " + what +
+        " that their words also name, so that visit has none unless you give it some (" + x.length + "): " + x.map((a) => a.name ?? a).join("; ") + ".");
+    const same = isDeepStrictEqual(notes.filter((n) => n.startsWith("Activities read as")), want);
+    if (!same) bad++;
+    console.log((same ? "equal     " : "DIFFERENT ") + "noted by their words: " + activities.map((a) => a.name).join("; "));
+  }
   const scores = Array.from({ length: 5000 }, (_, i) => ({ name: "Score " + i }));
   const four = read(["v", "w", "x", "y"], scores);
   const five = read(["v", "w", "x", "y", "z"], scores);

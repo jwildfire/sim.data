@@ -60,7 +60,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   # The package's own folder is read once a session, and again when one of its
   # files changes. A folder of the caller's is read every time.
   own <- identical(normalizePath(path), normalizePath(system.file("workflows", package = "sim.data"), mustWork = FALSE))
-  now <- if (own) file.info(files, extra_cols = FALSE)[c("size", "mtime")]
+  now <- if (own) contents(files)
   if (own && identical(shipped$files, now)) return(shipped$workflows)
 
   problems <- character()
@@ -237,9 +237,12 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   out
 }
 
-# The package's own workflows as last read, with the sizes and times of their
-# files (ds_workflows()).
+# The package's own workflows as last read, with what their files held
+# (ds_workflows()).
 shipped <- new.env(parent = emptyenv())
+# Not the sizes and times of the files: some file systems count whole seconds,
+# and an edit may keep both.
+contents <- function(files) sapply(files, function(f) readBin(f, "raw", file.size(f)), simplify = FALSE)
 
 #' @export
 print.sim_data_workflows <- function(x, ...) {
