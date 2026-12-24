@@ -258,7 +258,9 @@ file_inside <- function(file, folder) {
   path <- suppressWarnings(normalizePath(path, winslash = "/", mustWork = FALSE))
   if (!inside(path)) outside()
   if (!suppressWarnings(file.exists(path)) || dir.exists(path)) {
-    stop("The study file names a protocol file that is not there: ", brief(suppressWarnings(basename(file))), ".", call. = FALSE)
+    # Not basename(): on Linux it stops at a path that is too long.
+    name <- sub("^.*/", "", sub("/+$", "", file))
+    stop("The study file names a protocol file that is not there: ", brief(name), ".", call. = FALSE)
   }
   path
 }
