@@ -1,4 +1,8 @@
-# sim.data (development)
+# sim.data 0.6.0
+
+You can make single sites stand out and plant a few known signals, to see whether
+a monitoring report finds them. All data is still simulated. Everything new is off
+by default: the same settings and seed give the same rows as in 0.5.0.
 
 ## Breaking changes
 
@@ -12,9 +16,7 @@
 
 ## Unusual sites and planted signals
 
-Four additions, all off by default: a study that uses none keeps its rows.
-README's "Unusual sites and planted signals" shows them, in R and in the
-browser.
+README's "Unusual sites and planted signals" shows these, in R and in the browser.
 
 - New reference table `site_traits`: one row per site made to differ, by its
   size, the adverse events and protocol deviations it writes down or has more
@@ -43,6 +45,12 @@ browser.
 - For anyone who writes workflows: a table can be `run_only: true`, the study
   workflow can have `Notes`, and `ae_terms` has numbers for the terms of each
   use (`study_n`, `screen_n`, `liver_n`).
+
+## Not in this release
+
+- Scores, ECGs, and effects by arm. A study file with `conduct.scores` or
+  `conduct.arm_effects` is still refused with a sentence that says so.
+- Sites made to differ in screen failures, early departures or opening day.
 
 ## Fixed
 

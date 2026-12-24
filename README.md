@@ -566,7 +566,7 @@ appends the rows and the event workflow that calls it.
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
 
-## Not in 0.5.0
+## Not in 0.6.0
 
 - Scores, and effects by arm: every arm has the same rates.
 - A protocol's planned age and eligibility criteria: ages and criteria are the same
@@ -593,11 +593,11 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.5.0 does not make.
+  fate, a change to how every domain is driven that 0.6.0 does not make.
 - Lab, vital sign and response values that change over time: each value is
   drawn on its own at each visit, kept within plausible limits. Only the
   results of a liver course follow each other.
-- A TypeScript engine (planned for a later release). The browser engine in 0.5.0 is
+- A TypeScript engine (planned for a later release). The browser engine in 0.6.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim
