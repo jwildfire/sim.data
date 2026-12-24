@@ -16,7 +16,7 @@ table:
     - {name: pk_n, type: INTEGER, number_rows: true}
     - {name: pk_visit, type: VARCHAR}
     - {name: pk_day, type: INTEGER}
-    - {name: pktpt, type: VARCHAR}
+    - {name: pk_name, type: VARCHAR}
     - {name: pk_time, type: VARCHAR}
 rows:
   - [1, VISIT 1, 1, Cycle 1 Day 1, Pre-dose]
@@ -31,8 +31,8 @@ checks:
     SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem
     FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)
   - >-
-    SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem
-    FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''
+    SELECT 'pk_samples needs a visit and a name (pk_name) for every sample.' AS problem
+    FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pk_name, '') = ''
   - >-
-    SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) from 1 to 36500.' AS problem
+    SELECT 'The sample ' || s.pk_name || ' needs a day of the cycle (pk_day) from 1 to 36500.' AS problem
     FROM pk_samples s WHERE NOT coalesce(s.pk_day BETWEEN 1 AND 36500, false) ORDER BY 1

@@ -1815,10 +1815,10 @@
           "name": "rows",
           "kind": "Sql",
           "when": null,
-          "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+          "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pk_name AS pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_pk\n  Description: >-\n    One pharmacokinetic sample (Raw_PK), filed under the folder of its\n    visit and dated the day it is taken (pkdat, text in the form\n    YYYY-MM-DD, as gsm.datasim writes it). Performed (pkperf Yes) 95% of\n    the time.\n  Reads: [ev]\n  Appends: [raw_pk]\n  Calls: []\ntable:\n  name: raw_pk\n  gsm: Raw_PK\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: pktpt, type: VARCHAR}\n    - {name: pkperf, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: foldername, type: VARCHAR, gsm: visit}\n    - {name: pkdat, type: VARCHAR, description: \"The day the sample is taken, as text YYYY-MM-DD.\"}\n    - {name: pk_time, type: VARCHAR, internal: true, description: \"Nominal time of the sample (Pre-dose, 1 Hour Post-dose, ...); tells apart the samples of one day (kept for checks; not a gsm.datasim column).\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_pk BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.pktpt,\n          CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n          ev.subjid,\n          ev.visit_name AS foldername,\n          strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n          ev.pk_time,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_pk\n  Description: >-\n    One pharmacokinetic sample (Raw_PK), filed under the folder of its\n    visit and dated the day it is taken (pkdat, text in the form\n    YYYY-MM-DD, as gsm.datasim writes it). Performed (pkperf Yes) 95% of\n    the time.\n  Reads: [ev]\n  Appends: [raw_pk]\n  Calls: []\ntable:\n  name: raw_pk\n  gsm: Raw_PK\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: pktpt, type: VARCHAR}\n    - {name: pkperf, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: foldername, type: VARCHAR, gsm: visit}\n    - {name: pkdat, type: VARCHAR, description: \"The day the sample is taken, as text YYYY-MM-DD.\"}\n    - {name: pk_time, type: VARCHAR, internal: true, description: \"Nominal time of the sample (Pre-dose, 1 Hour Post-dose, ...); tells apart the samples of one day (kept for checks; not a gsm.datasim column).\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_pk BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.pk_name AS pktpt,\n          CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n          ev.subjid,\n          ev.visit_name AS foldername,\n          strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n          ev.pk_time,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
     },
     {
       "id": "raw_query",
@@ -4443,7 +4443,7 @@
     {
       "id": "pk_samples",
       "table": "pk_samples",
-      "columns": ["pk_n", "pk_visit", "pk_day", "pktpt", "pk_time"],
+      "columns": ["pk_n", "pk_visit", "pk_day", "pk_name", "pk_time"],
       "rows": 7
     },
     {

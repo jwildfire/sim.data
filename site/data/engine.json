@@ -4462,7 +4462,7 @@
           "type": "INTEGER"
         },
         {
-          "name": "pktpt",
+          "name": "pk_name",
           "type": "VARCHAR"
         },
         {
@@ -4470,7 +4470,7 @@
           "type": "VARCHAR"
         }
       ],
-      "checks": ["SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)", "SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''", "SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) from 1 to 36500.' AS problem FROM pk_samples s WHERE NOT coalesce(s.pk_day BETWEEN 1 AND 36500, false) ORDER BY 1"],
+      "checks": ["SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)", "SELECT 'pk_samples needs a visit and a name (pk_name) for every sample.' AS problem FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pk_name, '') = ''", "SELECT 'The sample ' || s.pk_name || ' needs a day of the cycle (pk_day) from 1 to 36500.' AS problem FROM pk_samples s WHERE NOT coalesce(s.pk_day BETWEEN 1 AND 36500, false) ORDER BY 1"],
       "rows": [
         [
           "1",
@@ -5966,9 +5966,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pk_name AS pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pk_name AS pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
