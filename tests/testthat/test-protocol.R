@@ -404,7 +404,7 @@ test_that("a protocol that cannot be used says why in one sentence", {
     p <- change(p)
     expect_error(ds_run(protocol = p), says)
   }
-  expect_error(ds_protocol("nowhere.json"), "^There is no protocol file at nowhere\\.json\\.$")
+  expect_error(ds_protocol("nowhere.json"), "^There is no protocol file called nowhere\\.json\\.$")
   expect_error(ds_protocol(list(a = 1)), "^This is not a protocol of the format study\\.builder/protocol/1\\.$")
   bad("^This is not a protocol", function(p) replace(p, "format", "study.builder/protocol/2"))
   bad("^The protocol has no visits\\.$", function(p) replace(p, "visits", list(list())))

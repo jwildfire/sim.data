@@ -306,7 +306,12 @@ test_that("a file that is not read stops with one sentence and the class sim_dat
   expect_identical(said(ds_config(tagged, shared)), paste("The study file could not be read: line 2 holds", tag))
   expect_identical(said(ds_config("gone.yaml", shared)), "There is no study file called gone.yaml.")
   expect_identical(said(ds_protocol(tagged, shared)), paste("The protocol file could not be read: line 2 holds", tag))
-  expect_identical(said(ds_protocol("gone.json", shared)), "There is no protocol file at gone.json.")
+  expect_identical(said(ds_protocol("gone.json", shared)), "There is no protocol file called gone.json.")
+  expect_identical(said(ds_protocol(file.path(folder, "gone.json"), shared)), "There is no protocol file called gone.json.")
+  expect_identical(said(ds_run(workflows = shared, protocol = file.path(folder, "gone.json"))), "There is no protocol file called gone.json.")
+  expect_identical(said(ds_protocol(folder, shared)), paste0("There is no protocol file called ", basename(folder), "."))
+  expect_identical(said(ds_protocol(file.path(folder, long), shared)), paste0("There is no protocol file called ", strrep("n", 200), "...."))
+  expect_identical(said(ds_protocol("", shared)), "There is no protocol file called \"\".")
   expect_identical(said(study("protocol: {file: gone.json}")), "The study file names a protocol file that is not there: gone.json.")
   for (file in c("../p.json", "https://x.example/p.json", "/etc/hosts", "")) {
     e <- expect_error(study(paste0("protocol: {file: \"", file, "\"}")), "^The study file's protocol\\.file must name a file in the study file's own folder")

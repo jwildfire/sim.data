@@ -390,7 +390,6 @@ also_names <- function(words, domain) {
 # The protocol as a list, from a file or as given.
 read_protocol_file <- function(protocol) {
   if (is.character(protocol) && length(protocol) == 1L && !is.na(protocol)) {
-    if (!file.exists(protocol) || dir.exists(protocol)) stop_unread("There is no protocol file at ", protocol, ".")
     protocol <- read_document(protocol, "protocol")
   }
   if (is.list(protocol) && is.null(protocol[["format"]]) && is.list(protocol[["study"]]) &&
