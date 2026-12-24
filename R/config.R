@@ -329,7 +329,7 @@ ds_settings <- function(config, workflows = ds_workflows()) {
   declared <- meta$Params %||% list()
   over_protocol <- function(params) over_params(protocol$params %||% list(), params, workflows)
   given <- over_protocol(config$params)
-  same <- function(a, b) !is.null(a) && !is.null(b) && a == b
+  same <- function(a, b) !is.null(a) && !is.null(b) && same_values(a, b)
   text <- function(x) if (is.null(x)) NA_character_ else limit_text(x)
 
   without <- function(nm) {
@@ -366,7 +366,7 @@ ds_settings <- function(config, workflows = ds_workflows()) {
       value = text(nrow(value)), start = text(nrow(start)),
       from = if (id %in% names(config$reference)) "study file" else if (planned) "protocol" else "default",
       planned = if (planned) text(nrow(start)) else NA_character_,
-      departs = if (identical(value, start)) NA_character_ else if (planned) "protocol" else "default"
+      departs = if (same_rows(value, start)) NA_character_ else if (planned) "protocol" else "default"
     )
   })
   about <- ds_params(workflows)
@@ -380,6 +380,14 @@ ds_settings <- function(config, workflows = ds_workflows()) {
     stringsAsFactors = FALSE
   )
 }
+
+# Whether two values, or two columns of them, are the same. R reads a number of
+# 16 or 17 digits up to 4 parts in 10^16 off, so less than 1 in 10^15 is none.
+same_values <- function(a, b) {
+  near <- if (is.numeric(a) && is.numeric(b)) abs(a - b) <= 1e-15 * abs(b) else a == b
+  identical(is.na(a), is.na(b)) && all(near, na.rm = TRUE)
+}
+same_rows <- function(a, b) nrow(a) == nrow(b) && all(mapply(same_values, a, b))
 
 #' Write a study file, study.yaml
 #'

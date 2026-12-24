@@ -491,8 +491,8 @@ export function settingsOf(document, engine) {
     // The name of a protocol is not the study's id, and an empty text says nothing.
     const planned = name === "study_id" ? undefined : protocol?.params[name] || undefined;
     const sized = name === "n_participants" && protocol !== null && study.values.n_planned.value > 0;
-    const from = set ? "study file" : Object.hasOwn(given, name) ? "protocol" : value === d.default && !sized ? "default" : "worked out";
-    const changed = value !== null && value !== (planned ?? d.default) && (planned !== undefined || value !== start);
+    const from = set ? "study file" : Object.hasOwn(given, name) ? "protocol" : same(value, d.default) && !sized ? "default" : "worked out";
+    const changed = value !== null && !same(value, planned ?? d.default) && (planned !== undefined || !same(value, start));
     return {
       name, group: d.group, kind: "setting", label: d.label ?? null, unit: d.unit ?? null, value, start, from,
       ...(planned !== undefined && { planned }), departs: !changed ? null : planned === undefined ? "default" : "protocol",
@@ -507,11 +507,15 @@ export function settingsOf(document, engine) {
       name: r.id, group: r.group, kind: "table", label: r.label ?? null, unit: null, value: value.length, start: start.length,
       from: Object.hasOwn(config.reference, r.id) ? "study file" : planned ? "protocol" : "default",
       ...(planned && { planned: start.length }),
-      departs: JSON.stringify(value) === JSON.stringify(start) ? null : planned ? "protocol" : "default",
+      departs: sameRows(value, start) ? null : planned ? "protocol" : "default",
     };
   });
   return [...settings, ...tables];
 }
+
+// R: same_values() and same_rows(). R reads a long number a little off.
+const same = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-15 * Math.abs(b) : a === b);
+const sameRows = (a, b) => a.length === b.length && a.every((row, i) => Object.keys(row).every((name) => same(row[name], b[i][name])));
 
 // R: ds_write_config(). The study of a run as a study file: a plain object, to
 // be written as JSON or YAML, with every setting and every table in full.

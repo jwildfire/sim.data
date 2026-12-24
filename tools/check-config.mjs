@@ -140,6 +140,11 @@ if (!given.length) {
     rows.n_planned.planned === 30, rows.n_participants.value === 40, rows.months.value === null, rows.visit_plan.planned === 1,
     JSON.stringify(document) === before, isDeepStrictEqual(settingsOf(readConfig(document, engine), engine), list),
   ];
+  // Numbers that R may read as the same are the same here too.
+  for (const [weight, departs] of [[0.9090909090909092, null], [0.909090909090911, "protocol"]]) {
+    const x = settingsOf(study({ protocol: { file: protocol({ arms: [{ name: "A", weight: 0.9090909090909091 }] }), arms: [{ arm_name: "A", arm_weight: weight }] } }), engine);
+    listIs.push(x.find((r) => r.name === "arms").departs === departs);
+  }
   if (listIs.includes(false)) bad++;
   console.log((listIs.includes(false) ? "DIFFERENT " : "equal     ") + "the list of settings in JavaScript: " + listIs.join(", "));
   // Rows are written there with only the columns that hold something. The

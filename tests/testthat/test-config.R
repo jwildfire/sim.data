@@ -114,6 +114,20 @@ test_that("the list says where a value comes from, what it was, and what it depa
   row("n_participants", "50", NA, "study file", NA, "default")
 })
 
+test_that("a long number that R reads a little off is no change, and one that differs in 15 digits is", {
+  departs <- function(protocol, study) {
+    f <- study_file("protocol:", "  file: p.json", "  arms:", paste0("    - {arm_name: A, arm_weight: ", study, "}"))
+    writeLines(paste0('{"format": "study.builder/protocol/1", "visits": [{"id": "v1", "day": 1}], "arms": [{"name": "A", "weight": ', protocol, "}]}"),
+      file.path(dirname(f), "p.json"))
+    x <- ds_settings(f, shared)
+    x$departs[x$name == "arms"]
+  }
+  expect_identical(departs("0.9090909090909091", "0.9090909090909091"), NA_character_)
+  expect_identical(departs("2.97", "2.9699999999999998"), NA_character_)
+  expect_identical(departs("999999999999999", "999999999999998"), "protocol")
+  expect_identical(departs("0.000100000000000001", "0.0001"), "protocol")
+})
+
 test_that("a study file holds a whole study", {
   x <- ds_config(whole)
   expect_s3_class(x, "sim_data_config")
