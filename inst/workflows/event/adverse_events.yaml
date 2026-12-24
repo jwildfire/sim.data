@@ -28,13 +28,23 @@ steps:
       repeat: >-
         CAST(floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10)
              * ceil(greatest(ev.ae_factor, 1) * ev.arm_ae_times * ev.arm_term_times) AS INTEGER)
+      # What an arm does to single terms is read once, as two lists: the number of
+      # the term and the arm, and the times beside it. A subquery on the slot's
+      # own columns would hold every slot in memory, and few of them are kept.
       where: >-
         u(ev.event_id, 'occurs') < ev.ae_rate / 3.0
           * least(1, greatest(ev.ae_factor, 1) * ev.arm_ae_times
                        * CASE WHEN ev.first_dose_dt IS NULL THEN 1
-                              ELSE coalesce((SELECT e.effect_times FROM arm_effects e JOIN ae_terms t ON t.term = e.effect_of
-                                             WHERE e.effect_arm = ev.arm AND e.effect_on = 'ae'
-                                               AND t.study_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.study_n) FROM ae_terms t2))), 1) END
+                              ELSE coalesce(
+                                (SELECT list(e.effect_times ORDER BY t.study_n, e.effect_arm)
+                                 FROM arm_effects e JOIN ae_terms t ON t.term = e.effect_of
+                                 WHERE e.effect_on = 'ae' AND t.study_n IS NOT NULL)
+                                [list_position(
+                                  (SELECT list(CAST(t.study_n AS VARCHAR) || ' ' || e.effect_arm ORDER BY t.study_n, e.effect_arm)
+                                   FROM arm_effects e JOIN ae_terms t ON t.term = e.effect_of
+                                   WHERE e.effect_on = 'ae' AND t.study_n IS NOT NULL),
+                                  CAST(u_int(ev.event_id, 'term', 1, (SELECT count(t2.study_n) FROM ae_terms t2)) AS VARCHAR)
+                                    || ' ' || ev.arm)], 1) END
                      - floor((ev.rep - 1) / floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10)))
       with:
         event_dt: >-

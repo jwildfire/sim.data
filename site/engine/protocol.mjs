@@ -208,8 +208,14 @@ export function readProtocol(protocol, engine) {
     // activity is, then by the words of its name and of what it collects. One
     // of null says that it is not simulated, but for an ECG or a score: see
     // kindOf().
-    const domain = Object.hasOwn(a, "domain") ? text(a, "domain") : kindOf(name) || domainOf([name, ...collects]);
-    return { id, name, domain, kind: domain || kindOf(name), collects };
+    const words = [name, ...collects];
+    const open = !Object.hasOwn(a, "domain");
+    const domain = open ? kindOf(name) || domainOf(words) : text(a, "domain");
+    // One activity stands for one thing. What its words also name is not
+    // simulated, and noted; an ECG has a heart rate of its own.
+    const rest = domain === "EG" ? words.map((x) => lower(x).replaceAll("heart rate", "")) : words;
+    const also = open && ["EG", "QS"].includes(domain) && ["VS", "LB"].includes(domainOf(rest));
+    return { id, name, domain, kind: domain || kindOf(name), collects, also };
   });
   const schedule = own(protocol, "schedule") ?? null;
   if (schedule !== null && !isRecord(schedule)) throw new Error("The protocol's schedule must list activities by visit id.");
@@ -234,12 +240,14 @@ export function readProtocol(protocol, engine) {
   const labs = labReader(engine);
   const unused = new Set();
   const rated = new Set();
+  const alsoNamed = new Set();
   const visitEcgs = [];
   const visitScores = [];
   const visitForms = [];
   const visitLabs = [];
   visits.forEach((v, i) => {
     for (const a of here[i]) if (!["VS", "LB", "AE", "EG", "QS"].includes(a.kind)) unused.add(a.name);
+    for (const a of here[i]) if (a.also) alsoNamed.add(a.name);
     if (here[i].some((a) => a.kind === "EG")) visitEcgs.push({ ecg_visit: v.name });
     const drawn = new Set();
     for (const a of here[i]) if (a.domain === "LB") for (const n of labs.testsOf(a)) drawn.add(n);
@@ -321,6 +329,12 @@ export function readProtocol(protocol, engine) {
   const catalog = labs.tables();
   say("Activities that are not simulated", unused);
   say("Scores the protocol measures, each simulated only when the reference table scores has a row for it", rated);
+  if (alsoNamed.size) {
+    notes.push(
+      "Activities read as an ECG or a score by their name, so the vital signs or lab tests that their words also name are " +
+        "not simulated (" + alsoNamed.size + "): " + brief([...alsoNamed].join("; "), 1000) + "."
+    );
+  }
   say("Lab tests left out, since their result is not a number", catalog.yesNo);
   say("Lab tests recorded without a result, since the lab catalog has no range for them", catalog.noRange);
   say("Lab activities left out, since the protocol does not say which tests they hold", catalog.noTests);

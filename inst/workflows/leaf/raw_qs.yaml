@@ -52,9 +52,7 @@ steps:
           SELECT
             ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,
             ev.score_sd, ev.score_min, ev.score_max,
-            coalesce(ev.score_change, 0)
-              + coalesce((SELECT e.effect_add FROM arm_effects e WHERE e.effect_arm = ev.arm AND e.effect_on = 'score'
-                            AND e.effect_of = ev.score_name), 0) AS score_change,
+            coalesce(ev.score_change, 0) + coalesce(e.effect_add, 0) AS score_change,
             coalesce(ev.score_own, 0.5) AS own,
             coalesce(ev.score_dec, 0) AS score_dec,
             u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',
@@ -62,12 +60,17 @@ steps:
             ev.invid || '/' || ev.subjid || '/' || ev.score_name AS person,
             ev.event_dt - ev.first_dose_dt AS days,
             -- To the day of the full change: score_day, or the last visit the score is measured at.
-            greatest(1, coalesce(ev.score_day - 1,
-              (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)) FROM visit_plan p
-               WHERE NOT EXISTS (SELECT 1 FROM visit_scores)
-                  OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = ev.score_name)),
-              1)) AS full_days,
+            greatest(1, coalesce(ev.score_day - 1, f.last_visit, 1)) AS full_days,
             ev.event_id,
             ev.event_dt + ev.entry_lag AS entered_dt
           FROM ev
+          LEFT JOIN arm_effects e ON e.effect_arm = ev.arm AND e.effect_on = 'score' AND e.effect_of = ev.score_name
+          LEFT JOIN (
+            SELECT k.score_name, k.visit_gap_days, max(plan_offset(p.visit_day, p.visit_gaps, k.visit_gap_days)) AS last_visit
+            FROM (SELECT DISTINCT ev.score_name, ev.visit_gap_days FROM ev) k
+            CROSS JOIN visit_plan p
+            WHERE NOT EXISTS (SELECT 1 FROM visit_scores)
+               OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = k.score_name)
+            GROUP BY k.score_name, k.visit_gap_days
+          ) f ON f.score_name = ev.score_name AND f.visit_gap_days = ev.visit_gap_days
         ) q

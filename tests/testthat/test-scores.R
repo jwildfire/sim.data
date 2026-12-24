@@ -138,6 +138,49 @@ test_that("a score is known by the name of its activity", {
   expect_identical(activity_kind("Diary", "QS"), "QS")
 })
 
+test_that("a change or an arm effect that brings the mean near a limit is noted", {
+  s <- data.frame(score_name = c("PASI", "Up", "Down", "Free"), score_base = c(20, 50, 20, 20), score_sd = c(6, 10, 5, 6),
+                  score_change = c(-3, 0, -20, -20), score_min = c(0, 0, 0, NA), score_max = c(72, 100, NA, NA))
+  noted <- function(..., arms = c("Placebo", "Drug"), scores = s) {
+    r <- ds_run(list(n_participants = 4, n_sites = 1), reference = list(
+      arms = data.frame(arm_name = arms, arm_weight = 1), scores = scores, arm_effects = data.frame(effect_on = "score", ...)
+    ))
+    on.exit(ds_close(r))
+    r$notes
+  }
+  end <- ", where results are cut, so the change comes out smaller than asked for."
+  down <- paste0("The change of the score Down brings its mean within 2 standard deviations of its least value (score_min)", end)
+  expect_identical(noted(effect_arm = "Drug", effect_of = c("PASI", "Up"), effect_add = c(-15, 45)), c(
+    down,
+    paste0("The change of the score PASI on Drug brings its mean within 2 standard deviations of its least value (score_min)", end),
+    paste0("The change of the score Up on Drug brings its mean within 2 standard deviations of its largest value (score_max)", end)
+  ))
+  # 20 - 3 is 17, and 2 standard deviations are 2 * sqrt(6^2 + 6^2), just under 17.
+  expect_identical(noted(effect_arm = "Drug", effect_of = c("PASI", "Up"), effect_add = c(-0.02, 1)), down)
+  expect_length(noted(effect_arm = "Drug", effect_of = "PASI", effect_add = -0.1), 2)
+  # A score that starts near a limit has its own note, and not this one.
+  near <- noted(effect_arm = "Drug", effect_of = "Low", effect_add = -3,
+    scores = data.frame(score_name = "Low", score_base = 12, score_sd = 9, score_min = 0))
+  expect_length(near, 1)
+  expect_match(near, "^The score Low starts within")
+  # The arms are named up to five, and counted from there on.
+  arms <- c(LETTERS[1:7], strrep("n", 3000))
+  some <- function(k) grep("PASI", noted(effect_arm = arms[k], effect_of = "PASI", effect_add = -15, arms = arms), value = TRUE)
+  expect_match(some(c(3, 1, 7)), "^The change of the score PASI on A, C, G brings")
+  expect_match(some(2:7), "^The change of the score PASI on 6 of the 8 arms brings")
+  expect_match(some(8), paste0("^The change of the score PASI on n{200}\\.\\.\\. brings"))
+})
+
+test_that("the notes on a score cut a long name", {
+  s <- data.frame(score_name = paste0(strrep("n", 3e5), 1:2), score_base = c(4, 9), score_sd = 1, score_change = c(0, -6), score_min = 3)
+  r <- ds_run(list(n_participants = 4, n_sites = 1), reference = list(scores = s))
+  on.exit(ds_close(r))
+  expect_length(r$notes, 2)
+  expect_true(all(nchar(r$notes) < 1000))
+  expect_match(r$notes[[1]], "whatever change is asked for\\.$")
+  expect_match(r$notes[[2]], "smaller than asked for\\.$")
+})
+
 test_that("a score near a limit is pushed away from it, and the run says so", {
   s <- data.frame(score_name = c("Low", "High", "Mid"), score_base = c(12, 65, 24), score_sd = c(9, 6, 6.5),
                   score_min = 0, score_max = c(144, 70, 70))

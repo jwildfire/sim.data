@@ -266,6 +266,52 @@ test_that("an ECG or a score is one by its name, whatever it collects and with a
   expect_identical(read(name = weight, domain = "VS"), vitals)
 })
 
+test_that("an ECG or a score whose words also name vital signs or labs is noted", {
+  notes <- function(...) {
+    p <- small_list()
+    p$activities <- lapply(seq_along(list(...)), function(i) c(list(id = paste0("a", i)), list(...)[[i]]))
+    p$schedule <- list(v1 = lapply(p$activities, `[[`, "id"))
+    grep("^Activities read as an ECG or a score", ds_protocol(p)$notes, value = TRUE)
+  }
+  both <- list(
+    list(name = "Vital signs and 12-lead ECG"), list(name = "Hematology, chemistry and ECG"),
+    list(name = "Child-Pugh score", collects = list("Albumin", "Total Bilirubin", "Serum creatinine")),
+    list(name = "ECG", collects = list("Heart rate", "Blood pressure")), list(name = "Body weight (digital scale)")
+  )
+  expect_identical(do.call(notes, c(both, list(list(name = "Hematology")))), paste0(
+    "Activities read as an ECG or a score by their name, so the vital signs or lab tests that their words also name are not ",
+    "simulated (5): Vital signs and 12-lead ECG; Hematology, chemistry and ECG; Child-Pugh score; ECG; Body weight (digital scale)."
+  ))
+  # Nothing is lost: an ECG has a heart rate, and a domain that is given, also null, is the file's own word.
+  expect_length(notes(
+    list(name = "12-lead ECG"), list(name = "ECG at rest", collects = list("Heart rate", "QTcF")), list(name = "MMSE"),
+    list(name = "Vital signs and ECG", domain = NULL), list(name = "Weight scale", domain = "QS")
+  ), 0)
+  long <- notes(list(name = paste("ECG and weight", strrep("n", 3000))))
+  expect_lt(nchar(long), 1300)
+  # The rows are as they were: the ECG, and no vital signs.
+  p <- small_list()
+  p$activities <- list(list(id = "a1", name = "Vital signs and ECG"))
+  p$schedule <- list(v1 = list("a1"))
+  r <- ds_protocol(p)$reference
+  expect_identical(list(r$visit_ecgs$ecg_visit, "VS" %in% r$visit_forms$form), list("Screening", FALSE))
+})
+
+test_that("a visit plan of your own needs its own ECG and score visits where the protocol has some", {
+  p <- small_list()
+  p$activities <- list(list(id = "a1", name = "Vital signs", domain = "VS"), list(id = "a2", name = "12-lead ECG"), list(id = "a3", name = "MMSE"))
+  p$schedule <- list(v1 = list("a1"), v2 = list("a1", "a3"), v3 = list("a2"))
+  own <- list(visit_plan = ds_reference("visit_plan"), visit_forms = ds_reference("visit_forms"),
+              pk_samples = ds_reference("pk_samples"), visit_labs = data.frame())
+  run <- function(...) ds_run(list(n_participants = 6, n_sites = 1), protocol = p, reference = c(own, list(...)))
+  expect_error(run(), "^visit_ecgs names the visit Week 2, which visit_plan does not have\\.$")
+  expect_error(run(visit_ecgs = data.frame()), "^visit_scores names the visit Baseline, which visit_plan does not have\\.$")
+  r <- run(visit_ecgs = data.frame(), visit_scores = data.frame())
+  on.exit(ds_close(r))
+  expect_true(all(ds_table(r, "raw_visit")$foldername %in% own$visit_plan$visit_name))
+  expect_equal(nrow(ds_table(r, "raw_eg")), 0)
+})
+
 test_that("an arm is a name, or a name and its weight", {
   with_arms <- function(...) {
     p <- small_list()

@@ -136,8 +136,13 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     # of null says that it is not simulated, but for an ECG or a score: see
     # activity_kind().
     domain <- if ("domain" %in% names(a)) protocol_text(a, "domain") else activity_kind(name, "")
-    if (!nzchar(domain) && !"domain" %in% names(a)) domain <- domain_of(c(name, collects))
-    list(id = id, name = name, domain = domain, collects = collects)
+    said <- c(name, collects)
+    if (!nzchar(domain) && !"domain" %in% names(a)) domain <- domain_of(said)
+    # One activity stands for one thing. What its words also name is not
+    # simulated, and noted; an ECG has a heart rate of its own.
+    if (domain == "EG") said <- gsub("heart rate", "", tolower_ascii(said), fixed = TRUE)
+    also <- !"domain" %in% names(a) && domain %in% c("EG", "QS") && domain_of(said) %in% c("VS", "LB")
+    list(id = id, name = name, domain = domain, collects = collects, also = also)
   })
   act_id <- vapply(activities, `[[`, "", "id")
   schedule <- p[["schedule"]]
@@ -251,6 +256,13 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     notes <- c(notes, paste0(
       "Scores the protocol measures, each simulated only when the reference table scores has a row for it (",
       length(rated), "): ", listed(rated), "."
+    ))
+  }
+  also <- unique(vapply(activities[used[vapply(activities[used], `[[`, TRUE, "also")]], `[[`, "", "name"))
+  if (length(also)) {
+    notes <- c(notes, paste0(
+      "Activities read as an ECG or a score by their name, so the vital signs or lab tests that their words also name are ",
+      "not simulated (", length(also), "): ", brief(listed(also), 1000L), "."
     ))
   }
   if (length(catalog$yes_no)) {

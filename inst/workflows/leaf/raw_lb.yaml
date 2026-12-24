@@ -158,9 +158,7 @@ steps:
                       WHEN 'Total Bilirubin'
                         THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)
                     END AS liver_level,
-                    ramp(ev.event_dt - ev.first_dose_dt, 28)
-                      * coalesce((SELECT e.effect_add FROM arm_effects e WHERE e.effect_arm = ev.arm AND e.effect_on = 'lab'
-                                    AND e.effect_of = b.lab_name), 0) AS arm_adds,
+                    ramp(ev.event_dt - ev.first_dose_dt, 28) * coalesce(e.effect_add, 0) AS arm_adds,
                     b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                     b.lb_min AS b_min, b.lb_max AS b_max,
                     CASE WHEN ev.lb_from IS NULL THEN ev.event_id
@@ -170,6 +168,8 @@ steps:
                   FROM ev
                   JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)
                   LEFT JOIN liver_course l ON l.subjid = ev.subjid
+                  -- A join, since a subquery would hold every result in memory.
+                  LEFT JOIN arm_effects e ON e.effect_arm = ev.arm AND e.effect_on = 'lab' AND e.effect_of = b.lab_name
                 ) d
               ) g
             ) w

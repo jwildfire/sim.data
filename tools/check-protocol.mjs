@@ -72,6 +72,14 @@ function small() {
     if (!same) bad++;
     console.log((same ? "equal     " : "DIFFERENT ") + "read by its name: " + JSON.stringify(activity));
   }
+  // Which of those are noted, since their words also name vital signs or labs.
+  const albumin = { name: "Child-Pugh score", collects: ["Albumin", "Total Bilirubin", "Serum creatinine"] };
+  const { notes } = read(["v"], [
+    { name: "Vital signs and 12-lead ECG" }, albumin, { name: "12-lead ECG", ...pulse }, { name: "MMSE" }, { name: "Vital signs, ECG", domain: null },
+  ]);
+  const noted = notes.some((n) => n.endsWith("not simulated (2): Vital signs and 12-lead ECG; Child-Pugh score."));
+  if (!noted) bad++;
+  console.log((noted ? "equal     " : "DIFFERENT ") + "an ECG or a score whose words also name vital signs or labs is noted");
   const scores = Array.from({ length: 5000 }, (_, i) => ({ name: "Score " + i }));
   const four = read(["v", "w", "x", "y"], scores);
   const five = read(["v", "w", "x", "y", "z"], scores);

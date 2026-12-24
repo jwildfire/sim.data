@@ -106,7 +106,8 @@ meta:
                  OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = v.visit_name AND l.lab_name = t.lab_name)))
       HAVING count(*) > 0
     - >-
-      SELECT 'The score ' || n.score_name || ' starts within 2 standard deviations of '
+      SELECT 'The score ' || CASE WHEN length(n.score_name) > 200 THEN left(n.score_name, 200) || '...' ELSE n.score_name END
+             || ' starts within 2 standard deviations of '
              || CASE WHEN n.near_min AND n.near_max THEN 'its least and its largest value (score_min, score_max)'
                      WHEN n.near_min THEN 'its least value (score_min)' ELSE 'its largest value (score_max)' END
              || ', where results are cut, so from the first visit after first dose its mean '
@@ -122,6 +123,32 @@ meta:
                   FROM scores r) s) n
       WHERE n.near_min OR n.near_max
       ORDER BY n.score_name
+    # A mean that starts further off and that its change, or an arm's effect,
+    # brings there. One note per score and limit, with the arms it holds for.
+    - >-
+      SELECT 'The change of the score '
+             || CASE WHEN length(m.score_name) > 200 THEN left(m.score_name, 200) || '...' ELSE m.score_name END
+             || CASE WHEN count(*) = m.arms_all THEN ''
+                     WHEN count(*) > 5 THEN ' on ' || count(*) || ' of the ' || m.arms_all || ' arms'
+                     ELSE ' on ' || string_agg(CASE WHEN length(m.arm_name) > 200 THEN left(m.arm_name, 200) || '...'
+                                                    ELSE m.arm_name END, ', ' ORDER BY m.arm_n) END
+             || ' brings its mean within 2 standard deviations of '
+             || CASE WHEN m.near_min THEN 'its least value (score_min)' ELSE 'its largest value (score_max)' END
+             || ', where results are cut, so the change comes out smaller than asked for.' AS note
+      FROM (SELECT x.score_name, x.arm_n, x.arm_name, (SELECT count(*) FROM arms b) AS arms_all,
+                   coalesce(x.to_min >= 2 * x.spread AND x.to_min + x.moved < 2 * x.spread, false) AS near_min,
+                   coalesce(x.to_max >= 2 * x.spread AND x.to_max - x.moved < 2 * x.spread, false) AS near_max
+            FROM (SELECT r.score_name, a.arm_n, a.arm_name,
+                         r.score_base - r.score_min AS to_min, r.score_max - r.score_base AS to_max,
+                         coalesce(r.score_change, 0) + coalesce(e.effect_add, 0) AS moved,
+                         sqrt(coalesce(r.score_base_sd, r.score_sd) * coalesce(r.score_base_sd, r.score_sd)
+                              + r.score_sd * r.score_sd) AS spread
+                  FROM scores r
+                  CROSS JOIN arms a
+                  LEFT JOIN arm_effects e ON e.effect_arm = a.arm_name AND e.effect_on = 'score' AND e.effect_of = r.score_name) x) m
+      WHERE m.near_min OR m.near_max
+      GROUP BY m.score_name, m.arms_all, m.near_min
+      ORDER BY m.score_name, m.near_min
 steps:
   - name: sim.data::Call
     output: study_record
