@@ -486,6 +486,7 @@ function detailView() {
 
   if (n.table && arr(n.table.columns).length) {
     d.appendChild(el("h4", { text: `Table ${n.table.name}` + (n.table.gsm ? `, returned as ${n.table.gsm}` : n.table.run_only ? ", kept with the run" : "") }));
+    if (n.table.optional) d.appendChild(el("p", { text: ONLY_SOME }));
     const t = el("table", { class: "cols" });
     t.appendChild(el("thead", null, el("tr", null, el("th", { text: "Column" }), el("th", { text: "Type" }), el("th", { text: "Name in snapshots" }), el("th", { text: "Note" }))));
     const tb = el("tbody");
@@ -531,6 +532,8 @@ function chainList(chain) {
   return ol;
 }
 
+const ONLY_SOME = "Only in the snapshots of a study that has rows of it; the default study has none.";
+
 function tablesView() {
   const { model } = state;
   const root = document.getElementById("tables-app");
@@ -556,6 +559,7 @@ function tablesView() {
         (internal ? ` (and ${internal} internal, kept out of snapshots)` : "") +
         ", appended by ";
       li.appendChild(el("p", null, colText, wfLink(n.id), "."));
+      if (t.optional) li.appendChild(el("p", { text: ONLY_SOME }));
       li.appendChild(chainList(chainTo(model, n.id)));
       const snap = snapFor.get("out_" + t.name);
       if (snap) li.appendChild(el("p", null, "Its snapshot view is reshaped for the date by ", wfLink(snap), "."));

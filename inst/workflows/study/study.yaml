@@ -105,6 +105,23 @@ meta:
             AND (NOT EXISTS (SELECT 1 FROM visit_labs)
                  OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = v.visit_name AND l.lab_name = t.lab_name)))
       HAVING count(*) > 0
+    - >-
+      SELECT 'The score ' || n.score_name || ' starts within 2 standard deviations of '
+             || CASE WHEN n.near_min AND n.near_max THEN 'its least and its largest value (score_min, score_max)'
+                     WHEN n.near_min THEN 'its least value (score_min)' ELSE 'its largest value (score_max)' END
+             || ', where results are cut, so from the first visit after first dose its mean '
+             || CASE WHEN n.near_min AND n.near_max THEN 'is pushed away from both'
+                     WHEN n.near_min THEN 'is pushed up' ELSE 'is pushed down' END
+             || ', whatever change is asked for.' AS note
+      FROM (SELECT s.score_name,
+                   coalesce(s.score_base - s.score_min < 2 * s.spread, false) AS near_min,
+                   coalesce(s.score_max - s.score_base < 2 * s.spread, false) AS near_max
+            FROM (SELECT r.score_name, r.score_base, r.score_min, r.score_max,
+                         sqrt(coalesce(r.score_base_sd, r.score_sd) * coalesce(r.score_base_sd, r.score_sd)
+                              + r.score_sd * r.score_sd) AS spread
+                  FROM scores r) s) n
+      WHERE n.near_min OR n.near_max
+      ORDER BY n.score_name
 steps:
   - name: sim.data::Call
     output: study_record

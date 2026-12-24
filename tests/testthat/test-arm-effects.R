@@ -147,6 +147,49 @@ test_that("an arm's labs can lie higher, with their grades and what is worked ou
   expect_identical(others(now), others(was), ignore_attr = TRUE)
 })
 
+test_that("every grade can be reached where the plausible limit is near the range", {
+  # Platelets end at 5 and leukocytes at 0.5, little more than half a range below normal.
+  p <- list(n_participants = 500, n_sites = 5, lab_high_grade_rate = 0.05, query_rate = 0, ae_rate = 0)
+  tests <- ds_reference("lab_tests")
+  tests <- tests[tests$lab_name %in% c("Platelets", "Leukocytes", "Neutrophils", "Lymphocytes"), ]
+  labs <- function(platelets = NULL, leukocytes = NULL) {
+    e <- rbind(if (length(platelets)) effects("lab", "Platelets", add = platelets),
+               if (length(leukocytes)) effects("lab", "Leukocytes", add = leukocytes))
+    r <- study(e, p = p, lab_tests = tests)
+    on.exit(ds_close(r))
+    x <- ds_table(r, "raw_lb")
+    a <- ds_table(r, "raw_randomization")
+    x <- x[x$visnam == "VISIT 4" & a$arm[match(x$subjid, a$subjid)] %in% "High", ]
+    x$grade <- as.integer(x$toxgrg_nsv)
+    x
+  }
+  was <- labs()
+  high <- function(x, test) mean(x$grade[x$lbtstnam == test] >= 3)
+  down <- labs(-1, -0.1)
+  up <- labs(1, 0.1)
+  far <- labs(-150, -3)
+  back <- labs(150, 3)
+  for (t in c("Platelets", "Leukocytes")) {
+    at <- was$lbtstnam == t
+    expect_true(all(down$grade[at] >= was$grade[at]) && all(up$grade[at] <= was$grade[at]), info = t)
+    # A small effect keeps the high grades, a strong one makes more or takes them away.
+    expect_gt(high(was, t), 0.02)
+    expect_gte(high(down, t), high(was, t))
+    expect_gt(high(up, t), 0.5 * high(was, t))
+    expect_gt(high(far, t), 1.5 * high(was, t))
+    expect_equal(high(back, t), 0)
+    # At the least plausible value the grade is 4.
+    least <- if (t == "Platelets") 5 else 0.5
+    expect_true(all(far$grade[at][far$rptresn[at] == least] == 4))
+  }
+  # What is worked out from leukocytes goes with them, and only so far as they do.
+  for (t in c("Neutrophils", "Lymphocytes")) {
+    at <- was$lbtstnam == t
+    expect_true(all(far$grade[at] >= was$grade[at]) && all(back$grade[at] <= was$grade[at]), info = t)
+    expect_gt(high(far, t), high(was, t))
+  }
+})
+
 test_that("an arm's QTcF and heart rate can lie higher, and QTcB follows", {
   was <- on_arm(plain$raw_eg)
   now <- on_arm(affected(rbind(

@@ -222,8 +222,9 @@ const run = await runStudy(db, engine, {
 ## ECG
 
 A study has ECGs at the visits you name in `visit_ecgs`, or that its protocol
-schedules (an activity whose name says ECG, not one worn between visits). It has
-none otherwise.
+schedules: an activity whose name says ECG, EKG or electrocardiogram. One that is
+worn or goes on (Holter, telemetry, 24-hour, a patch) or that puts on or takes off
+electrodes is left out, and listed in `run$notes`. A study has none otherwise.
 
 ```r
 run <- ds_run(reference = list(visit_ecgs = data.frame(ecg_visit = c("Screening", "VISIT 1", "VISIT 3"))))
@@ -289,8 +290,12 @@ await runStudy(db, engine, {
   another, as the first does, and you give your own. Rows of a score with no
   settings are not used, and `run$notes` lists the scores a protocol measures.
 - Everyone who has the visit has the score, people who fail screening too.
-- A result cut at `score_min` or `score_max` pulls the mean and the spread in,
-  so a score whose mean lies near a limit shows less change than asked for.
+- Results are cut at `score_min` and `score_max`. The spread grows with the
+  first visit after first dose, so more of them are cut from then on: near the
+  least value the mean is pushed up and near the largest it is pushed down, even
+  when no change is asked for. NPI-X above does this, by a little under a point.
+  `run$notes` names each score whose mean lies that near a limit (within 2
+  standard deviations, `score_base_sd` and `score_sd` taken together).
 - Scores come from the rater, not through a form: they add no row to
   Raw_DATAENT, Raw_DATACHG or Raw_QUERY. A study with none has no `Raw_QS`.
 

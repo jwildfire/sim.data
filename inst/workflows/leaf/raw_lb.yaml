@@ -26,9 +26,12 @@ meta:
     multiples of the upper limit, as the adverse event of the course has:
     ALT and AST grade 1 above it, then 2, 3 and 4 from 3, 5 and 20 times;
     bilirubin from 1.5, 3 and 10 times. arm_effects can add to a measured
-    test on one arm: the sum is kept within the plausible limits and graded
-    by how far it lies beyond the normal range, and tests worked out from it
-    follow.
+    test on one arm: the sum is kept within the plausible limits, and tests
+    worked out from it follow. Such a result is graded by its distance from
+    the normal range in units of the range, or of the room between the range
+    and the plausible limit where that is smaller, so every grade can be
+    reached; one pushed further out keeps at least the grade it had, and one
+    brought back toward normal at most that.
   Reads: [arm_effects, ev, lab_tests, liver_course]
   Appends: [raw_lb]
   Calls: []
@@ -68,30 +71,47 @@ steps:
             WHEN r.lb_from IS NULL AND r.value <> r.b_value
               THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2
                         WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END
-            WHEN r.lb_from IS NULL AND r.value = r.drawn THEN r.b_grade
-            WHEN r.lb_side = 'L' AND r.value < r.lb_lo
-              THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
-            WHEN r.lb_side = 'H' AND r.value > r.lb_hi
-              THEN 1 + CAST(least(3, floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
-            ELSE 0 END AS VARCHAR) END AS toxgrg_nsv,
+            WHEN r.arm_adds = 0 THEN r.plain_grade
+            -- Moved by an arm effect: further out never a lower grade, back
+            -- toward normal never a higher one.
+            WHEN (r.lb_side = 'H') = (r.arm_adds > 0) THEN greatest(r.plain_grade, r.moved_grade)
+            ELSE least(r.plain_grade, r.moved_grade) END AS VARCHAR) END AS toxgrg_nsv,
           r.event_id,
           r.entered_dt
         FROM (
+          -- The grade without the arm effect, on the scale of the normal
+          -- range, and the one with it. That one is measured by the room up to
+          -- the plausible limit where it is smaller than the range, so that a
+          -- result at the limit is of grade 4.
+          SELECT x.*,
+            CASE WHEN x.lb_from IS NULL THEN x.b_grade
+                 ELSE lab_grade(x.plain_value, x.lb_side, x.lb_lo, x.lb_hi, x.lb_hi - x.lb_lo) END AS plain_grade,
+            lab_grade(x.value, x.lb_side, x.lb_lo, x.lb_hi,
+                      least(x.lb_hi - x.lb_lo, CASE x.lb_side WHEN 'L' THEN x.lb_lo - x.lb_min ELSE x.lb_max - x.lb_hi END)) AS moved_grade
+          FROM (
           -- The reported result: the measured one, or the derived one,
           -- rounded down so that parts never add up to more than the whole.
           SELECT v.*,
             CASE WHEN v.lb_from IS NULL THEN v.m_value
                  ELSE floor(least(v.lb_max, greatest(v.lb_min,
                         v.m_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))
-                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value
+                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value,
+            -- The same without the arm effect.
+            CASE WHEN v.lb_from IS NULL THEN v.plain_m
+                 ELSE floor(least(v.lb_max, greatest(v.lb_min,
+                        v.plain_m * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))
+                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS plain_value
           FROM (
             -- m_value is what the base test reports: that result, or the level of
-            -- a liver course when that is above it.
+            -- a liver course when that is above it. plain_m is the same without
+            -- the arm effect.
+            SELECT z.*,
+              CASE WHEN z.liver_level > 0 THEN greatest(z.b_value, z.course_value) ELSE z.b_value END AS m_value,
+              CASE WHEN z.liver_level > 0 THEN greatest(z.drawn, z.course_value) ELSE z.drawn END AS plain_m
+            FROM (
             SELECT y.*,
-              CASE WHEN y.liver_level > 0
-                     THEN greatest(y.b_value, least(y.b_max, round(
-                            y.b_hi * y.liver_level * (0.92 + 0.16 * u(y.draw_id, 'liver_noise')), y.b_dec)))
-                   ELSE y.b_value END AS m_value
+              least(y.b_max, round(
+                y.b_hi * y.liver_level * (0.92 + 0.16 * u(y.draw_id, 'liver_noise')), y.b_dec)) AS course_value
             FROM (
             -- What the arm adds to it, rounded by hand: versions of DuckDB
             -- differ in how round() takes an exact half.
@@ -154,5 +174,7 @@ steps:
               ) g
             ) w
             ) y
+            ) z
           ) v
+          ) x
         ) r

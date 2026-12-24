@@ -133,8 +133,31 @@ test_that("a protocol lists its scores, and one given settings is measured at it
 
 test_that("a score is known by the name of its activity", {
   expect_identical(activity_kind(c("ADAS-Cog", "CIBIC+", "DAD", "NPI-X", "MMSE", "Hachinski Ischemic Scale", "Pain score"), ""), rep("QS", 7))
+  expect_identical(activity_kind(c("Questionnaires", "Pain scores", "Rating scales", "Surveys", "Symptom inventories"), ""), rep("QS", 5))
   expect_identical(activity_kind(c("Body mass index", "Underscored", "Dadaism", ""), ""), rep("", 4))
   expect_identical(activity_kind("Diary", "QS"), "QS")
+})
+
+test_that("a score near a limit is pushed away from it, and the run says so", {
+  s <- data.frame(score_name = c("Low", "High", "Mid"), score_base = c(12, 65, 24), score_sd = c(9, 6, 6.5),
+                  score_min = 0, score_max = c(144, 70, 70))
+  r <- study(s, at(rep(s$score_name, each = 2), c("VISIT 1", "VISIT 2")))
+  on.exit(ds_close(r))
+  expect_length(r$notes, 2)
+  expect_match(r$notes[[1]], "^The score High starts within 2 standard deviations of its largest value \\(score_max\\).* is pushed down,")
+  expect_match(r$notes[[2]], "^The score Low starts within 2 standard deviations of its least value \\(score_min\\).* is pushed up,")
+  q <- ds_table(r, "raw_qs")
+  moved <- function(n) {
+    x <- q[q$qststnam == n, ]
+    mean(changes(x)[, "VISIT 2"], na.rm = TRUE)
+  }
+  expect_gt(moved("Low"), 0.2)
+  expect_lt(moved("High"), -0.2)
+  # A score with no limit, or no spread, has nothing to say.
+  none <- study(data.frame(score_name = c("A", "B"), score_base = 1, score_sd = c(5, 0), score_min = c(NA, 1)),
+                p = list(n_participants = 2, n_sites = 1))
+  on.exit(ds_close(none), add = TRUE)
+  expect_null(none$notes)
 })
 
 test_that("scores that cannot be used stop the run with one sentence", {

@@ -15,7 +15,8 @@ A list with
 \item \code{nodes}: one entry per workflow: \code{id}, \code{level}, \code{description},
 \code{reads}, \code{appends}, \code{creates}, \code{calls} (the ids), \code{table} (for a leaf:
 its name, gsm name, whether it is kept with the run and in no snapshot
-(\code{run_only}), and columns), \code{steps} (each step's \code{name} (its
+(\code{run_only}), whether only a study that has rows of it has it in its
+snapshots (\code{optional}), and columns), \code{steps} (each step's \code{name} (its
 output), \code{kind} (\code{Sql} or \code{Call}), \code{when}, and for an Sql step its
 \code{sql}, for a Call step its parameters) and \code{yaml} (the file text);
 \item \code{edges}: one entry per Call step: \code{from}, \code{to}, \code{step} and the Call

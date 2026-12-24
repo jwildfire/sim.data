@@ -32,6 +32,9 @@ browser.
   where the file gives it a domain of `null`. An activity with no domain at all is
   first looked at for these two: "12-lead ECG" that collects "Heart rate" was read
   as vital signs before.
+- `ds_workflows()` reads the package's own workflow files once a session (again
+  when one changes), so each `ds_run()` after the first starts about a second
+  sooner. A folder of your own is read every time, as before.
 - For anyone who writes workflows: a leaf's table can be `optional: true`, which
   leaves it out of the snapshots of a study that has no row of it. In the browser
   `snapshot()` returns the names of the tables a snapshot has.

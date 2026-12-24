@@ -8,7 +8,8 @@ ds_workflows(path = system.file("workflows", package = "sim.data"))
 }
 \arguments{
 \item{path}{Folder holding the workflow files. Defaults to the workflows
-shipped with the package.}
+shipped with the package, which are read once a session and again when a
+file changes. Any other folder is read at every call.}
 }
 \value{
 A \code{sim_data_workflows} object: a list with \code{workflows} (named list

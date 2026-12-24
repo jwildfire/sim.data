@@ -20,7 +20,8 @@ Returns every row a run made in one table, including the engine's columns
 \code{event_id} and \code{entered_dt} and any internal columns. Use \code{\link[=ds_snapshot]{ds_snapshot()}}
 for the raw tables as they stood on a date. A row with no \code{entered_dt} was
 never entered: it happened at a site that does not write everything down
-(see \code{site_traits} in \code{\link[=ds_reference]{ds_reference()}}), and no snapshot has it. Two tables
-belong to the run and are in no snapshot either: \code{site_profile}, how each
-site was made, and \code{liver_course}, the participants given a liver signal.
+(see \code{site_traits} in \code{\link[=ds_reference]{ds_reference()}}), and no snapshot has it. Three
+tables belong to the run and are in no snapshot either: \code{site_profile}, how
+each site was made, \code{arm_profile}, how each arm was made, and
+\code{liver_course}, the participants given a liver signal.
 }

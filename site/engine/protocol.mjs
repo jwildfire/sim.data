@@ -356,15 +356,20 @@ export function readProtocol(protocol, engine) {
 // R: activity_kind(). What an activity with no domain stands for, by its
 // name. So an ECG or a score is simulated by its name also where the file gives
 // it a domain of null, as study.builder does: the format has no domain for
-// them. A recorder worn between visits is no ECG of a visit. The scales are
-// those named most often; one it does not know is noted as not simulated.
+// them. A recording that is worn or goes on, and putting on or taking off its
+// electrodes, is no ECG of a visit. The scales are those named most often; one
+// it does not know is noted as not simulated.
 function kindOf(name) {
   const words = lower(name).replace(/[^a-z0-9+]+/g, " ");
   const has = (x) => new RegExp("(^| )(" + x + ")( |$)").test(words);
-  if (has("ecg|ekg|electrocardiogram") && !has("ambulatory|holter")) return "EG";
+  const worn =
+    has("ambulatory|holter|telemetry|continuous|monitor|monitors|monitoring|recorder|recorders|patch|patches|worn|wearable") ||
+    has("electrode|electrodes|placed|placement|removed|removal") ||
+    (has("(24|48|72) ?(h|hr|hrs|hour|hours)") && !has("after|post|postdose"));
+  if (has("(ecg|ekg|electrocardiogram)s?") && !worn) return "EG";
   const score =
     has("adas|cibic[+]?|cibis|dad|npi|mmse|moca|cdr|hachinski|madrs|hamd|panss|updrs|edss|womac|haq|phq|sf 36|eq 5d") ||
-    has("questionnaire|scale|score|survey|inventory");
+    has("(questionnaire|scale|score|survey)s?|inventory|inventories");
   return score ? "QS" : "";
 }
 

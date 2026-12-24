@@ -10,7 +10,10 @@ meta:
     straight line on study day score_day, and a spread of its own. The parts
     are weighed so that the change from any earlier result has the standard
     deviation score_sd, before results are rounded and kept within score_min
-    and score_max.
+    and score_max. After first dose the spread is wider than before it, so more
+    results are cut at a limit nearby: near score_min the mean goes up at the
+    first visit after first dose and near score_max down, whatever change is
+    asked for.
   Reads: [arm_effects, ev, visit_plan, visit_scores]
   Appends: [raw_qs]
   Calls: []

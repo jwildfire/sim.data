@@ -25,6 +25,31 @@ test_that("the shipped workflows load", {
   expect_output(print(wf), "workflows")
 })
 
+test_that("the shipped set is kept until a file changes, and another folder is read every time", {
+  first <- ds_workflows()
+  on.exit(shipped$files <- NULL)
+  shipped$workflows$path <- "kept"
+  expect_identical(ds_workflows()$path, "kept")
+  # Another time or size of one file, or a file more or less.
+  for (change in list(
+    function(x) { x$mtime[[1]] <- x$mtime[[1]] - 1; x }, function(x) { x$size[[2]] <- x$size[[2]] + 1; x },
+    function(x) x[-3, ]
+  )) {
+    shipped$workflows$path <- "kept"
+    shipped$files <- change(shipped$files)
+    expect_identical(ds_workflows(), first)
+  }
+  d <- tempfile("wf")
+  dir.create(d)
+  file.copy(first$path, d, recursive = TRUE)
+  own <- file.path(d, "workflows")
+  expect_identical(ds_workflows(own)$reference$arms$rows, first$reference$arms$rows)
+  f <- file.path(own, "reference", "arms.yaml")
+  writeLines(sub("Arm A", "Arm X", readLines(f)), f)
+  expect_identical(ds_workflows(own)$reference$arms$rows[[1]][[2]], "Arm X")
+  expect_identical(ds_workflows()$reference$arms$rows[[1]][[2]], "Arm A")
+})
+
 test_that("ids must be unique", {
   f <- ok_files()
   f[["event/rec.yaml"]] <- sub("Type: leaf", "Type: event", rec_leaf)

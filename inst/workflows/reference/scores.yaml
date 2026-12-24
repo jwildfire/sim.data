@@ -12,7 +12,10 @@ meta:
     that spread (of its variance) that is the participant's own and the same
     at every visit; the rest is new at each visit. Results have score_dec
     decimals (0, whole numbers, when empty) and stay from score_min to
-    score_max. arm_effects can give an arm another mean change.
+    score_max; near score_min that pushes the mean up, near score_max down,
+    from the first visit after first dose, also with no change asked for, and
+    a note of the run names the score. arm_effects can give an arm another
+    mean change.
 table:
   name: scores
   replace: true

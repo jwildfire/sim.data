@@ -341,6 +341,18 @@ const CASES = [
     })),
   { name: "outliers-other", seed: 1, params: { outliers: "Many" }, error: true },
   { name: "outliers-number", seed: 1, params: { outliers: 1 }, error: true },
+  // Results an arm effect moves to and from a plausible limit near the range,
+  // and activities whose names say an ECG, a score, or neither.
+  {
+    name: "arm-effects-on-labs", seed: 35, params: { n_participants: 90, n_sites: 3, lab_high_grade_rate: 0.2, liver_rate: 0.3 }, as_of: ["2024-09-30"],
+    reference: { arm_effects: [["Arm A", "Platelets", -150], ["Arm B", "Platelets", 1], ["Arm A", "Leukocytes", 0.1], ["Arm B", "Leukocytes", -3],
+      ["Arm A", "Total Bilirubin", 0.4], ["Arm B", "Alanine Aminotransferase", -10]]
+      .map(([effect_arm, effect_of, effect_add]) => ({ effect_arm, effect_on: "lab", effect_of, effect_add })) },
+  },
+  ...["12-lead ECGs", "24-hour ECG recorder worn at home", "ECG electrodes removed", "Telemetry ECG", "ECG 24 hours after dose", "48h EKG", "Pain scores",
+    "Rating scales", "Questionnaires"].map((name, i) => ({
+    name: "protocol-names-" + (i + 1), seed: 36, params: { n_participants: 4, n_sites: 1 }, protocol: made("name" + i, '"12-lead ECG"', JSON.stringify(name)),
+  })),
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],

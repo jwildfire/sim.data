@@ -81,3 +81,13 @@ CREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_h
 -- days, in a straight line, and 1 from then on. 0 for no days.
 CREATE OR REPLACE MACRO ramp(ds_days, ds_full) AS
   CASE WHEN ds_days > 0 THEN least(1.0, CAST(ds_days AS DOUBLE) / ds_full) ELSE 0 END;
+
+-- lab_grade: the toxicity grade of a lab result by how far it lies beyond the
+-- normal range on the test's abnormal side, in units of ds_unit: 0 inside the
+-- range, 1 up to 0.4 units, 2 up to 0.7, 3 up to 1, and 4 from there.
+CREATE OR REPLACE MACRO lab_grade(ds_value, ds_side, ds_lo, ds_hi, ds_unit) AS
+  CASE WHEN ds_side = 'L' AND ds_value < ds_lo
+         THEN 1 + CAST(least(3, floor(greatest(0, (ds_lo - ds_value) / ds_unit - 0.1) / 0.3)) AS INTEGER)
+       WHEN ds_side = 'H' AND ds_value > ds_hi
+         THEN 1 + CAST(least(3, floor(greatest(0, (ds_value - ds_hi) / ds_unit - 0.1) / 0.3)) AS INTEGER)
+       ELSE 0 END;

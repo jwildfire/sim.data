@@ -38,7 +38,8 @@
 #'   `expr(`.
 #'
 #' @param path Folder holding the workflow files. Defaults to the workflows
-#'   shipped with the package.
+#'   shipped with the package, which are read once a session and again when a
+#'   file changes. Any other folder is read at every call.
 #'
 #' @return A `sim_data_workflows` object: a list with `workflows` (named list
 #'   of workflows), `tables` (declared leaf tables), `reference` (reference
@@ -56,6 +57,11 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   if (length(files) == 0L) {
     stop("No workflow files found in ", path, call. = FALSE)
   }
+  # The package's own folder is read once a session, and again when one of its
+  # files changes. A folder of the caller's is read every time.
+  own <- identical(normalizePath(path), normalizePath(system.file("workflows", package = "sim.data"), mustWork = FALSE))
+  now <- if (own) file.info(files, extra_cols = FALSE)[c("size", "mtime")]
+  if (own && identical(shipped$files, now)) return(shipped$workflows)
 
   problems <- character()
   workflows <- list()
@@ -220,11 +226,20 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
     )
   }
 
-  structure(
+  out <- structure(
     list(workflows = workflows, tables = tables, run_tables = run_tables, reference = reference, path = path),
     class = "sim_data_workflows"
   )
+  if (own) {
+    shipped$workflows <- out
+    shipped$files <- now
+  }
+  out
 }
+
+# The package's own workflows as last read, with the sizes and times of their
+# files (ds_workflows()).
+shipped <- new.env(parent = emptyenv())
 
 #' @export
 print.sim_data_workflows <- function(x, ...) {

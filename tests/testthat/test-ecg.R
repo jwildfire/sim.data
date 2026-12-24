@@ -63,8 +63,13 @@ test_that("a protocol's ECGs are taken where it has them", {
 
 test_that("an ECG is known by the name of its activity", {
   kind <- function(name, domain = "") activity_kind(name, domain)
-  expect_identical(kind(c("ECG", "12-lead ECG (triplicate)", "Electrocardiogram", "Local EKG")), rep("EG", 4))
-  expect_identical(kind(c("Ambulatory ECG placed", "Holter ECG", "Echocardiogram", "ECGs review", "")), rep("", 5))
+  yes <- c("ECG", "12-lead ECG (triplicate)", "Electrocardiogram", "Local EKG", "12-lead ECGs", "Triplicate ECGs",
+           "Electrocardiograms", "EKGs", "ECGs review", "ECG 24 hours after dose", "ECG recording")
+  expect_identical(kind(yes), rep("EG", length(yes)))
+  # Worn, going on, or only the electrodes.
+  no <- c("Ambulatory ECG placed", "Holter ECG", "24-hour ECG recorder worn at home", "24-h continuous ECG monitoring",
+          "Telemetry ECG", "ECG electrodes removed", "48h ECG", "ECG patch", "ECG monitor", "Echocardiogram", "ECGi", "")
+  expect_identical(kind(no), rep("", length(no)))
   expect_identical(kind(c("ECG", "Tracing"), c("LB", "EG")), c("LB", "EG"))
 })
 

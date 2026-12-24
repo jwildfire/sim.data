@@ -516,14 +516,18 @@ protocol_text <- function(x, key) clean_text(field(x, key))
 # What each activity stands for: its domain, or what its name says when it has
 # none. So an ECG or a score is simulated by its name also where the file gives
 # it a domain of null, as study.builder does: the format has no domain for
-# them. A recorder worn between visits is no ECG of a visit. The scales are
-# those named most often; one it does not know is noted as not simulated.
+# them. A recording that is worn or goes on, and putting on or taking off its
+# electrodes, is no ECG of a visit. The scales are those named most often; one
+# it does not know is noted as not simulated.
 activity_kind <- function(name, domain) {
   words <- gsub("[^a-z0-9+]+", " ", tolower_ascii(name))
   has <- function(x) grepl(paste0("(^| )(", x, ")( |$)"), words)
-  ecg <- has("ecg|ekg|electrocardiogram") & !has("ambulatory|holter")
+  worn <- has("ambulatory|holter|telemetry|continuous|monitor|monitors|monitoring|recorder|recorders|patch|patches|worn|wearable") |
+    has("electrode|electrodes|placed|placement|removed|removal") |
+    (has("(24|48|72) ?(h|hr|hrs|hour|hours)") & !has("after|post|postdose"))
+  ecg <- has("(ecg|ekg|electrocardiogram)s?") & !worn
   score <- has("adas|cibic[+]?|cibis|dad|npi|mmse|moca|cdr|hachinski|madrs|hamd|panss|updrs|edss|womac|haq|phq|sf 36|eq 5d") |
-    has("questionnaire|scale|score|survey|inventory")
+    has("(questionnaire|scale|score|survey)s?|inventory|inventories")
   domain <- rep_len(domain, length(name))
   ifelse(nzchar(domain), domain, ifelse(ecg, "EG", ifelse(score, "QS", "")))
 }
