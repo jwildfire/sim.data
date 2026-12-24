@@ -55,8 +55,8 @@ test_that("a protocol's visits, labs, arms and facts are read", {
 test_that("a study follows its protocol, and what the caller gives wins", {
   r <- ds_run(list(n_participants = 60, n_sites = 4), seed = 2, protocol = small)
   on.exit(ds_close(r))
-  expect_length(r$notes, 9)
-  expect_output(print(r), "notes on the protocol: 9")
+  expect_length(r$notes, 10)
+  expect_output(print(r), "notes on the protocol: 10")
   p <- ds_protocol(small)
   s <- ds_table(r, "raw_subj")
   v <- ds_table(r, "raw_visit")
@@ -113,7 +113,7 @@ test_that("a protocol study with no number of its own screens enough to enroll t
   }
   x <- size()
   expect_identical(x$n, 120L)
-  expect_match(x$notes, "^90 participants are planned, and a share of 0.25 fails screening, so 120 are screened\\.$", all = FALSE)
+  expect_match(x$notes, "^90 participants are planned, and a share of 0.25 fails screening, so 120 are screened\\. That enrolls about the number planned: a few more or fewer, by chance\\.$", all = FALSE)
   expect_identical(size(screen_fail_rate = 0.1)$n, 100L)
   expect_identical(size(screen_fail_rate = 0)$n, 90L)
   expect_identical(size(screen_fail_rate = 0.3, n_planned = 100)$n, 143L)
@@ -125,9 +125,18 @@ test_that("a protocol study with no number of its own screens enough to enroll t
   p$participants <- NULL
   x <- size(file = p)
   expect_identical(x$n, 100L)
-  expect_match(x$notes, "^The protocol does not say how many participants are planned, so 100 are screened\\.$", all = FALSE)
+  expect_match(x$notes, "^The study has no planned number of participants, so 100 are screened\\.$", all = FALSE)
   expect_error(size(screen_fail_rate = 1),
                "^With a screen_fail_rate of 1 nobody is enrolled, so the 90 participants planned cannot be reached\\. Give n_participants")
+  # A number that cannot be one is said, not passed over.
+  for (n in list("300", 30.5, -5L, 0L, TRUE, list(90))) {
+    p$participants <- n
+    x <- size(file = p)
+    expect_identical(x$n, 100L)
+    expect_match(x$notes, "^The protocol's planned number of participants is not a whole number above 0, so it is not used\\.$", all = FALSE)
+  }
+  p$participants <- 3e9
+  expect_error(size(file = p), "^Parameter n_planned must be a whole number")
   p$participants <- 100000L
   expect_error(size(file = p), "at a screen_fail_rate of 0.25, 133334 would have to be screened, and the most is 100000\\. Give n_participants")
   # A study without a protocol keeps its default, whatever is planned.
@@ -135,6 +144,58 @@ test_that("a protocol study with no number of its own screens enough to enroll t
   r <- ds_run(list(screen_fail_rate = 0.5, n_planned = 10, n_sites = 2), protocol = small)
   on.exit(ds_close(r))
   expect_equal(nrow(ds_table(r, "raw_subj")), 20)
+})
+
+test_that("the protocol file's own notes come back as its own words", {
+  said <- function(notes) {
+    p <- small_list()
+    p$notes <- notes
+    grep("own words", ds_protocol(p)$notes, value = TRUE)
+  }
+  words <- function(x) paste0("The protocol file's own words: \"", x, "\"")
+  expect_identical(said(list("3 other timelines are not simulated.", " \nTwo\n\033[31mlines\a ", 5, "", "3 other timelines are not simulated.")),
+                   words(c("3 other timelines are not simulated.", "Two [31mlines ")))
+  expect_identical(said("One text."), words("One text."))
+  expect_length(said(NULL), 0)
+  expect_identical(said(list(strrep("x", 1500))), words(paste0(strrep("x", 1000), "...")))
+  expect_error(said(list(strrep("x", 10001))), "^The protocol holds a text of more than 10,000 characters\\.$")
+  expect_error(said(rep(list("x"), 5001)), "^The protocol's notes must be a list of at most 5,000\\.$")
+  expect_error(said(list(a = "x")), "^The protocol's notes must be a list\\.$")
+})
+
+test_that("end dates and reported terms are right in a protocol study", {
+  for (f in c("protocol_small.json", "protocol_full.json")) {
+    r <- ds_run(list(n_participants = 150, n_sites = 6, death_rate = 0.15, dropout_rate = 0.3, ae_rate = 1), seed = 12, protocol = test_path("fixtures", f))
+    s <- ds_table(r, "raw_subj")
+    plan <- ds_table(r, "visit_plan")
+    words <- merge(ds_table(r, "ae_reported_terms"), ds_table(r, "ae_terms"), by = "term_n")
+    snaps <- ds_snapshots(r, c("2024-04-30", "2024-08-31", "2026-12-31"))
+    ds_close(r)
+    for (d in names(snaps)) {
+      x <- snaps[[d]]
+      sc <- x$Raw_STUDCOMP
+      dr <- x$Raw_SDRGCOMP
+      ae <- x$Raw_AE
+      expect_true(all(sc$study_end_dt <= as.Date(d)) && all(dr$treatment_end_dt <= as.Date(d)), info = d)
+      expect_identical(sc$study_end_dt, s$end_dt[match(sc$subjid, s$subjid)])
+      expect_identical(x$Raw_Death$death_dt, sc$study_end_dt[match(x$Raw_Death$subjid, sc$subjid)])
+      # Treatment that ran its course ends on the visit of the plan that ends
+      # it; treatment stopped early ends on the last day on study.
+      done <- dr$sdrgyn == "Y"
+      v <- x$Raw_VISIT[x$Raw_VISIT$foldername == plan$visit_name[plan$ends_treatment], ]
+      at <- match(dr$subjid, v$subjid)
+      expect_equal(dr$treatment_end_dt[done & !is.na(at)], as.Date(v$visit_dt)[at][done & !is.na(at)])
+      expect_equal(dr$treatment_end_dt[!done], s$end_dt[match(dr$subjid[!done], s$subjid)])
+      expect_equal(dr$treatment_end_dt, dr$phase)
+      expect_true(all(paste(ae$mdrpt_nsv, ae$aeterm) %in% paste(words$term, words$reported_term)))
+    }
+    # At the end every enrolled participant has one record, and every dosed one.
+    expect_setequal(sc$subjid, s$subjid[s$enrollyn == "Y"])
+    expect_setequal(dr$subjid, s$subjid[!is.na(s$firstdosedate)])
+    expect_gt(sum(done), 20)
+    expect_gt(sum(!done), 10)
+    expect_gt(length(unique(ae$aeterm)), 20)
+  }
 })
 
 test_that("a protocol study says which errors it plants, and none are added without one", {

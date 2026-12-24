@@ -25,20 +25,30 @@
 #' @param protocol Optional protocol for the study to follow: a path to a file
 #'   of the format `study.builder/protocol/1`, or what [ds_protocol()] returns.
 #'   It sets the visits, arms, labs and study record, and a study length that
-#'   reaches the last visit; anything given in `params` or `reference` wins.
-#'   Without `n_participants` the study screens enough participants to enroll
-#'   the number the protocol plans, `n_planned / (1 - screen_fail_rate)`, or 100
-#'   when it plans none.
+#'   reaches the last visit. Without `n_participants` the study screens
+#'   `n_planned / (1 - screen_fail_rate)` participants, rounded up, which enrolls
+#'   about the number planned: a few more or fewer, by chance. When the protocol
+#'   plans no number, 100 are screened.
 #' @param config Optional study file: a path to a study.yaml, or what
 #'   [ds_config()] returns. It holds a whole study: its id, seed, protocol and
-#'   settings. Anything given in `seed`, `params`, `reference` or `protocol`
-#'   wins over it.
+#'   settings.
+#'
+#' @section What wins:
+#' From the last to the first:
+#' 1. `params`, `reference` and `seed`, given here;
+#' 2. the settings and tables of the study file;
+#' 3. the protocol;
+#' 4. the defaults.
+#'
+#' A `protocol` given here stands in for the study file's whole protocol part:
+#' the protocol file it names, and every setting and table under `protocol`. The
+#' file's id, seed, `conduct` and `findings` stay. A note of the run says so.
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
 #'   trace, the elapsed seconds and, with a protocol, `notes`: what the
-#'   protocol asks for that is not simulated, how many are screened when you did
-#'   not say, and the errors planted on purpose (the findings of [ds_params()]),
+#'   protocol asks for that is not simulated, the protocol file's own notes, how
+#'   many are screened when you did not say, and the errors planted on purpose (the findings of [ds_params()]),
 #'   with their values. What the notes say of the protocol is about it as it was
 #'   read, before anything in `params` or `reference` replaced it.
 #' @export
@@ -50,7 +60,7 @@
 ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = NULL,
                    max_depth = 12, verbose = FALSE, reference = list(), protocol = NULL, config = NULL) {
   if (!is.null(config)) {
-    config <- ds_config(config, workflows)
+    config <- read_config(config, workflows, with_protocol = is.null(protocol))
     if (missing(seed)) seed <- config$seed
   }
   study <- study_settings(params, reference, protocol, workflows, config)
@@ -147,13 +157,23 @@ not_workflows <- "`workflows` must come from ds_workflows()."
 
 # The settings of a study from what it is given, the last to speak winning:
 # the defaults, the protocol, the study file (`config`), then `params` and
-# `reference`. A protocol given beside a study file takes the place of the one
-# the file names. Gives `values`, every parameter, checked; `workflows`, with
+# `reference`. A protocol given beside a study file stands in for the file's
+# whole protocol part: the protocol, settings and tables there. Gives `values`, every parameter, checked; `workflows`, with
 # the rows of its reference tables; and `notes`, for a study with a protocol.
 # `sized` is FALSE to leave the number of participants as it is.
 study_settings <- function(params, reference, protocol, workflows, config = NULL, sized = TRUE) {
   if (!inherits(workflows, "sim_data_workflows")) stop(not_workflows, call. = FALSE)
   notes <- NULL
+  if (!is.null(protocol) && !is.null(config)) {
+    without <- without_protocol_part(config, workflows)
+    if (without$said) {
+      notes <- paste(
+        "The protocol given in the call stands in for the study file's whole protocol part:",
+        "the protocol file it names, and every setting and table there."
+      )
+    }
+    config <- without$config
+  }
   protocol <- protocol %||% config$protocol
   if (!is.null(config)) {
     params <- over_params(config$params, params, workflows)
@@ -163,7 +183,7 @@ study_settings <- function(params, reference, protocol, workflows, config = NULL
     if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
     params <- over_params(protocol$params, params, workflows)
     reference <- over(protocol$reference, reference %||% list(), "`reference` must be a named list.")
-    notes <- protocol$notes
+    notes <- c(notes, protocol$notes)
   }
   workflows <- set_reference(workflows, reference)
   meta <- workflows$workflows[[root_id(workflows)]]$meta
@@ -180,14 +200,14 @@ study_settings <- function(params, reference, protocol, workflows, config = NULL
   list(values = values, workflows = workflows, notes = notes)
 }
 
-# How many a study with a protocol screens when it is not told: enough to
-# enroll the number planned.
+# How many a study with a protocol screens when it is not told: as many as
+# enroll the number planned, on average.
 planned_size <- function(values, most) {
   planned <- limit_text(values$n_planned)
   rate <- values$screen_fail_rate
   if (values$n_planned == 0) {
     return(list(n = values$n_participants, note = paste0(
-      "The protocol does not say how many participants are planned, so ", limit_text(values$n_participants), " are screened."
+      "The study has no planned number of participants, so ", limit_text(values$n_participants), " are screened."
     )))
   }
   own <- " Give n_participants, the number to screen."
@@ -205,7 +225,8 @@ planned_size <- function(values, most) {
     )
   }
   list(n = as.integer(n), note = paste0(
-    planned, " participants are planned, and a share of ", limit_text(rate), " fails screening, so ", limit_text(n), " are screened."
+    planned, " participants are planned, and a share of ", limit_text(rate), " fails screening, so ", limit_text(n), " are screened. ",
+    "That enrolls about the number planned: a few more or fewer, by chance."
   ))
 }
 
@@ -485,9 +506,9 @@ print.sim_data_run <- function(x, ...) {
     cat("<sim_data_run> (closed)\n")
     return(invisible(x))
   }
-  cat("<sim_data_run> seed", x$seed, "\n")
+  cat("<sim_data_run> seed", one_line(x$seed), "\n")
   p <- vapply(x$params, function(v) format(v), character(1))
-  cat(" params:", paste0(names(p), " = ", p, collapse = ", "), "\n")
+  cat(" params:", paste0(names(p), " = ", one_line(p), collapse = ", "), "\n")
   counts <- vapply(names(x$workflows$tables), function(t) {
     as.numeric(DBI::dbGetQuery(x$con, paste0("SELECT count(*) AS n FROM ", t))$n[[1]])
   }, numeric(1))

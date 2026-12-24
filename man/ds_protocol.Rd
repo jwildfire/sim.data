@@ -43,7 +43,9 @@ number of participants, for the study record.
 }
 
 \code{acronym}, \code{short_title}, \code{age} and \code{eligibility} are known and not
-simulated. A USDM file itself is refused: study.builder reads it and saves
+simulated. The file's own \code{notes}, such as those on what a study design holds
+that is not in the protocol file, come back among the notes, marked as the
+file's own words: each on one line, cut at 1,000 characters. A USDM file itself is refused: study.builder reads it and saves
 it as a protocol file.
 
 The notes describe the protocol itself, not what a caller of \code{\link[=ds_run]{ds_run()}}

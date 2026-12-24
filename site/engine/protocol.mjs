@@ -23,11 +23,16 @@ const TABLE_KEYS = [
 const readHere = new WeakSet();
 export const isReadProtocol = (x) => typeof x === "object" && x !== null && readHere.has(x);
 
-export const isRecord = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+// Names and values: a plain object. A Map, a Set or an array of bytes, which
+// some YAML readers make, has no names of its own, and would pass for empty.
+export const isRecord = (x) => Object.prototype.toString.call(x) === "[object Object]";
 export const own = (x, key) => (isRecord(x) && Object.hasOwn(x, key) ? x[key] : undefined);
 const isWhole = (x) => typeof x === "number" && Number.isInteger(x) && Math.abs(x) <= 2147483647;
+// R: one_line(). Someone's text on one line, for a message or a note.
+export const oneLine = (x) => x.replace(/[\0-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g, " ");
 // R: brief(). Someone's text for use in a message.
 export function brief(x, most = 200) {
+  x = oneLine(x);
   if (x.length <= most) return x;
   const chars = [...x];
   return chars.length > most ? chars.slice(0, most).join("") + "..." : x;
@@ -83,6 +88,9 @@ export function checkDocument(document, what, texts = Infinity) {
     if (!words.every(storable)) throw new Error("The " + what + " holds a character that cannot be stored.");
     if (words.some((x) => x.length > texts && [...x].length > texts)) {
       throw new Error("The " + what + " holds a text of more than " + texts.toLocaleString("en-US") + " characters.");
+    }
+    if (lists.some((x) => !Array.isArray(x) && !isRecord(x) && !(x instanceof Date))) {
+      throw new Error("The " + what + " holds something that is not text, a number, true or false, a list, or names and values, such as a Map or a Set.");
     }
     if (!lists.length) return;
     level = [];
@@ -262,12 +270,15 @@ export function readProtocol(protocol, engine) {
     notes.push("The protocol names no therapeutic area, so the study record leaves it empty.");
   }
   if (missing.length) notes.push("Not in the protocol, so made up on the study record: " + missing.join(", ") + ".");
-  const planned = own(protocol, "participants");
-  if (isWhole(planned) && planned > 0) {
+  const planned = own(protocol, "participants") ?? null;
+  if (Number.isInteger(planned) && planned > 0) {
     params.n_planned = planned;
     notes.push(
-      "The protocol plans " + planned + " participants. A run screens enough to enroll them, unless it is given n_participants."
+      "The protocol plans " + planned + " participants. Unless it is given n_participants, a run screens enough to " +
+        "enroll about the number planned: a few more or fewer, by chance."
     );
+  } else if (planned !== null) {
+    notes.push("The protocol's planned number of participants is not a whole number above 0, so it is not used.");
   }
 
   const shown = ["acronym", "short_title", "age", "eligibility"].filter((key) => (own(protocol, key) ?? "") !== "");
@@ -285,6 +296,12 @@ export function readProtocol(protocol, engine) {
   say("Lab tests left out, since their result is not a number", catalog.yesNo);
   say("Lab tests recorded without a result, since the lab catalog has no range for them", catalog.noRange);
   say("Lab activities left out, since the protocol does not say which tests they hold", catalog.noTests);
+
+  // What the file says of itself, such as what a study design held that a
+  // protocol file has no place for: its own words, marked as such.
+  const said = own(protocol, "notes");
+  const theirs = typeof said === "string" ? [clean(said)] : items("notes").map(clean);
+  for (const note of new Set(theirs.filter((x) => x !== ""))) notes.push("The protocol file's own words: \"" + brief(note, 1000) + "\"");
 
   const visitPlan = visits.map((v, i) => ({
     visit_n: i + 1, visit_name: v.name, visit_gaps: null, visit_day: v.day,
@@ -305,7 +322,7 @@ export function readProtocol(protocol, engine) {
       visit_labs: visitLabs,
       visit_plan: visitPlan,
     },
-    notes,
+    notes: notes.map(oneLine),
   };
   readHere.add(settings);
   return settings;

@@ -38,12 +38,20 @@
 #' * `study`, `build` and `source` belong to other tools. sim.data passes over
 #'   them, whatever they hold, and refuses any other name at the top.
 #'
-#' What wins, from the last to the first: the arguments of [ds_run()], the
-#' study file, the protocol file, the defaults.
+#' What wins, from the last to the first: `params`, `reference` and `seed` given
+#' to [ds_run()]; the settings and tables of the study file; its protocol file;
+#' the defaults. A `protocol` given to [ds_run()] stands in for the study file's
+#' whole protocol part: the protocol file it names, and every setting and table
+#' under `protocol`.
 #'
-#' A study file is read as data. It runs no code, is at most 10 MB, and holds
-#' texts of at most 10,000 characters. YAML is read by the rules of YAML 1.2, as
-#' in JavaScript: `yes` and `no` are texts.
+#' A study file is read as data. It runs no code. As YAML it is at most 1 MB,
+#' with at most 40,000 of the marks `:`, `,`, `?`, `[` and `{`; as JSON it is at
+#' most 10 MB. Its texts are at most 10,000 characters. YAML is read by the rules
+#' of YAML 1.2, as in JavaScript: `yes` and `no` are texts. A merge key (`<<`) and
+#' a second document in the file are refused.
+#'
+#' `scores` and `arm_effects`, which study.builder can write under `conduct`, are
+#' refused: this version simulates no scores and no effects by arm.
 #'
 #' @param config A path to a YAML or JSON file, or the file already read into a
 #'   list. In a list `protocol$file` may hold the protocol itself.
@@ -64,7 +72,11 @@
 #' r <- ds_run(config = f)
 #' ds_table(r, "raw_study")$protocol_number
 #' ds_close(r)
-ds_config <- function(config, workflows = ds_workflows()) {
+ds_config <- function(config, workflows = ds_workflows()) read_config(config, workflows)
+
+# ds_config(). Without `with_protocol` the file's protocol part is not used, so
+# its protocol file is not read, nor are the values of that part checked.
+read_config <- function(config, workflows, with_protocol = TRUE) {
   # The browser engine (site/engine/config.mjs) accepts and refuses the same
   # files with the same sentences. Change both, and run
   # tools/check-config.mjs.
@@ -88,6 +100,12 @@ ds_config <- function(config, workflows = ds_workflows()) {
       stop("The study file's ", part, " must be a list of names and values.", call. = FALSE)
     }
     for (nm in sort_c(names(x))) {
+      if (nm %in% not_yet) {
+        stop("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with ",
+          part, ".", nm, ".",
+          call. = FALSE
+        )
+      }
       if (!nm %in% names(group)) {
         stop("sim.data has no setting called ", called(nm), ", which the study file gives under ", part, ".", call. = FALSE)
       }
@@ -105,6 +123,9 @@ ds_config <- function(config, workflows = ds_workflows()) {
     )
   }
   given["study_id"] <- head$id
+  left_out <- setdiff(names(given)[group[names(given)] == "protocol"], "study_id")
+  if (is.null(given[["file"]])) left_out <- setdiff(left_out, "file")
+  if (!with_protocol) given <- given[!names(given) %in% c("file", left_out)]
   protocol <- given[["file"]]
   if (!is.null(protocol)) {
     if (is.character(protocol)) protocol <- read_document(file_inside(protocol, folder), "protocol")
@@ -115,14 +136,33 @@ ds_config <- function(config, workflows = ds_workflows()) {
     reference = lapply(given[names(given) %in% names(tables)], plain_rows), protocol = protocol
   ), class = "sim_data_config")
   # Every value is checked now, so that a file is refused when it is read.
-  study_settings(list(), list(), NULL, workflows, out, sized = FALSE)
+  # Without its protocol part it is not a whole study, and ds_run() checks it.
+  if (with_protocol) study_settings(list(), list(), NULL, workflows, out, sized = FALSE)
+  if (!with_protocol) attr(out, "left_out") <- length(left_out) > 0L
   out
+}
+
+# Settings that study.builder writes and this version cannot follow.
+not_yet <- c("scores", "arm_effects")
+
+# A study without its protocol part, and whether it `said` anything there. The
+# study's id stays.
+without_protocol_part <- function(config, workflows) {
+  declared <- workflows$workflows[[root_id(workflows)]]$meta$Params
+  own <- names(config$params)[vapply(declared[names(config$params)], param_group, "") == "protocol"]
+  own <- setdiff(own, "study_id")
+  rows <- names(config$reference)[vapply(workflows$reference[names(config$reference)], table_group, "") == "protocol"]
+  said <- isTRUE(attr(config, "left_out")) || length(own) || length(rows) || !is.null(config$protocol)
+  config$params[own] <- NULL
+  config$reference[rows] <- NULL
+  config["protocol"] <- list(NULL)
+  list(config = config, said = said)
 }
 
 #' @export
 print.sim_data_config <- function(x, ...) {
-  cat("<sim_data_config> ", x$id, ", seed ", format(x$seed, scientific = FALSE), "\n", sep = "")
-  p <- vapply(x$params, function(v) format(v), character(1))
+  cat("<sim_data_config> ", x$id, ", seed ", one_line(format(x$seed, scientific = FALSE)), "\n", sep = "")
+  p <- vapply(x$params, function(v) one_line(format(v)), character(1))
   cat(" params:", paste0(names(p), " = ", p, collapse = ", "), "\n")
   if (length(x$reference)) cat(" rows given:", paste(names(x$reference), collapse = ", "), "\n")
   if (!is.null(x$protocol)) cat(" protocol:", nrow(x$protocol$reference$visit_plan), "visits,", nrow(x$protocol$reference$arms), "arms\n")
@@ -266,7 +306,7 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
       call. = FALSE
     )
   }
-  is_json <- grepl("\\.json$", file, ignore.case = TRUE)
+  is_json <- is_json_name(file)
   kept <- list()
   if (file.exists(file)) {
     was <- config_head(read_document(file, "study"))$id
@@ -275,11 +315,15 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
     }
     old <- read_document(file, "study", as_written = TRUE)
     kept <- old[intersect(other_parts, names(old))]
+    # A few lines of YAML can stand for a great many values, all written out.
+    check_document(kept, "study file, in its parts study, build and source,", most = 1e5)
   }
   declared <- workflows$workflows[[root_id(workflows)]]$meta$Params
   tables <- Filter(function(r) isTRUE(r$replace), workflows$reference)
-  # A seed that is a number is written as one; as text it draws the same.
-  if (is.character(seed) && grepl("^(0|-?[1-9][0-9]{0,15})$", seed) && abs(as.numeric(seed)) <= most_seed) seed <- as.numeric(seed)
+  # A seed that is a number is written as one, unless it is too large for some
+  # readers to have it exactly; as text it draws the same.
+  if (is.character(seed) && grepl("^(0|-?[1-9][0-9]{0,9})$", seed)) seed <- as.numeric(seed)
+  if (is.numeric(seed) && abs(seed) > .Machine$integer.max) seed <- format(seed, scientific = FALSE, trim = TRUE)
   settings <- lapply(stats::setNames(nm = setting_groups), function(part) {
     nms <- Filter(function(nm) {
       nm != "study_id" && param_group(declared[[nm]]) == part && !is_worked_out(declared[[nm]], values)
@@ -290,12 +334,18 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
   parts <- c(list(format = study_format, id = id, origin = "simulated", seed = seed), kept, settings)
   parts <- parts[intersect(study_parts, names(parts))]
   text <- if (is_json) config_json(parts) else config_yaml(parts)
+  bytes <- charToRaw(paste(c(enc2utf8(text), ""), collapse = "\n"))
+  if (length(bytes) > if (is_json) most_json else most_yaml) {
+    stop("This study makes a file larger than ", if (is_json) "10 MB, the most that is read." else
+      "1 MB, the most that is read as YAML. Give it a name that ends in .json.", call. = FALSE)
+  }
+  if (!is_json && sum(bytes %in% charToRaw(yaml_marks)) > most_yaml_marks) {
+    stop("This study makes a file with more names and rows than are read as YAML. Give it a name that ends in .json.", call. = FALSE)
+  }
   # Written beside the file and moved over it, so a failure leaves it whole.
   part <- tempfile(paste0(".", basename(file), "-"), tmpdir = dirname(file))
   on.exit(unlink(part))
-  con <- base::file(part, open = "wb")
-  writeLines(enc2utf8(text), con, useBytes = TRUE)
-  close(con)
+  writeBin(bytes, part)
   if (!file.rename(part, file)) stop("Could not write ", basename(file), ".", call. = FALSE)
   invisible(file)
 }

@@ -141,7 +141,17 @@ reference_value <- function(v, col, where) {
 
 # Someone's text for use in a message: R cuts a long message off without a
 # word, and JavaScript does not.
-brief <- function(x, most = 200L) ifelse(nchar(x) > most, paste0(substr(x, 1L, most), "..."), x)
+brief <- function(x, most = 200L) {
+  x <- one_line(x)
+  ifelse(nchar(x) > most, paste0(substr(x, 1L, most), "..."), x)
+}
+
+# Someone's text on one line, for a message, a note or a print. A line break in
+# it could pass for a message of its own, and a terminal acts on other control
+# characters; so does the order of letters on the marks for right to left.
+one_line <- function(x) {
+  gsub("[\u0001-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]+", " ", enc2utf8(as.character(x)), perl = TRUE)
+}
 
 # Whether each text can go into the database as it is: whole UTF-8, and
 # without U+FFFF, which is no character (mark_unstorable() uses it).

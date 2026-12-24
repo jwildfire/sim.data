@@ -89,11 +89,48 @@ test_that("the seed of the file is used unless the call gives one", {
   expect_length(a$notes, 0)
 })
 
-test_that("a protocol given in the call takes the place of the file's", {
-  s <- study_settings(list(), list(), fixture("protocol_full.json"), shared, ds_config(whole))
-  expect_identical(s$values$study_title, ds_protocol(fixture("protocol_full.json"))$params$study_title)
-  expect_identical(s$values$phase, "Phase 3")
-  expect_identical(s$values$study_id, "demo-301")
+test_that("a protocol given in the call stands in for the file's whole protocol part", {
+  other <- fixture("protocol_full.json")
+  p <- ds_protocol(other, shared)
+  # One study by hand; one written in full, from another protocol; and one
+  # that names a protocol file which is not there.
+  r <- ds_run(list(study_id = "full-1", n_sites = 3, dropout_rate = 0.3, n_participants = 25, product = "Old"),
+    seed = 6, protocol = fixture("protocol_small.json"), workflows = shared)
+  full <- file.path(withr_dir(), "full-1.yaml")
+  ds_write_config(r, full)
+  ds_close(r)
+  gone <- study_file("protocol: {file: gone.json, phase: P9, visit_gap_days: 7}", "conduct: {n_participants: 25, n_sites: 3, dropout_rate: 0.3}",
+    "findings: {ie_violation_rate: 0.5}")
+  expect_error(ds_config(gone), "a protocol file that is not there")
+  said <- "^The protocol given in the call stands in for the study file's whole protocol part: the protocol file it names, and every setting and table there\\.$"
+  for (f in list(whole, full, gone, ds_config(full))) {
+    r <- ds_run(config = f, protocol = other, workflows = shared)
+    id <- if (is.character(f)) read_document(f, "study")$id else f$id
+    # Nothing of the protocol part is left, and the rest of the file is.
+    expect_identical(r$params[names(p$params)], utils::modifyList(p$params, list(study_id = id)))
+    expect_identical(r$params$visit_gap_days, 28L)
+    for (t in names(p$reference)) {
+      rows <- reference_df(r$workflows$reference[[t]])
+      if (nrow(rows)) expect_equal(rows, p$reference[[t]], ignore_attr = TRUE, info = t) else expect_equal(nrow(p$reference[[t]]), 0, info = t)
+    }
+    expect_setequal(ds_table(r, "raw_visit")$foldername, p$reference$visit_plan$visit_name)
+    expect_match(r$notes, said, all = FALSE)
+    expect_true(all(p$notes %in% r$notes))
+    expect_identical(r$params$n_sites, if (identical(f, whole)) 6L else 3L)
+    expect_identical(r$params$dropout_rate, if (identical(f, whole)) 0.1 else 0.3)
+    expect_identical(r$params$ie_violation_rate, if (identical(f, whole)) 0.1 else if (identical(f, gone)) 0.5 else 0.05)
+    expect_identical(r$seed, if (identical(f, whole)) "301" else if (identical(f, gone)) "5" else "6")
+    ds_close(r)
+  }
+  # What else is given in the call still wins over everything.
+  s <- study_settings(list(phase = "P4", n_sites = 2), list(arms = data.frame(arm_name = "One", arm_weight = 1)), other, shared, ds_config(whole))
+  expect_identical(s$values$phase, "P4")
+  expect_identical(s$values$n_sites, 2L)
+  expect_length(s$workflows$reference$arms$rows, 1)
+  # Nothing is said when the file says nothing there.
+  s <- study_settings(list(), list(), other, shared, ds_config(study_file("protocol: {study_id: small-1}", "conduct: {n_sites: 2}")))
+  expect_false(any(grepl("stands in", s$notes)))
+  expect_identical(s$values$study_id, "small-1")
 })
 
 test_that("a protocol study in a file with no number screens enough for the number planned", {
@@ -101,7 +138,7 @@ test_that("a protocol study in a file with no number screens enough for the numb
   file.copy(fixture("protocol_small.json"), file.path(dirname(f), "p.json"))
   s <- study_settings(list(), list(), NULL, shared, ds_config(f))
   expect_identical(s$values$n_participants, 100L)
-  expect_match(s$notes, "so 100 are screened\\.$", all = FALSE)
+  expect_match(s$notes, "so 100 are screened\\. That enrolls about the number planned: a few more or fewer, by chance\\.$", all = FALSE)
 })
 
 test_that("a file that is not a study for sim.data stops with one sentence", {
@@ -109,6 +146,11 @@ test_that("a file that is not a study for sim.data stops with one sentence", {
   stops("The setting ae_rate belongs under conduct in a study file, not under findings.", "findings: {ae_rate: 0.3}")
   stops("The setting arms belongs under protocol in a study file, not under conduct.", "conduct: {arms: []}")
   stops("The setting file belongs under protocol in a study file, not under conduct.", "conduct: {file: a.json}")
+  # study.builder writes these two, and this version cannot follow them.
+  for (nm in c("scores", "arm_effects")) {
+    stops(paste0("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with conduct.", nm, "."),
+      paste0("conduct: {n_sites: 3, ", nm, ": [{a: 1}]}"))
+  }
   stops("sim.data has no setting called n_people, which the study file gives under conduct.", "conduct: {n_people: 3}")
   stops("Parameter n_sites must be a whole number", "conduct: {n_sites: two}")
   stops("Parameter n_sites must be a whole number", "conduct: {n_sites: '2'}")
@@ -186,9 +228,6 @@ test_that("a study file runs no code and is read within limits", {
   f <- study_file()
   writeBin(c(readBin(f, "raw", 1e4), charToRaw("study: "), as.raw(0xff)), f)
   expect_error(ds_config(f), "is not UTF-8 text")
-  f <- study_file()
-  cat(strrep("#", 1e7 + 1), file = f, append = TRUE)
-  expect_error(ds_config(f), "larger than 10 MB")
   f <- file.path(dirname(f), "gone.yaml")
   expect_error(ds_config(f), "^There is no study file called gone.yaml\\.$")
 })
@@ -251,6 +290,28 @@ test_that("a study written to a file and read again is the same, row for row", {
   s <- function(config) study_settings(list(), list(), NULL, shared, ds_config(config))
   expect_equal(s(f)$values, s(whole)$values, tolerance = 0)
   expect_identical(s(f)$workflows, s(whole)$workflows)
+})
+
+test_that("a seed too large for some readers is written as a text, and draws the same", {
+  f <- study_file("conduct: {n_participants: 5, n_sites: 1}", head = c("format: study.portfolio/study/1", "id: a", "origin: simulated", "seed: 5"))
+  seed <- function(given) {
+    writeLines(sub("^seed: .*", paste("seed:", given), readLines(f)), f)
+    ds_write_config(f, f, shared)
+    list(line = grep("^seed:", readLines(f), value = TRUE), read = ds_config(f)$seed)
+  }
+  expect_identical(seed("2147483647"), list(line = "seed: 2147483647", read = 2147483647L + 0))
+  for (x in c("2147483648", "\"3000000000\"", "-2147483648", "9007199254740991")) {
+    text <- gsub("\"", "", x)
+    expect_identical(seed(x), list(line = paste0("seed: \"", text, "\""), read = text))
+  }
+  small <- list(n_participants = 5, n_sites = 1)
+  a <- ds_run(small, seed = "3000000000", workflows = shared)
+  b <- ds_run(small, seed = 3e9, workflows = shared)
+  on.exit({
+    ds_close(a)
+    ds_close(b)
+  })
+  expect_same_study(a, b)
 })
 
 test_that("writing over a study file keeps the parts of other tools", {

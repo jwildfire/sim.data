@@ -18,8 +18,8 @@
 //
 // No dependencies. All data is simulated.
 
-import { configParts, GROUPS, STUDY_FORMAT } from "./config.mjs";
-import { brief, byCodePoint, isReadProtocol, readProtocol, storable } from "./protocol.mjs";
+import { configParts, GROUPS, STUDY_FORMAT, withoutProtocolPart } from "./config.mjs";
+import { brief, byCodePoint, isReadProtocol, isRecord, readProtocol, storable } from "./protocol.mjs";
 
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
 
@@ -90,7 +90,7 @@ export function seedText(seed) {
 // nothing given, as an empty list does in R, where the two are one thing.
 function namedList(x, what) {
   if (Array.isArray(x) && !x.length) return {};
-  if (x === null || typeof x !== "object" || Array.isArray(x)) throw new Error("`" + what + "` must be a named list.");
+  if (!isRecord(x)) throw new Error("`" + what + "` must be a named list.");
   return x;
 }
 
@@ -254,7 +254,7 @@ export function setReference(engine, reference) {
 
 function referenceRows(given, ref) {
   const where = "Reference table " + ref.id;
-  const named = (r) => r !== null && typeof r === "object" && !Array.isArray(r) && Object.keys(r).length > 0 && !Object.hasOwn(r, "");
+  const named = (r) => isRecord(r) && Object.keys(r).length > 0 && !Object.hasOwn(r, "");
   if (!Array.isArray(given) || !given.every(named)) {
     throw new Error(where + " must be a data frame or a list of rows, each with named values.");
   }
@@ -435,7 +435,9 @@ export function configOf(run) {
     throw new Error("A study file's id has only lower-case letters, digits and hyphens, and this study's is " + brief(id ?? "missing") +
       ". Run it with another study_id" + (like ? ", such as " + brief(like) : "") + ".");
   }
-  const seed = /^(0|-?[1-9]\d{0,15})$/.test(run.seed) && Number.isSafeInteger(Number(run.seed)) ? Number(run.seed) : run.seed;
+  // A larger number stays a text, which some readers need to have it exactly;
+  // it draws the same.
+  const seed = /^(0|-?[1-9]\d{0,9})$/.test(run.seed) && Math.abs(Number(run.seed)) <= 2147483647 ? Number(run.seed) : run.seed;
   const document = { format: STUDY_FORMAT, id, origin: "simulated", seed };
   for (const part of GROUPS) {
     document[part] = {};
@@ -454,11 +456,18 @@ export function configOf(run) {
 
 // R: study_settings(). The settings of a study from what it is given, the
 // last to speak winning: the defaults, the protocol, the study file (config),
-// then params and reference. A protocol given beside a study file takes the
-// place of the file's own.
+// then params and reference. A protocol given beside a study file stands in for
+// the file's whole protocol part: the protocol, settings and tables there.
 function studySettings(shipped, { params = {}, reference = {}, protocol = null, config = null }, sized = true) {
   const declared = shipped.params || {};
-  let notes = [];
+  const notes = [];
+  if (config !== null && protocol !== null) {
+    config = withoutProtocolPart(config, shipped);
+    if (config.leftOut) {
+      notes.push("The protocol given in the call stands in for the study file's whole protocol part: " +
+        "the protocol file it names, and every setting and table there.");
+    }
+  }
   if (config !== null) {
     protocol ??= config.protocol;
     params = overParams(config.params, namedList(params, "params"), declared);
@@ -468,7 +477,7 @@ function studySettings(shipped, { params = {}, reference = {}, protocol = null, 
     const p = isReadProtocol(protocol) ? protocol : readProtocol(protocol, shipped);
     params = overParams(p.params, namedList(params, "params"), declared);
     reference = { ...p.reference, ...namedList(reference ?? {}, "reference") };
-    notes = [...p.notes];
+    notes.push(...p.notes);
   }
   const engine = setReference(shipped, reference);
   const values = resolveParams(params, declared, engine.param_sums || []);
@@ -488,13 +497,13 @@ function studySettings(shipped, { params = {}, reference = {}, protocol = null, 
 }
 
 // R: planned_size(). How many a study with a protocol screens when it is not
-// told: enough to enroll the number planned.
+// told: as many as enroll the number planned, on average.
 function plannedSize(values, most) {
   const planned = values.n_planned.value;
   const rate = values.screen_fail_rate.value;
   if (planned === 0) {
     const n = values.n_participants.value;
-    return { n, note: "The protocol does not say how many participants are planned, so " + n + " are screened." };
+    return { n, note: "The study has no planned number of participants, so " + n + " are screened." };
   }
   const own = " Give n_participants, the number to screen.";
   if (rate === 1) {
@@ -507,19 +516,28 @@ function plannedSize(values, most) {
     throw new Error("To enroll the " + planned + " participants planned at a screen_fail_rate of " + share + ", " + formatDouble(n, 15) +
       " would have to be screened, and the most is " + most + "." + own);
   }
-  return { n, note: planned + " participants are planned, and a share of " + share + " fails screening, so " + n + " are screened." };
+  return { n, note: planned + " participants are planned, and a share of " + share + " fails screening, so " + n + " are screened. " +
+    "That enrolls about the number planned: a few more or fewer, by chance." };
 }
 
 // R: ds_run(). Simulates a study and returns the run (keep it for snapshot()).
 // options: params, seed, reference (rows for reference tables, as for
 // setReference), protocol (a parsed protocol file, or the very object that
-// readProtocol() returned, not a copy of it; params and reference win over
-// it), config (a parsed study file, study.yaml, or what readConfig() returned:
-// a whole study, its seed included; the other options win over it), maxDepth,
-// onProgress.
+// readProtocol() returned, not a copy of it), config (a parsed study file,
+// study.yaml, or what readConfig() returned: a whole study, its seed
+// included), maxDepth, onProgress.
+// What wins, from the last to the first: params, reference and seed; the
+// settings and tables of the study file; the protocol; the defaults. A
+// protocol given here stands in for the study file's whole protocol part: its
+// protocol.file, and every setting and table there.
 export async function runStudy(db, engine, options = {}) {
-  const config = options.config === undefined || options.config === null ? null : readConfig(options.config, engine);
-  const study = studySettings(engine, { ...options, protocol: options.protocol ?? null, config });
+  const protocol = options.protocol ?? null;
+  let config = options.config ?? null;
+  // Beside a protocol the file's own is not read, so it may be missing.
+  if (config !== null && !readHere.has(config)) {
+    config = protocol === null ? readConfig(config, engine) : configParts(config, engine, false);
+  }
+  const study = studySettings(engine, { ...options, protocol, config });
   const run = await newRun(db, study.engine, study.values, { ...options, seed: options.seed === undefined ? config?.seed : options.seed });
   run.notes = study.notes;
   const root = run.root;

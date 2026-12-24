@@ -57,12 +57,20 @@ path starts from the study file's folder and stays inside it.
 them, whatever they hold, and refuses any other name at the top.
 }
 
-What wins, from the last to the first: the arguments of \code{\link[=ds_run]{ds_run()}}, the
-study file, the protocol file, the defaults.
+What wins, from the last to the first: \code{params}, \code{reference} and \code{seed} given
+to \code{\link[=ds_run]{ds_run()}}; the settings and tables of the study file; its protocol file;
+the defaults. A \code{protocol} given to \code{\link[=ds_run]{ds_run()}} stands in for the study file's
+whole protocol part: the protocol file it names, and every setting and table
+under \code{protocol}.
 
-A study file is read as data. It runs no code, is at most 10 MB, and holds
-texts of at most 10,000 characters. YAML is read by the rules of YAML 1.2, as
-in JavaScript: \code{yes} and \code{no} are texts.
+A study file is read as data. It runs no code. As YAML it is at most 1 MB,
+with at most 40,000 of the marks \code{:}, \verb{,}, \verb{?}, \code{[} and \verb{\{}; as JSON it is at
+most 10 MB. Its texts are at most 10,000 characters. YAML is read by the rules
+of YAML 1.2, as in JavaScript: \code{yes} and \code{no} are texts. A merge key (\verb{<<}) and
+a second document in the file are refused.
+
+\code{scores} and \code{arm_effects}, which study.builder can write under \code{conduct}, are
+refused: this version simulates no scores and no effects by arm.
 }
 \examples{
 f <- file.path(tempdir(), "study.yaml")

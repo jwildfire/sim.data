@@ -22,6 +22,9 @@ const PARTS = ["format", "id", "origin", "seed", "study", "protocol", "conduct",
 const OTHERS = ["study", "build", "source"];
 export const GROUPS = ["protocol", "conduct", "findings"];
 
+// Settings that study.builder writes and this version cannot follow.
+const NOT_YET = ["scores", "arm_effects"];
+
 const called = (name) => (/[^ \t\r\n]/.test(name) ? brief(name) : '""');
 
 // R: plain_date(). A date object, which some YAML readers make of an unquoted
@@ -58,7 +61,9 @@ function configHead(config) {
   return { id, seed };
 }
 
-export function configParts(config, engine) {
+// Without `withProtocol` the file's protocol part is not used: its protocol is
+// not read, nor are the values of that part.
+export function configParts(config, engine, withProtocol = true) {
   const { id, seed } = configHead(config);
   const params = {};
   const reference = {};
@@ -75,6 +80,10 @@ export function configParts(config, engine) {
     if (x === null || (Array.isArray(x) && !x.length)) continue;
     if (!isRecord(x)) throw new Error("The study file's " + part + " must be a list of names and values.");
     for (const name of Object.keys(x).sort(byCodePoint)) {
+      if (NOT_YET.includes(name)) {
+        throw new Error("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with " +
+          part + "." + name + ".");
+      }
       const group = groupOf(name);
       if (group === undefined) {
         throw new Error("sim.data has no setting called " + called(name) + ", which the study file gives under " + part + ".");
@@ -97,9 +106,22 @@ export function configParts(config, engine) {
       (typeof said === "string" ? brief(said) : "not a text") + ". They must be the same.");
   }
   params.study_id = id;
+  if (!withProtocol) return withoutProtocolPart({ id, seed, params, reference, protocol: file }, engine);
   if (typeof file === "string") {
     throw new Error("This engine opens no files: give the protocol document itself in protocol.file, already read.");
   }
   if (file !== null) protocol = isReadProtocol(file) ? file : readProtocol(file, engine);
   return { id, seed, params, reference, protocol };
+}
+
+// R: without_protocol_part(). A study without its protocol part, with `leftOut`
+// when it said anything there. The study's id stays.
+export function withoutProtocolPart(config, engine) {
+  const isOurs = (name) => name !== "study_id" && engine.params[name].group === "protocol";
+  const isTable = (name) => engine.reference.find((r) => r.id === name).group === "protocol";
+  const params = Object.fromEntries(Object.entries(config.params).filter(([name]) => !isOurs(name)));
+  const reference = Object.fromEntries(Object.entries(config.reference).filter(([name]) => !isTable(name)));
+  const leftOut = config.leftOut || config.protocol !== null || Object.keys(params).length < Object.keys(config.params).length ||
+    Object.keys(reference).length < Object.keys(config.reference).length;
+  return { ...config, params, reference, protocol: null, leftOut };
 }

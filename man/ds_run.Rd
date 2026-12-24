@@ -43,22 +43,21 @@ named, in place of the ones shipped. See \code{\link[=ds_reference]{ds_reference
 \item{protocol}{Optional protocol for the study to follow: a path to a file
 of the format \code{study.builder/protocol/1}, or what \code{\link[=ds_protocol]{ds_protocol()}} returns.
 It sets the visits, arms, labs and study record, and a study length that
-reaches the last visit; anything given in \code{params} or \code{reference} wins.
-Without \code{n_participants} the study screens enough participants to enroll
-the number the protocol plans, \code{n_planned / (1 - screen_fail_rate)}, or 100
-when it plans none.}
+reaches the last visit. Without \code{n_participants} the study screens
+\code{n_planned / (1 - screen_fail_rate)} participants, rounded up, which enrolls
+about the number planned: a few more or fewer, by chance. When the protocol
+plans no number, 100 are screened.}
 
 \item{config}{Optional study file: a path to a study.yaml, or what
 \code{\link[=ds_config]{ds_config()}} returns. It holds a whole study: its id, seed, protocol and
-settings. Anything given in \code{seed}, \code{params}, \code{reference} or \code{protocol}
-wins over it.}
+settings.}
 }
 \value{
 A \code{sim_data_run} object: an environment holding the connection
 (\code{con}), the seed, the resolved parameters, the workflows, the step
 trace, the elapsed seconds and, with a protocol, \code{notes}: what the
-protocol asks for that is not simulated, how many are screened when you did
-not say, and the errors planted on purpose (the findings of \code{\link[=ds_params]{ds_params()}}),
+protocol asks for that is not simulated, the protocol file's own notes, how
+many are screened when you did not say, and the errors planted on purpose (the findings of \code{\link[=ds_params]{ds_params()}}),
 with their values. What the notes say of the protocol is about it as it was
 read, before anything in \code{params} or \code{reference} replaced it.
 }
@@ -69,6 +68,21 @@ event (one row carrying the run parameters) and runs the study workflow
 with 'workr'. Everything a run makes stays in its database until
 \code{\link[=ds_close]{ds_close()}}.
 }
+\section{What wins}{
+
+From the last to the first:
+\enumerate{
+\item \code{params}, \code{reference} and \code{seed}, given here;
+\item the settings and tables of the study file;
+\item the protocol;
+\item the defaults.
+}
+
+A \code{protocol} given here stands in for the study file's whole protocol part:
+the protocol file it names, and every setting and table under \code{protocol}. The
+file's id, seed, \code{conduct} and \code{findings} stay. A note of the run says so.
+}
+
 \examples{
 r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
 r

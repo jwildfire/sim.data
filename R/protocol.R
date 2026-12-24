@@ -23,7 +23,9 @@
 #'   number of participants, for the study record.
 #'
 #' `acronym`, `short_title`, `age` and `eligibility` are known and not
-#' simulated. A USDM file itself is refused: study.builder reads it and saves
+#' simulated. The file's own `notes`, such as those on what a study design holds
+#' that is not in the protocol file, come back among the notes, marked as the
+#' file's own words: each on one line, cut at 1,000 characters. A USDM file itself is refused: study.builder reads it and saves
 #' it as a protocol file.
 #'
 #' The notes describe the protocol itself, not what a caller of [ds_run()]
@@ -129,8 +131,9 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     stop("The protocol's schedule must list activities by visit id.", call. = FALSE)
   }
   # The places of each visit's activities in the list of activities.
+  row <- match(id, names(schedule))
   here <- lapply(seq_along(visits), function(i) {
-    ids <- vapply(items_of(field(schedule, id[[i]]), paste("The schedule of the visit", brief(name[[i]]))), clean_text, "")
+    ids <- vapply(items_of(if (!is.na(row[[i]])) schedule[[row[[i]]]], paste("The schedule of the visit", brief(name[[i]]))), clean_text, "")
     k <- match(ids, act_id)
     if (anyNA(k)) {
       stop("The schedule of the visit ", brief(name[[i]]), " names the activity ", brief(ids[is.na(k)][[1]]),
@@ -200,11 +203,14 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     notes <- c(notes, paste0("Not in the protocol, so made up on the study record: ", paste(missing, collapse = ", "), "."))
   }
   planned <- p[["participants"]]
-  if (is_whole(planned) && planned > 0) {
-    params$n_planned <- as.integer(planned)
+  if (is.numeric(planned) && length(planned) == 1L && is.finite(planned) && planned == round(planned) && planned > 0) {
+    params$n_planned <- if (is_whole(planned)) as.integer(planned) else planned
     notes <- c(notes, paste0(
-      "The protocol plans ", limit_text(params$n_planned), " participants. A run screens enough to enroll them, unless it is given n_participants."
+      "The protocol plans ", limit_text(planned), " participants. Unless it is given n_participants, a run screens enough to ",
+      "enroll about the number planned: a few more or fewer, by chance."
     ))
+  } else if (!is.null(planned)) {
+    notes <- c(notes, "The protocol's planned number of participants is not a whole number above 0, so it is not used.")
   }
 
   shown <- Filter(function(key) !is.null(p[[key]]) && !identical(p[[key]], ""), c("acronym", "short_title", "age", "eligibility"))
@@ -237,6 +243,13 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     ))
   }
 
+  # What the file says of itself, such as what a study design held that a
+  # protocol file has no place for: its own words, marked as such.
+  own <- p[["notes"]]
+  own <- vapply(if (is.character(own) && length(own) == 1L) list(own) else items("notes"), clean_text, "")
+  own <- unique(own[nzchar(own)])
+  if (length(own)) notes <- c(notes, paste0("The protocol file's own words: \"", brief(own, 1000L), "\""))
+
   # Checks the types of the plan, whose windows come straight from the file.
   plan_rows <- lapply(seq_along(visits), function(i) lapply(plan, function(x) x[[i]]))
   ref <- workflows$reference$visit_plan
@@ -249,19 +262,19 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
         arm_n = seq_along(arms), arm_name = vapply(arms, `[[`, "", "name"), arm_weight = vapply(arms, `[[`, 0, "weight")
       ),
       lab_tests = catalog$lab_tests,
-      pk_samples = none(c("pk_n", "pk_visit", "pk_day", "pktpt", "pk_time")),
+      pk_samples = none(c("pk_n", "pk_visit", "pk_day", "pk_name", "pk_time")),
       visit_forms = data.frame(form_visit = rep(name, lengths(form)), form = unlist(form)),
       visit_labs = data.frame(lab_visit = rep(name, lengths(drawn)), lab_name = catalog$lab_tests$lab_name[match(unlist(drawn), catalog$lab_tests$lb_test_n)]),
       visit_plan = reference_df(ref)
     ),
-    notes = notes
+    notes = one_line(notes)
   ), class = "sim_data_protocol")
 }
 
 #' @export
 print.sim_data_protocol <- function(x, ...) {
-  p <- vapply(x$params, format, character(1))
-  cat("<sim_data_protocol>\n params:", paste0(names(p), " = ", p, collapse = ", "), "\n")
+  p <- one_line(vapply(x$params, format, character(1)))
+  cat("<sim_data_protocol>\n params:", paste0(names(x$params), " = ", p, collapse = ", "), "\n")
   cat(" rows:", paste0(names(x$reference), " ", vapply(x$reference, nrow, 1L), collapse = ", "), "\n")
   if (length(x$notes)) cat(paste0(" - ", x$notes, "\n"), sep = "")
   invisible(x)
@@ -321,75 +334,123 @@ read_protocol_file <- function(protocol) {
 
 # A file as a list: YAML by its name, or JSON. `what` is the protocol or the
 # study, for messages, which name no path. The file may be anyone's: it runs
-# no code, and has a limit on its size and depth. JSON is read as JavaScript
+# no code, and has a limit on its size and depth, so that reading one takes
+# seconds at the most, whatever is in it. JSON is read as JavaScript
 # reads it, and YAML by the rules of YAML 1.2, as JavaScript's readers do, so
 # that a file gives the same study in both engines. With `as_written`, a
 # number, a date or a word such as true comes as it stands in a YAML file, for
 # config_yaml() to write back.
 read_document <- function(path, what, as_written = FALSE) {
   unread <- paste0("The ", what, " file could not be read: ")
-  if (file.size(path) > 1e7) stop("The ", what, " file is larger than 10 MB.", call. = FALSE)
+  is_yaml <- if (what == "study") !is_json_name(path) else grepl("\\.ya?ml$", path, ignore.case = TRUE)
+  if (is_yaml && file.size(path) > most_yaml) {
+    stop("The ", what, " file is larger than 1 MB, the most that is read as YAML. Save it as JSON, which may be 10 MB.", call. = FALSE)
+  }
+  if (file.size(path) > most_json) stop("The ", what, " file is larger than 10 MB.", call. = FALSE)
   bytes <- readBin(path, "raw", file.size(path))
   if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
   text <- rawToChar(bytes)
   if (!validUTF8(text)) stop(unread, "it is not UTF-8 text.", call. = FALSE)
   Encoding(text) <- "UTF-8"
   text <- sub("^\ufeff", "", text)
-  is_yaml <- if (what == "study") !grepl("\\.json$", path, ignore.case = TRUE) else grepl("\\.ya?ml$", path, ignore.case = TRUE)
-  # Counted first: the readers themselves are slow, or fail, on a deep file.
-  open <- charToRaw(gsub("(?s)\"(?:[^\"\\\\]++|\\\\.)*+\"", "", text, perl = TRUE))
+  # Counted first: the readers themselves are slow, or fail, on a deep file. A
+  # quoted text ends at its quote, or with the file.
+  open <- charToRaw(gsub("(?s)\"(?:[^\"\\\\]++|\\\\.?+)*+(?:\"|\\z)", "", text, perl = TRUE))
   step <- (open == as.raw(0x5b) | open == as.raw(0x7b)) - (open == as.raw(0x5d) | open == as.raw(0x7d))
-  if (max(0L, cumsum(step)) > max_depth_read || (is_yaml && grepl("([-?][ \t]+){100}", text))) too_deep(paste(what, "file"))
-  # Line breaks in YAML 1.1 and not in 1.2, so readers disagree on where a text ends.
-  if (is_yaml && grepl("[\u0085\u2028\u2029]", text)) {
-    stop(unread, "it holds a rare line break (U+0085, U+2028 or U+2029). Write it as an escape in a quoted text, such as \"\\u2028\".",
-      call. = FALSE
-    )
-  }
-  # YAML may escape a NUL too, and its reader would cut the text there. The
-  # same letters without quotes are refused with it.
-  if (is_yaml && grepl("(?<!\\\\)(\\\\\\\\)*\\\\(0|x00|u0000|U00000000)", text, perl = TRUE)) {
-    stop("The ", if (what == "study") "study file" else what, " holds a character that cannot be stored.", call. = FALSE)
-  }
-  if (!is_yaml) {
-    return(tryCatch(
-      last_of_each_name(jsonlite::parse_json(mark_unstorable(text))),
-      error = function(e) stop(unread, conditionMessage(e), call. = FALSE)
-    ))
-  }
+  if (max(0L, cumsum(step)) > max_depth_read) too_deep(paste(what, "file"))
+  fail <- function(e) stop(unread, brief(trimws(conditionMessage(e)), 1000L), call. = FALSE)
+  if (!is_yaml) return(tryCatch(last_of_each_name(jsonlite::parse_json(mark_unstorable(text))), error = fail))
+  check_yaml(text, bytes, what, unread)
   code <- FALSE
   handlers <- yaml_words(as_written)
   # 1e3 and 0o17 are numbers in YAML 1.2, but the yaml package gives them as
-  # texts, as it gives "1e3". One that has quotes somewhere in the file is a text.
+  # texts, as it gives "1e3". One that has quotes somewhere in the file is a
+  # text. Those are looked for once: a file may hold many such numbers.
+  odd_number <- "([-+]?(?:\\.[0-9]+|[0-9]+(?:\\.[0-9]*)?)[eE][-+]?[0-9]+|0o[0-7]+)"
+  quoted <- regmatches(text, gregexpr(paste0("(?<=\")", odd_number, "(?=\")|(?<=')", odd_number, "(?=')"), text, perl = TRUE))[[1]]
+  quoted <- list2env(stats::setNames(rep(list(TRUE), length(quoted)), quoted), envir = new.env(parent = emptyenv()))
+  odd_number <- paste0("^", odd_number, "$")
   handlers$str <- function(x) {
-    if (!grepl("^([-+]?(\\.[0-9]+|[0-9]+(\\.[0-9]*)?)[eE][-+]?[0-9]+|0o[0-7]+)$", x) ||
-      grepl(paste0("\"", x, "\""), text, fixed = TRUE) || grepl(paste0("'", x, "'"), text, fixed = TRUE)) {
-      return(x)
-    }
+    if (!grepl(odd_number, x, perl = TRUE) || !is.null(quoted[[x]])) return(x)
     if (as_written) structure(x, class = "written") else if (startsWith(x, "0o")) strtoi(substring(x, 3), 8L) else as.numeric(x)
   }
   handlers$expr <- function(x) {
     code <<- TRUE
     x
   }
-  fail <- function(e) stop(unread, conditionMessage(e), call. = FALSE)
   x <- tryCatch(yaml::yaml.load(text, eval.expr = FALSE, handlers = handlers), error = fail, warning = fail)
   if (code) stop("The ", what, " file holds R code (a !expr tag), which is not run. Write the value itself.", call. = FALSE)
   x
 }
 
+most_yaml <- 1e6
+most_json <- 1e7
+is_json_name <- function(path) grepl("\\.json$", path, ignore.case = TRUE)
+
+# What makes a YAML file one that is not read, found before the yaml package
+# sees it: what it would read otherwise than a reader of YAML 1.2, and what it
+# would take minutes over.
+check_yaml <- function(text, bytes, what, unread) {
+  has <- function(pattern) grepl(pattern, text, perl = TRUE)
+  if (has("(?:[-?][ \t]++){100}")) too_deep(paste(what, "file"))
+  # Every name, and every level of brackets, takes one of these marks. The time
+  # the yaml package needs grows with the square of either, and at this many it
+  # is seconds.
+  marks <- sum(bytes %in% charToRaw(yaml_marks))
+  if (marks > most_yaml_marks) {
+    stop("The ", what, " file holds more than ", format(most_yaml_marks, big.mark = ","),
+      " of the marks : , ? [ and {, the most that are read as YAML. Save it as JSON.",
+      call. = FALSE
+    )
+  }
+  # Line breaks in YAML 1.1 and not in 1.2, so readers disagree on where a text ends.
+  if (grepl("[\u0085\u2028\u2029]", text)) {
+    stop(unread, "it holds a rare line break (U+0085, U+2028 or U+2029). Write it as an escape in a quoted text, such as \"\\u2028\".",
+      call. = FALSE
+    )
+  }
+  # YAML may escape a NUL too, and its reader would cut the text there. The
+  # same letters without quotes are refused with it.
+  if (has("(?<!\\\\)(?:\\\\\\\\)*+\\\\(?:0|x00|u0000|U00000000)")) {
+    stop("The ", if (what == "study") "study file" else what, " holds a character that cannot be stored.", call. = FALSE)
+  }
+  # YAML 1.2 has no merge key. The tag that asks for one may be spelled in parts.
+  if (has("<<[ \t]*+(?:[:#,}\\]\r\n]|\\z)|(?<![^ \t\r\n,?:[{])![^ \t\r\n]*(?:merge|%)|(?:^|[\r\n])%TAG")) {
+    stop(unread, "it holds a merge key (<<), which is not in YAML 1.2. Write the names and values out.", call. = FALSE)
+  }
+  # A line of three hyphens starts a document, and one of three dots ends it.
+  at <- gregexpr("(?:\\A|(?<=[\r\n]))(?:---|\\.\\.\\.)(?=[ \t\r\n]|\\z)", text, perl = TRUE)
+  is_start <- regmatches(text, at)[[1]] == "---"
+  if (!length(is_start)) return(invisible(NULL))
+  start <- at[[1]][is_start]
+  end <- at[[1]][!is_start]
+  holds <- function(from, to) grepl("(?:\\A|[\r\n])[ \t]*+[^ \t\r\n#]", gsub("(?:\\A|(?<=[\r\n]))%[^\r\n]*+", "", substr(text, from, to), perl = TRUE), perl = TRUE)
+  if (length(start) > 1L || (length(start) && holds(1L, start[[1]] - 1L)) ||
+    (length(end) && (any(start > end[[1]]) || holds(end[[1]] + 3L, nchar(text))))) {
+    stop(unread, "it holds more than one YAML document (a line of --- starts one). Give each study a file of its own.", call. = FALSE)
+  }
+}
+yaml_marks <- ":,?[{"
+most_yaml_marks <- 40000L
+
 # What the plain words of a YAML file stand for: the core schema of YAML 1.2,
-# where `yes` is a text and 012 is twelve.
+# where `yes` is a text, 012 is twelve and only a decimal number has a sign.
 yaml_words <- function(as_written) {
   keep <- function(as) function(x) if (as_written && !grepl(",", x, fixed = TRUE)) structure(x, class = "written") else as(x)
-  number <- keep(function(x) if (grepl("^[-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+|0x[0-9A-Fa-f]+)$", x)) as.numeric(x) else x)
+  number <- keep(function(x) if (grepl("^([-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)|0x[0-9A-Fa-f]+)$", x)) as.numeric(x) else x)
   word <- keep(function(x) if (x %in% c("true", "True", "TRUE")) TRUE else if (x %in% c("false", "False", "FALSE")) FALSE else x)
+  no_number <- keep(function(x) switch(tolower(x), .nan = NaN, .inf = , "+.inf" = Inf, "-.inf" = -Inf, x))
   text <- keep(function(x) x)
+  named <- function(as, kinds) stats::setNames(rep(list(as), length(kinds)), kinds)
   c(
     list(seq = as.list),
-    stats::setNames(rep(list(number), 5L), c("int", "int#hex", "int#oct", "float", "float#fix")),
-    stats::setNames(rep(list(word), 2L), c("bool#yes", "bool#no")),
-    stats::setNames(rep(list(text), 5L), c("int#base60", "float#base60", "timestamp#ymd", "timestamp#iso8601", "timestamp#spaced"))
+    named(number, c("int", "int#hex", "int#oct", "float", "float#fix")),
+    named(word, c("bool#yes", "bool#no")),
+    named(no_number, c("float#nan", "float#inf", "float#neginf")),
+    named(text, c(
+      "int#base60", "float#base60", "timestamp#ymd", "timestamp#iso8601", "timestamp#spaced",
+      "na", "int#na", "float#na", "str#na", "bool#na"
+    ))
   )
 }
 
@@ -399,10 +460,10 @@ too_deep <- function(what) {
 }
 
 # Whether what was read can be worked with: not nested too deeply, not more
-# than a million values (a few lines of YAML can stand for more than memory
+# than `most` values (a few lines of YAML can stand for more than memory
 # holds), and no text that cannot be stored, or is longer than `texts`. Goes
 # level by level, so its own work has the same limits.
-check_document <- function(x, what, texts = Inf) {
+check_document <- function(x, what, texts = Inf, most = 1e6) {
   level <- list(x)
   count <- 0
   for (depth in 0:(max_depth_read + 1L)) {
@@ -415,7 +476,7 @@ check_document <- function(x, what, texts = Inf) {
     level <- level[lists]
     if (!length(level)) return(invisible(NULL))
     count <- count + sum(lengths(level))
-    if (count > 1e6) stop("The ", what, " holds more than 1,000,000 values.", call. = FALSE)
+    if (count > most) stop("The ", what, " holds more than ", format(most, big.mark = ",", scientific = FALSE), " values.", call. = FALSE)
     level <- unlist(lapply(level, unclass), recursive = FALSE, use.names = FALSE)
     if (!is.list(level)) level <- as.list(level)
   }

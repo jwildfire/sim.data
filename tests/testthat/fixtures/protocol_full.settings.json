@@ -138,5 +138,5 @@
       }
     ]
   },
-  "notes": ["The protocol plans 90 participants. A run screens enough to enroll them, unless it is given n_participants.", "In the protocol and not simulated: acronym, short_title, age, eligibility.", "Activities that are not simulated (1): Symptom score."]
+  "notes": ["The protocol plans 90 participants. Unless it is given n_participants, a run screens enough to enroll about the number planned: a few more or fewer, by chance.", "In the protocol and not simulated: acronym, short_title, age, eligibility.", "Activities that are not simulated (1): Symptom score.", "The protocol file's own words: \"1 other timeline in the file is not simulated (Early Termination): the times within a visit, and what happens off the schedule.\""]
 }
