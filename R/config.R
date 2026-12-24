@@ -52,10 +52,12 @@
 #'
 #' A YAML file is plain YAML: names, lists, texts, numbers, true, false, null and
 #' comments, in one document. Anchors, aliases, tags, merge keys and names that
-#' are lists are refused, with a sentence that says on which line. In quotes, `&`,
-#' `*`, `!` and `<<` are only text. Plain words are read by the rules of YAML 1.2:
-#' `yes` and `no` are texts. Three rare line breaks (U+0085, U+2028, U+2029) and a
-#' byte order mark (U+FEFF) that is not at the start of the file are refused too.
+#' are lists are refused, with a sentence that says on which line. So is a
+#' whole number that starts with a zero, such as `012`, which readers do not read
+#' alike. In quotes, all of these are only text. Plain words are read by the rules
+#' of YAML 1.2: `yes` and `no` are texts. Three rare line breaks (U+0085, U+2028,
+#' U+2029) and a byte order mark (U+FEFF) that is not at the start of the file are
+#' refused too.
 #' The browser engine takes the file already read, so it cannot see how it was
 #' written.
 #'

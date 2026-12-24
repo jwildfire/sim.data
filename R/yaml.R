@@ -7,7 +7,8 @@
 # right, and every turn of its loop moves on. Where the next line break, quote
 # or end of a word is, it looks up in tables that ahead() makes in one go: it
 # never searches from where it stands. The only patterns run over the text are
-# the word null and odd_number, which can start only where a number starts.
+# the word null, odd_number and zero_number, which can start only where a number
+# starts.
 
 most_yaml <- 1e6
 # Every name, value of a list and level takes one of the marks, and the time
@@ -23,6 +24,7 @@ yaml_refused <- c(
   tag = "a tag (!); write the value without it, or put a text that starts with ! in quotes.",
   merge = "a merge key (<<); write the names and values out.",
   name = "a name that is a list or a mapping; write a name as one text.",
+  zero = "a whole number that starts with a zero, such as 012; put it in quotes, or write it without the zero.",
   question = "a ? in front of a name or a text; write it as name: value, or put the text in quotes.",
   percent = "a % at its start; take the line out.",
   document = "the start of a second document; keep one document in a file."
@@ -88,6 +90,10 @@ backslashes <- function(b) {
 # reads it once.
 odd_number <- "[-+]?(?:\\.[0-9]++|[0-9]++(?:\\.[0-9]*+)?)[eE][-+]?[0-9]++|0o[0-7]++"
 
+# Whole numbers that one reader takes for the number, one for a text and one for
+# a number to the base of 8.
+zero_number <- "[-+]?0[0-9]++"
+
 # What with_tags() puts in, by number.
 yaml_tags <- c("!!str ", "!!float ")
 
@@ -127,11 +133,16 @@ scan_yaml <- function(b) {
   next_nul <- ahead(escapes & escaped_nul(b))
   ends_in_block <- ahead(mark)
   ends_in_flow <- ahead(mark | bracket | (b == 58L & c(bracket[-1L], FALSE)))
-  # Where a number of odd_number that starts here ends, or 0.
-  number_end <- integer(n + 1L)
   text <- rawToChar(as.raw(b))
-  at <- gregexpr(paste0("(?<![-+.0-9A-Za-z])(?:", odd_number, ")"), text, perl = TRUE, useBytes = TRUE)[[1L]]
-  if (at[[1L]] > 0L) number_end[at] <- as.integer(at) + attr(at, "match.length")
+  # Where a number of this pattern that starts here ends, or 0.
+  ends_of <- function(pattern) {
+    end <- integer(n + 1L)
+    at <- gregexpr(paste0("(?<![-+.0-9A-Za-z])(?:", pattern, ")"), text, perl = TRUE, useBytes = TRUE)[[1L]]
+    if (at[[1L]] > 0L) end[at] <- as.integer(at) + attr(at, "match.length")
+    end
+  }
+  number_end <- ends_of(odd_number)
+  zero_end <- ends_of(zero_number)
   is_null <- seq_along(b) %in% gregexpr("null|Null|NULL", text, useBytes = TRUE)[[1L]]
 
   add <- integer(n)
@@ -284,6 +295,8 @@ scan_yaml <- function(b) {
       before <- "merge"
       before_at <- from
       add[from] <- 1L
+    } else if (one_line && zero_end[from] > 0L && next_text[zero_end[from]] == first) {
+      return(found("zero", from))
     } else if (word > 0L && from + word <= n && b[from + word] >= 0x80L) {
       add[from] <- 1L
     } else if (one_line && number_end[from] > 0L && next_text[number_end[from]] == first) {
@@ -314,7 +327,7 @@ with_tags <- function(bytes, add) {
 }
 
 # What the plain words of a YAML file stand for: the core schema of YAML 1.2,
-# where `yes` is a text, 012 is twelve and only a decimal number has a sign.
+# where `yes` is a text and only a decimal number has a sign.
 yaml_words <- function(as_written) {
   keep <- function(as) function(x) if (as_written && !grepl(",", x, fixed = TRUE)) structure(x, class = "written", value = as(x)) else as(x)
   odd <- paste0("^(?:", odd_number, ")\\z")

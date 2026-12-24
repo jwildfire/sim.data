@@ -620,8 +620,9 @@ const list = settingsOf(config, engine);                 // every setting, and w
   (with a space after it). Save a larger one as JSON. A file near these limits
   can take up to half a minute to read or to write over.
 - A YAML file is plain YAML: no anchors, aliases, tags or merge keys, no name that
-  is a list, and one document. A file with one of these is refused, with a sentence
-  that says on which line. In quotes, `&`, `*`, `!` and `<<` are only text. By the
+  is a list, and one document. A whole number does not start with a zero
+  (`012`): readers do not read it alike. A file with one of these is refused, with a
+  sentence that says on which line. In quotes, they are only text. By the
   rules of YAML 1.2, `yes` and `no` are texts too. A few invisible characters that
   readers do not agree on are refused as well.
 - The browser engine takes the file already read by your own YAML or JSON reader,

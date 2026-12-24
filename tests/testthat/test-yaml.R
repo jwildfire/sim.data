@@ -20,6 +20,7 @@ alias <- "an alias (*); write the value out, or put a text that starts with * in
 tag <- "a tag (!); write the value without it, or put a text that starts with ! in quotes."
 name <- "a name that is a list or a mapping; write a name as one text."
 question <- "a ? in front of a name or a text; write it as name: value, or put the text in quotes."
+zero <- "a whole number that starts with a zero, such as 012; put it in quotes, or write it without the zero."
 percent <- "a % at its start; take the line out."
 document <- "the start of a second document; keep one document in a file."
 # Each of `texts` is refused with that sentence. It names the last line, or `line`.
@@ -69,6 +70,26 @@ test_that("a merge key, and a name that is a list or a mapping, is refused where
   for (x in c("? b", "? [b]", "?\tb", "? 'b'")) expect_refused(as_name(x), question)
   expect_refused(c("? b\n: 1", "- ? b\n  : 1", "a: {? b\n: 1}"), question, 1)
   expect_refused(c("a: [?b]", "a: [b, ?b]", "a: {?b: 1}", "a: [? ]"), question)
+})
+
+test_that("a whole number that starts with a zero is refused, as a value and as a name", {
+  for (x in c("017", "012", "08", "-08", "+012", "00", "-00", "0000019", "08 # c", "017 ")) expect_refused(as_value(x), zero)
+  for (x in c("017", "08", "-08", "+012", "00", "012 ")) expect_refused(as_name(x), zero)
+  expect_refused(c("a: {08}", "a: {b: 1, 012}", "a: [08", "a: 08\t"), zero)
+  # What is no such number, and a text in quotes, is what it was.
+  same <- list("0" = 0L, "-0" = 0L, "0.5" = 0.5, "00.5" = 0.5, "-01.5" = -1.5, "01e1" = 10, "012." = 12, "1.0" = 1, "0x1F" = 31, "0o17" = 15L, "100" = 100L)
+  for (x in names(same)) {
+    expect_equal(read_yaml(paste("a:", x), paste0("b: [", x, "]"), "c: 1"), list(a = same[[x]], b = unname(same[x]), c = 1), info = x)
+    expect_length(read_yaml(paste0(x, ": 1")), 1)
+  }
+  for (x in c("08:30", "2024-01-01", "01-02-2024", "012 a", "a 012", "0_12", "08x", "0-8", "+", "--08", "1.0.8", "v.08", "08/09", "10:08")) {
+    expect_identical(read_yaml(paste("a:", x), paste0("b: [", x, "]"), paste0(x, ": 1")), stats::setNames(list(x, list(x), 1), c("a", "b", x)), info = x)
+  }
+  expect_identical(read_yaml("a: '08'", "\"012\": 1", "b: |-", "  012", "c: 3", "  08", "d: 08", "  3 # 08"), list(a = "08", "012" = 1, b = "012", c = "3 08", d = "08 3"))
+  # In a study file, its other tools' parts too, and in a protocol file.
+  expect_error(ds_config(yaml_file(c("format: study.portfolio/study/1", "id: a", "origin: simulated", "seed: 08"))), paste("line 4 holds", zero), fixed = TRUE)
+  expect_error(study("study: {code: 0123}"), paste("line 5 holds", zero), fixed = TRUE)
+  expect_error(ds_protocol(yaml_file("participants: 090", "p.yaml"), shared), paste("The protocol file could not be read: line 1 holds", zero), fixed = TRUE)
 })
 
 test_that("a line of % and a second document are refused", {

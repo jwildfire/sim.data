@@ -400,7 +400,7 @@ test_that("a study file runs no code and is read within limits", {
 test_that("the plain words of YAML are read by the rules of YAML 1.2", {
   p <- ds_config(study_file(
     "protocol: {phase: yes, study_title: 2024-01-01, product: 1:30, indication: off}",
-    "conduct: {start_dt: 2024-02-29, n_sites: 012, n_participants: +20, dropout_rate: .25, ae_rate: 25e-2, months: 0o11}"
+    "conduct: {start_dt: 2024-02-29, n_sites: 12, n_participants: +20, dropout_rate: .25, ae_rate: 25e-2, months: 0o11}"
   ))$params
   expect_identical(p$ae_rate, 0.25)
   expect_equal(p$months, 9)
@@ -412,6 +412,8 @@ test_that("the plain words of YAML are read by the rules of YAML 1.2", {
   expect_equal(p$n_sites, 12)
   expect_equal(p$n_participants, 20)
   expect_equal(p$dropout_rate, 0.25)
+  # Readers do not agree on a whole number that starts with a zero.
+  expect_error(ds_config(study_file("conduct: {n_sites: 012}")), "^The study file could not be read: line 5 holds a whole number that starts with a zero")
   # A byte order mark in front is passed over.
   f <- study_file("conduct: {n_sites: 3}")
   writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), readBin(f, "raw", 1e4)), f)
@@ -615,7 +617,7 @@ test_that("a seed too large for some readers is written as a text, and draws the
 })
 
 test_that("writing over a study file keeps the parts of other tools", {
-  f <- study_file("study:", "  title: 'Yes'  # a title", "  n: 012", "  big: 9007199254740993", "  e: 1e3", "  q: '1e4'", "  on: yes",
+  f <- study_file("study:", "  title: 'Yes'  # a title", "  n: 00.5", "  big: 9007199254740993", "  e: 1e3", "  q: '1e4'", "  on: yes",
     "  none: ~", "  list: [1.0, {a b: 2024-01-01}]", "  empty: {}", "source: []",
     "conduct: {n_participants: 12, n_sites: 2}", "build: {snapshots: [2024-06-30]}")
   part <- function(x) x[c("study", "build", "source")]
