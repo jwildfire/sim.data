@@ -170,6 +170,103 @@ async function loadMacros(db, engine, seed) {
   for (const st of engine.macro_statements) await db.exec(st.replaceAll("{{seed}}", () => s));
 }
 
+// R: set_reference() and reference_rows() in R/reference.R. The engine data
+// with other rows in the reference tables named:
+//   { visit_forms: [{ form_visit: "Screening", form: "VISIT" }, ...], ... }
+// Accepts and rejects the same rows as R, with the same messages.
+export function setReference(engine, reference) {
+  if (reference === null || reference === undefined) return engine;
+  if (typeof reference !== "object" || Array.isArray(reference)) throw new Error("`reference` must be a named list.");
+  const open = engine.reference.filter((r) => r.replace).map((r) => r.id);
+  const rows = new Map();
+  for (const id of Object.keys(reference)) {
+    const ref = engine.reference.find((r) => r.id === id);
+    if (!ref) throw new Error("There is no reference table named " + id + ".");
+    if (!open.includes(id)) {
+      throw new Error("The rows of reference table " + id + " are fixed. You can replace: " + open.join(", ") + ".");
+    }
+    rows.set(id, referenceRows(reference[id], ref));
+  }
+  if (!rows.size) return engine;
+  return {
+    ...engine,
+    reference: engine.reference.map((r) => (rows.has(r.id) ? { ...r, rows: rows.get(r.id) } : r)),
+  };
+}
+
+function referenceRows(given, ref) {
+  const where = "Reference table " + ref.id;
+  const named = (r) => r !== null && typeof r === "object" && !Array.isArray(r) && Object.keys(r).length > 0 && !Object.hasOwn(r, "");
+  if (!Array.isArray(given) || !given.every(named)) {
+    throw new Error(where + " must be a data frame or a list of rows, each with named values.");
+  }
+  if (!given.length) return [];
+  const cols = ref.columns.map((c) => c.name);
+  const have = [...new Set(given.flatMap((r) => Object.keys(r)))];
+  const unknown = have.find((c) => !cols.includes(c));
+  if (unknown !== undefined) throw new Error(where + " has no column named " + unknown + ".");
+  for (const c of ref.columns) {
+    if (!have.includes(c.name) && !c.optional && !c.number_rows) {
+      throw new Error(where + " needs the column " + c.name + ".");
+    }
+  }
+  return given.map((r, i) =>
+    ref.columns.map((c) => {
+      if (c.number_rows && !have.includes(c.name)) return String(i + 1);
+      return referenceValue(Object.hasOwn(r, c.name) ? r[c.name] : null, c, where + ", row " + (i + 1) + ": ");
+    })
+  );
+}
+
+function referenceValue(v, col, where) {
+  if (v === null || v === undefined) return null;
+  const bad = (what) => {
+    throw new Error(where + col.name + " must be " + what + ".");
+  };
+  switch (col.type) {
+    case "INTEGER":
+      if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) > 2147483647) bad("a whole number");
+      return String(v);
+    case "DOUBLE":
+      if (typeof v !== "number" || !Number.isFinite(v)) bad("a number");
+      return formatDouble(v);
+    case "BOOLEAN":
+      if (typeof v !== "boolean") bad("true or false");
+      return v ? "true" : "false";
+    case "DATE":
+      if (!isIsoDate(v)) bad("a date (YYYY-MM-DD)");
+      return v;
+    case "VARCHAR":
+      if (typeof v !== "string") bad("text");
+      return v;
+    default:
+      return bad("left out: columns of type " + col.type + " cannot be set");
+  }
+}
+
+// R: ds_reference(). The rows of one reference table, as objects that
+// runStudy() takes back in `reference`.
+export function referenceTable(engine, id) {
+  const ref = engine.reference.find((r) => r.id === id);
+  if (!ref) throw new Error("There is no reference table named " + id + ".");
+  const value = (x, type) => {
+    if (x === null) return null;
+    if (type === "INTEGER" || type === "DOUBLE") return Number(x);
+    return type === "BOOLEAN" ? String(x).toLowerCase() === "true" : x;
+  };
+  return ref.rows.map((r) => Object.fromEntries(ref.columns.map((c, i) => [c.name, value(r[i], c.type)])));
+}
+
+// R: check_reference(). The first problem the tables' checks find stops the run.
+async function checkReference(db, engine) {
+  for (const ref of engine.reference) {
+    for (const sql of ref.checks || []) {
+      const { columns, rows } = await db.query(sql);
+      if (rows.length) throw new Error(rows[0][columns[0]]);
+    }
+  }
+}
+
 // R: create_tables()
 async function createTables(db, engine) {
   await db.exec(
@@ -200,7 +297,8 @@ async function createTables(db, engine) {
 }
 
 // R: new_run(). The database must be empty of the run's tables.
-async function newRun(db, engine, { params = {}, seed = 1, maxDepth = 12, onProgress = null } = {}) {
+async function newRun(db, shipped, { params = {}, seed = 1, reference = {}, maxDepth = 12, onProgress = null } = {}) {
+  const engine = setReference(shipped, reference);
   const root = engine.root;
   const values = resolveParams(params, engine.params || {}, engine.param_sums || []);
   const run = {
@@ -222,6 +320,7 @@ async function newRun(db, engine, { params = {}, seed = 1, maxDepth = 12, onProg
   await createTables(db, engine);
   const lit = Object.entries(values).map(([nm, v]) => paramLiteral(v) + " AS " + nm);
   await db.exec("CREATE TABLE params AS SELECT " + (lit.length ? lit.join(", ") : "1 AS no_params"));
+  await checkReference(db, engine);
   return run;
 }
 
@@ -241,6 +340,8 @@ function progress(run, workflow, depth) {
 }
 
 // R: ds_run(). Simulates a study and returns the run (keep it for snapshot()).
+// options: params, seed, reference (rows for reference tables, as for
+// setReference), maxDepth, onProgress.
 export async function runStudy(db, engine, options = {}) {
   const run = await newRun(db, engine, options);
   const root = run.root;

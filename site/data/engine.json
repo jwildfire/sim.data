@@ -1758,6 +1758,7 @@
     {
       "id": "ae_reported_terms",
       "name": "ae_reported_terms",
+      "replace": false,
       "columns": [
         {
           "name": "term_n",
@@ -1772,6 +1773,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",
@@ -2168,6 +2170,7 @@
     {
       "id": "ae_terms",
       "name": "ae_terms",
+      "replace": false,
       "columns": [
         {
           "name": "term_n",
@@ -2194,6 +2197,7 @@
           "type": "INTEGER"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",
@@ -2304,6 +2308,7 @@
     {
       "id": "form_codes",
       "name": "form_codes",
+      "replace": false,
       "columns": [
         {
           "name": "code_form",
@@ -2314,6 +2319,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "VISIT",
@@ -2360,6 +2366,7 @@
     {
       "id": "form_fields",
       "name": "form_fields",
+      "replace": false,
       "columns": [
         {
           "name": "field_form",
@@ -2370,6 +2377,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "AE",
@@ -2460,6 +2468,7 @@
     {
       "id": "geography",
       "name": "geography",
+      "replace": false,
       "columns": [
         {
           "name": "geo_n",
@@ -2478,6 +2487,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",
@@ -2520,6 +2530,7 @@
     {
       "id": "ie_criteria",
       "name": "ie_criteria",
+      "replace": false,
       "columns": [
         {
           "name": "crit_n",
@@ -2538,6 +2549,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",
@@ -2664,10 +2676,12 @@
     {
       "id": "lab_tests",
       "name": "lab_tests",
+      "replace": true,
       "columns": [
         {
           "name": "lb_test_n",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "number_rows": true
         },
         {
           "name": "battrnam",
@@ -2707,21 +2721,25 @@
         },
         {
           "name": "lb_from",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "optional": true
         },
         {
           "name": "lb_ratio_lo",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "optional": true
         },
         {
           "name": "lb_ratio_hi",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "optional": true
         },
         {
           "name": "lb_graded",
           "type": "BOOLEAN"
         }
       ],
+      "checks": ["SELECT 'lab_tests needs a number of its own (lb_test_n) for every test.' AS problem FROM lab_tests t HAVING count(*) > count(DISTINCT t.lb_test_n)", "SELECT 'lab_tests needs a name (lbtstnam) and a battery (battrnam) for every test.' AS problem FROM lab_tests t WHERE coalesce(t.lbtstnam, '') = '' OR coalesce(t.battrnam, '') = ''", "SELECT 'lab_tests has more than one test called ' || t.lbtstnam || '.' AS problem FROM lab_tests t GROUP BY t.lbtstnam HAVING count(*) > 1 ORDER BY 1", "SELECT 'The lab test ' || t.lbtstnam || ' needs lb_min, lb_lo, lb_hi and lb_max in rising order, '\n       || 'the side of an abnormal result (H or L) and the decimals reported (0 to 6).' AS problem\nFROM lab_tests t WHERE NOT coalesce(t.lb_min <= t.lb_lo AND t.lb_lo < t.lb_hi AND t.lb_hi <= t.lb_max\n                   AND t.lb_side IN ('H', 'L') AND t.lb_dec BETWEEN 0 AND 6 AND t.lb_graded IS NOT NULL, false)\nORDER BY 1", "SELECT 'The lab test ' || t.lbtstnam || ' is worked out from another test, so lb_from needs the number of a '\n       || 'measured test and lb_ratio_lo and lb_ratio_hi the range of the factor.' AS problem\nFROM lab_tests t WHERE (t.lb_from IS NOT NULL OR t.lb_ratio_lo IS NOT NULL OR t.lb_ratio_hi IS NOT NULL)\n  AND NOT coalesce(t.lb_ratio_lo > 0 AND t.lb_ratio_lo <= t.lb_ratio_hi\n                   AND EXISTS (SELECT 1 FROM lab_tests b WHERE b.lb_test_n = t.lb_from AND b.lb_from IS NULL), false)\nORDER BY 1"],
       "rows": [
         [
           "1",
@@ -3208,6 +3226,7 @@
     {
       "id": "pd_terms",
       "name": "pd_terms",
+      "replace": false,
       "columns": [
         {
           "name": "term_n",
@@ -3222,6 +3241,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",
@@ -3318,10 +3338,12 @@
     {
       "id": "pk_samples",
       "name": "pk_samples",
+      "replace": true,
       "columns": [
         {
           "name": "pk_n",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "number_rows": true
         },
         {
           "name": "pk_visit",
@@ -3340,6 +3362,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": ["SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)", "SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''", "SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = s.pk_visit) ORDER BY 1", "SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) of 1 or more.' AS problem FROM pk_samples s WHERE coalesce(s.pk_day, 0) < 1 ORDER BY 1"],
       "rows": [
         [
           "1",
@@ -3395,6 +3418,7 @@
     {
       "id": "protocol_counts",
       "name": "protocol_counts",
+      "replace": false,
       "columns": [
         {
           "name": "protocol_count",
@@ -3405,6 +3429,7 @@
           "type": "DOUBLE"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",
@@ -3491,6 +3516,7 @@
     {
       "id": "visit_forms",
       "name": "visit_forms",
+      "replace": true,
       "columns": [
         {
           "name": "form_visit",
@@ -3501,6 +3527,7 @@
           "type": "VARCHAR"
         }
       ],
+      "checks": ["SELECT 'visit_forms has a row with no visit or no form.' AS problem FROM visit_forms f WHERE coalesce(f.form_visit, '') = '' OR coalesce(f.form, '') = ''", "SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = f.form_visit) ORDER BY 1", "SELECT 'visit_forms lists the form ' || f.form || ' more than once at the visit ' || f.form_visit || '.' AS problem FROM visit_forms f GROUP BY f.form_visit, f.form HAVING count(*) > 1 ORDER BY 1"],
       "rows": [
         [
           "Screening",
@@ -3655,6 +3682,7 @@
     {
       "id": "visit_plan",
       "name": "visit_plan",
+      "replace": false,
       "columns": [
         {
           "name": "visit_n",
@@ -3669,6 +3697,7 @@
           "type": "INTEGER"
         }
       ],
+      "checks": [],
       "rows": [
         [
           "1",

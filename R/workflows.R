@@ -112,6 +112,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
         }
       }
       ref$id <- id
+      ref$checks <- vapply(wf$checks, function(x) if (is.character(x)) trimws(x)[[1]] else "", character(1))
       reference[[id]] <- ref
       next
     }
@@ -143,6 +144,16 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
 
   for (id in names(workflows)) {
     problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, tables))
+  }
+  for (id in names(reference)) {
+    for (sql in reference[[id]]$checks) {
+      bad <- c(
+        if (!grepl("^(select|with)\\b", sql, ignore.case = TRUE)) "something other than SELECT",
+        if (length(sql_split(sql)) > 1L) "more than one statement",
+        sql_forbidden(sql), setdiff(sql_tables(sql), c(ref_names, "params"))
+      )
+      if (length(bad)) problems <- c(problems, sprintf("%s: a check uses %s", id, paste(bad, collapse = ", ")))
+    }
   }
   dup <- names(which(table(c(names(tables), ref_names)) > 1))
   if (length(dup)) {
@@ -188,6 +199,7 @@ workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot"
 param_types <- c("integer", "number", "date", "string")
 param_keys <- c("type", "default", "min", "max", "description")
 column_keys <- c("name", "type", "gsm", "internal", "description")
+reference_column_keys <- c("name", "type", "optional", "number_rows", "description")
 
 # A key a map does not take. Mostly this is the end of a description: YAML
 # cuts text without quotes at a comma inside { }.
@@ -292,7 +304,8 @@ check_table <- function(tb, id, reference) {
     problems <- c(problems, sprintf("%s: duplicate column names", id))
   }
   for (i in seq_along(cols)) {
-    problems <- c(problems, unknown_keys(cols[[i]], column_keys, sprintf("%s: column %s", id, nm[[i]])))
+    problems <- c(problems, unknown_keys(cols[[i]], if (reference) reference_column_keys else column_keys,
+                                         sprintf("%s: column %s", id, nm[[i]])))
   }
   bad <- !ty %in% column_types
   if (any(bad)) {

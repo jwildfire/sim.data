@@ -17,8 +17,9 @@ meta:
     blank grade, as such results do in gsm.datasim.
 table:
   name: lab_tests
+  replace: true
   columns:
-    - {name: lb_test_n, type: INTEGER}
+    - {name: lb_test_n, type: INTEGER, number_rows: true}
     - {name: battrnam, type: VARCHAR}
     - {name: lbtstnam, type: VARCHAR}
     - {name: lb_unit, type: VARCHAR}
@@ -28,9 +29,9 @@ table:
     - {name: lb_dec, type: INTEGER}
     - {name: lb_min, type: DOUBLE}
     - {name: lb_max, type: DOUBLE}
-    - {name: lb_from, type: INTEGER}
-    - {name: lb_ratio_lo, type: DOUBLE}
-    - {name: lb_ratio_hi, type: DOUBLE}
+    - {name: lb_from, type: INTEGER, optional: true}
+    - {name: lb_ratio_lo, type: DOUBLE, optional: true}
+    - {name: lb_ratio_hi, type: DOUBLE, optional: true}
     - {name: lb_graded, type: BOOLEAN}
 rows:
   - [1, CHEMISTRY PANEL, Alanine Aminotransferase, U/L, 7, 56, H, 0, 1, 2000, ~, ~, ~, true]
@@ -63,3 +64,28 @@ rows:
   - [28, "HEMATOLOGY&DIFFERENTIAL PANEL", Neutrophils, 10^9/L, 1.8, 7.7, L, 1, 0.1, 50, 27, 0.45, 0.65, true]
   - [29, "HEMATOLOGY&DIFFERENTIAL PANEL", Lymphocytes, 10^9/L, 1.0, 4.8, L, 1, 0.1, 50, 27, 0.18, 0.33, true]
   - [30, "HEMATOLOGY&DIFFERENTIAL PANEL", Platelets, 10^9/L, 150, 400, L, 0, 5, 1500, ~, ~, ~, true]
+checks:
+  - >-
+    SELECT 'lab_tests needs a number of its own (lb_test_n) for every test.' AS problem
+    FROM lab_tests t HAVING count(*) > count(DISTINCT t.lb_test_n)
+  - >-
+    SELECT 'lab_tests needs a name (lbtstnam) and a battery (battrnam) for every test.' AS problem
+    FROM lab_tests t WHERE coalesce(t.lbtstnam, '') = '' OR coalesce(t.battrnam, '') = ''
+  - >-
+    SELECT 'lab_tests has more than one test called ' || t.lbtstnam || '.' AS problem
+    FROM lab_tests t GROUP BY t.lbtstnam HAVING count(*) > 1 ORDER BY 1
+  - >-
+    SELECT 'The lab test ' || t.lbtstnam || ' needs lb_min, lb_lo, lb_hi and lb_max in rising order, '
+           || 'the side of an abnormal result (H or L) and the decimals reported (0 to 6).' AS problem
+    FROM lab_tests t
+    WHERE NOT coalesce(t.lb_min <= t.lb_lo AND t.lb_lo < t.lb_hi AND t.lb_hi <= t.lb_max
+                       AND t.lb_side IN ('H', 'L') AND t.lb_dec BETWEEN 0 AND 6 AND t.lb_graded IS NOT NULL, false)
+    ORDER BY 1
+  - >-
+    SELECT 'The lab test ' || t.lbtstnam || ' is worked out from another test, so lb_from needs the number of a '
+           || 'measured test and lb_ratio_lo and lb_ratio_hi the range of the factor.' AS problem
+    FROM lab_tests t
+    WHERE (t.lb_from IS NOT NULL OR t.lb_ratio_lo IS NOT NULL OR t.lb_ratio_hi IS NOT NULL)
+      AND NOT coalesce(t.lb_ratio_lo > 0 AND t.lb_ratio_lo <= t.lb_ratio_hi
+                       AND EXISTS (SELECT 1 FROM lab_tests b WHERE b.lb_test_n = t.lb_from AND b.lb_from IS NULL), false)
+    ORDER BY 1

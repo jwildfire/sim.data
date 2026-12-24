@@ -60,7 +60,12 @@ engine_json <- function(wfs) {
   reference <- unname(lapply(wfs$reference, function(r) {
     list(
       id = r$id, name = r$name,
-      columns = lapply(r$columns, function(c) list(name = c$name, type = c$type)),
+      replace = isTRUE(r$replace),
+      columns = lapply(r$columns, function(c) {
+        c(list(name = c$name, type = c$type), if (isTRUE(c$optional)) list(optional = TRUE),
+          if (isTRUE(c$number_rows)) list(number_rows = TRUE))
+      }),
+      checks = I(as.character(r$checks)),
       # Values as the text the R engine casts (as.character of the YAML value).
       rows = lapply(r$rows, function(row) lapply(row, function(x) if (is.null(x)) NULL else as.character(x)))
     )

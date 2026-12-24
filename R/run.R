@@ -19,6 +19,8 @@
 #'   depth 1). A workflow that keeps calling itself stops with an error at
 #'   this depth.
 #' @param verbose Show the log messages of 'workr'.
+#' @param reference Named list of data frames: rows for the reference tables
+#'   named, in place of the ones shipped. See [ds_reference()].
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
@@ -30,7 +32,8 @@
 #' head(ds_table(r, "raw_subj"))
 #' ds_close(r)
 ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = NULL,
-                   max_depth = 12, verbose = FALSE) {
+                   max_depth = 12, verbose = FALSE, reference = list()) {
+  workflows <- set_reference(workflows, reference)
   run <- new_run(params, seed, workflows, con, max_depth, verbose)
   root <- run$root
   DBI::dbExecute(run$con, paste0(
@@ -141,6 +144,9 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
     } else {
       DBI::dbConnect(duckdb::duckdb())
     }
+    # A run that does not start leaves no database open.
+    started <- FALSE
+    on.exit(if (!started) DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   }
 
   run <- new.env(parent = emptyenv())
@@ -163,6 +169,8 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
     "CREATE TABLE params AS SELECT ",
     if (length(lit)) paste(lit, "AS", names(lit), collapse = ", ") else "1 AS no_params"
   ))
+  check_reference(con, workflows)
+  started <- TRUE
   run
 }
 

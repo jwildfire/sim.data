@@ -315,6 +315,30 @@ A reference table can hang off another one: `ae_reported_terms` lists six wordin
 (`word_n`) for each term (`term_n`) of `ae_terms`. A new term there needs its six rows
 here. Without them its events are reported under the coded term alone, and a test fails.
 
+A table with `replace: true` under `table:` takes other rows from the caller
+(`ds_run(reference = ...)`). Give such a table the checks its rows need, since
+the rows are then no longer yours:
+
+```yaml
+table:
+  name: lab_tests
+  replace: true
+  columns:
+    - {name: test_n, type: INTEGER, number_rows: true}  # left out by the caller: numbered 1, 2, 3
+    - {name: lbtstnam, type: VARCHAR}                    # needed
+    - {name: note, type: VARCHAR, optional: true}        # left out by the caller: NULL
+rows: [...]
+checks:
+  - SELECT 'The test ' || t.lbtstnam || ' is listed twice.' AS problem FROM lab_tests t
+    GROUP BY t.lbtstnam HAVING count(*) > 1 ORDER BY 1
+```
+
+- A check is one `SELECT` over reference tables and `params` that returns one plain
+  sentence per problem and no row when all is well. Both engines run the same text,
+  before any workflow runs, and stop with the first sentence found.
+- Text a caller gives reaches SQL only as a quoted value. Use it as a value; never
+  build a statement from it.
+
 ## YAML pitfalls
 
 - 'workr' replaces a parameter whose whole text is a meta key, a step output name,

@@ -41,6 +41,12 @@ const { runStudy, snapshot, snapshotSql, tableNames } = await import(
 );
 const { wrapConnection } = await import(path.join(repo, "site", "engine", "duckdb-db.mjs"));
 
+// A row for the reference table lab_tests.
+const lab = (lbtstnam, more = {}) => ({
+  lb_test_n: 1, battrnam: "PANEL", lbtstnam, lb_unit: "U/L", lb_lo: 7, lb_hi: 56, lb_side: "H", lb_dec: 0,
+  lb_min: 1, lb_max: 2000, lb_graded: true, ...more,
+});
+
 const CASES = [
   { name: "default", seed: 1, params: {}, as_of: ["2024-04-15", "2024-12-31", "2099-12-31"] },
   {
@@ -96,6 +102,33 @@ const CASES = [
     },
     as_of: ["2024-01-31", "2099-12-31"],
   },
+  // Rows given for reference tables.
+  {
+    name: "own-reference-rows",
+    seed: 11,
+    params: { n_participants: 30, n_sites: 3 },
+    reference: {
+      lab_tests: [
+        lab("ALT; DROP TABLE raw_lb; --", { lb_side: "H", lb_dec: 1 }),
+        lab("It's \"<b>quoted</b>\"", { lb_test_n: 2, lb_lo: 0.1, lb_hi: 0.30000000000000004, lb_min: 0, lb_max: 1e-7 + 5 }),
+      ],
+      pk_samples: [],
+    },
+    as_of: ["2024-06-30"],
+  },
+  // Rows both engines refuse, with the same sentence.
+  ...[
+    { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
+    { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
+    { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },
+    { visit_forms: [{ form_visit: "Screening", form: null }] },
+    { visit_forms: [{ form_visit: "Screening", form: "VS" }, { form_visit: "Screening", form: "VS" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 1.5, pktpt: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 0, pktpt: "A", pk_time: "B" }] },
+    { lab_tests: [lab("A", { lb_lo: "7" })] }, { lab_tests: [lab("A", { lb_lo: 60 })] },
+    { lab_tests: [lab("A", { lb_graded: "yes" })] }, { lab_tests: [lab("A"), lab("A", { lb_test_n: 2 })] },
+    { lab_tests: [lab("A", { lb_from: 9, lb_ratio_lo: 1, lb_ratio_hi: 2 })] },
+  ].map((reference, i) => ({ name: "bad-reference-" + (i + 1), seed: 1, params: {}, reference, error: true })),
   // The fixture: `when` true, false and NULL, then the error paths.
   { name: "fixture", fixture: true, seed: 3, params: {}, as_of: ["2024-01-03", "2024-12-31"] },
   { name: "fixture-no-when", fixture: true, seed: 3, params: { prob: 0.2, n_kids: 0 }, as_of: ["2024-12-31"] },
@@ -204,7 +237,7 @@ async function jsCase(c) {
   const { conn, api } = await openDb();
   let run;
   try {
-    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12 });
+    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12, reference: c.reference });
   } catch (e) {
     conn.close();
     return { error: e && e.message ? e.message : String(e) };
@@ -271,7 +304,7 @@ const js = [];
 for (const c of CASES) js.push(await jsCase(c));
 const payload = {
   cases: CASES.map((c, i) => ({
-    name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12,
+    name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12, reference: c.reference ?? {},
     workflows: c.fixture ? fixtureDir : null,
     digests: (js[i].items || []).map((it) => ({ name: it.name, sql: it.sql, snapshot: it.snapshot || null })),
   })),

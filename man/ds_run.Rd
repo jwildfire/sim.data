@@ -10,7 +10,8 @@ ds_run(
   workflows = ds_workflows(),
   con = NULL,
   max_depth = 12,
-  verbose = FALSE
+  verbose = FALSE,
+  reference = list()
 )
 }
 \arguments{
@@ -32,6 +33,9 @@ depth 1). A workflow that keeps calling itself stops with an error at
 this depth.}
 
 \item{verbose}{Show the log messages of 'workr'.}
+
+\item{reference}{Named list of data frames: rows for the reference tables
+named, in place of the ones shipped. See \code{\link[=ds_reference]{ds_reference()}}.}
 }
 \value{
 A \code{sim_data_run} object: an environment holding the connection
