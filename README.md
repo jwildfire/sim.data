@@ -54,6 +54,7 @@ ds_close(run)
 - `ds_graph()` describes every workflow, for drawing.
 - `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
 - `ds_run(config = "study.yaml")` runs a study written in one file, and `ds_write_config()` writes one (see "One file for a study" below).
+- `ds_settings("study.yaml")` lists what such a file sets, next to what its protocol says and the defaults.
 - A default run takes about two seconds.
 
 ## Parameters
@@ -574,17 +575,23 @@ findings:                     # errors planted on purpose
 run <- ds_run(config = "study.yaml")                     # with the file
 run <- ds_run(list(n_sites = 40), seed = 301)            # without one
 ds_write_config(ds_run(list(study_id = "demo-2")), "demo-2.yaml")
+ds_settings("study.yaml")                                # every setting, and where it comes from
 ```
 
 ```js
 const run = await runStudy(db, engine, { config });      // the file, already parsed
 const file = configOf(run);                              // an object to save as JSON or YAML
+const list = settingsOf(config, engine);                 // every setting, and where it comes from
 ```
 
 - The names under the three parts are the parameters and reference tables above.
   `ds_params()` and `ds_params(tables = TRUE)` say which part each belongs to, as
   its `group`. A name in the wrong part, a name sim.data does not know, or a
   wrong value stops with one sentence.
+- `ds_settings()` and `settingsOf()` give one row for each setting and each table:
+  its label and unit, the value a run uses, where it comes from, what the
+  protocol says (`planned`), and whether the file changes it (`departs`: from the
+  `protocol`, or from the `default` where the protocol says nothing).
 - What wins, from first to last: `params`, `reference` and `seed` in the call; the
   settings and tables of the file; the protocol file it names; the defaults.
 - A `protocol` in the call stands in for the file's whole protocol part: the

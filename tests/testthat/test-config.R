@@ -31,9 +31,87 @@ expect_same_study <- function(a, b) {
 
 test_that("each study file of the tests is read as kept", {
   files <- study_fixtures(test_path("fixtures"))
-  expect_length(files, 15)
+  expect_length(files, 17)
   kept <- jsonlite::read_json(fixture("study_files.json"))
   expect_equal(jsonlite::parse_json(study_files_json(files)), kept)
+})
+
+test_that("the settings of a study file are one list, in the package's order", {
+  x <- ds_settings(whole)
+  p <- ds_params(shared)
+  t <- ds_params(shared, tables = TRUE)
+  expect_identical(names(x), c("name", "group", "kind", "label", "unit", "value", "start", "from", "planned", "departs"))
+  expect_true(all(vapply(x, is.character, TRUE)))
+  for (key in c("name", "group", "label")) expect_identical(x[[key]], c(p[[key]], t[[key]]))
+  expect_identical(x$unit, c(p$unit, rep(NA, nrow(t))))
+  expect_identical(x$kind, rep(c("setting", "table"), c(nrow(p), nrow(t))))
+  expect_identical(ds_settings(ds_config(whole)), x)
+  # A file that sets nothing: every value is the default, as ds_params() writes it.
+  bare <- list(format = "study.portfolio/study/1", id = "a", origin = "simulated", seed = 1)
+  x <- ds_settings(bare, shared)
+  expect_identical(x$value[-1], c(p$default[-1], vapply(ds_reference(workflows = shared), function(r) as.character(nrow(r)), "", USE.NAMES = FALSE)))
+  expect_identical(x$start, x$value)
+  expect_identical(x$from, c("study file", rep("default", nrow(x) - 1)))
+  expect_true(all(is.na(x$planned)) && all(is.na(x$departs)))
+  # What a run cannot use is refused with the same sentences.
+  expect_error(ds_settings(utils::modifyList(bare, list(conduct = list(n_sites = 0)))), "^Parameter n_sites must be from 1 to 5000\\.$")
+  expect_error(ds_settings(utils::modifyList(bare, list(protocol = list(file = jsonlite::read_json(fixture("protocol_small.json"))), conduct = list(screen_fail_rate = 1)))),
+    "^With a screen_fail_rate of 1 nobody is enrolled")
+})
+
+test_that("the list says where a value comes from, what it was, and what it departs from", {
+  row <- function(name, value, start, from, planned = NA, departs = NA) {
+    got <- as.list(x[x$name == name, c("value", "start", "from", "planned", "departs")])
+    expect_identical(got, lapply(list(value = value, start = start, from = from, planned = planned, departs = departs), as.character), info = name)
+  }
+  x <- ds_settings(fixture("study_changed-settings.yaml"))
+  # Not a change: the study's own id, and values that are the planned or the default ones.
+  row("study_id", "changed-settings", "changed-settings", "study file")
+  row("indication", "Gout", "Gout", "study file", "Gout")
+  row("visit_gap_days", "28", "28", "study file")
+  row("arms", 3, 3, "study file", 3)
+  # Without it, enough are screened for the 90 planned.
+  row("n_participants", "100", "120", "study file")
+  row("phase", "P3", "P2", "study file", "P2", "protocol")
+  row("visit_ecgs", 0, 2, "study file", 2, "protocol")
+  # The protocol names no therapeutic area, and the study record then has none.
+  row("therapeutic_area", "Rheumatology", "", "study file", NA, "default")
+  row("study_title", "A made-up protocol for tests", "A made-up protocol for tests", "protocol", "A made-up protocol for tests")
+  # Months in the file end the study by them, and not at the last visit.
+  row("months", "3", NA, "study file", NA, "default")
+  row("study_end", "months", "months", "default", "last_visit", "protocol")
+  row("enroll_months", "3", "3", "worked out")
+  row("n_sites", "10", "10", "default")
+
+  # What is left without a setting need not be a study that runs.
+  x <- ds_settings(fixture("study_settings-that-go-together.yaml"))
+  row("months", "24", "12", "study file", NA, "default")
+  row("dropout_rate", "0.96", "0.15", "study file", NA, "default")
+  row("conmed_dup_rate", "0.0000001", "0", "study file", NA, "default")
+  row("arms", 2, 2, "study file")
+
+  # Other rows depart also when there are as many.
+  p <- jsonlite::read_json(fixture("protocol_small.json"))
+  file <- function(...) list(format = "study.portfolio/study/1", id = "a", origin = "simulated", seed = 1, protocol = list(file = p, ...))
+  arms <- lapply(c("Placebo", "Low dose", "Highest dose"), function(a) list(arm_name = a, arm_weight = 1))
+  x <- ds_settings(file(arms = arms), shared)
+  row("arms", 3, 3, "study file", 3, "protocol")
+  row("months", NA, NA, "worked out")
+  row("n_participants", "120", "120", "worked out")
+  # Also when what is worked out is the default.
+  p$participants <- 75
+  x <- ds_settings(file(), shared)
+  row("n_participants", "100", "100", "worked out")
+  p$participants <- NULL
+  x <- ds_settings(file(n_planned = 30), shared)
+  row("n_participants", "40", "40", "worked out")
+  row("n_planned", "30", "0", "study file", NA, "default")
+  x <- ds_settings(file(), shared)
+  row("n_participants", "100", "100", "default")
+  # Too many would have to be screened without the number in the file.
+  p$participants <- 900000
+  x <- ds_settings(c(file(), list(conduct = list(n_participants = 50))), shared)
+  row("n_participants", "50", NA, "study file", NA, "default")
 })
 
 test_that("a study file holds a whole study", {

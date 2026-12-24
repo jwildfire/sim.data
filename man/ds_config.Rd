@@ -90,5 +90,6 @@ ds_table(r, "raw_study")$protocol_number
 ds_close(r)
 }
 \seealso{
-\code{\link[=ds_write_config]{ds_write_config()}} writes such a file.
+\code{\link[=ds_settings]{ds_settings()}} lists what the file sets, and \code{\link[=ds_write_config]{ds_write_config()}}
+writes such a file.
 }

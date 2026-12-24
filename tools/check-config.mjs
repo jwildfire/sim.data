@@ -1,6 +1,6 @@
 // Check that the two readers of a study file, study.yaml, agree:
-// readConfig() (site/engine) and ds_config() (R/config.R). Node 22 or later,
-// no installs.
+// readConfig() (site/engine) and ds_config() (R/config.R), and so do the lists
+// of its settings, settingsOf() and ds_settings(). Node 22 or later, no installs.
 //
 //   node tools/check-config.mjs            the study files in
 //       tests/testthat/fixtures: the JavaScript reader must give what is kept
@@ -19,12 +19,22 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { configOf, readConfig, resolveParams, setReference } from "../site/engine/sim.data-engine.mjs";
+import { configOf, formatDouble, readConfig, resolveParams, setReference, settingsOf } from "../site/engine/sim.data-engine.mjs";
 import { readProtocol } from "../site/engine/protocol.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURES = path.join(ROOT, "tests/testthat/fixtures");
 const engine = JSON.parse(fs.readFileSync(path.join(ROOT, "site/data/engine.json"), "utf8"));
+
+// A value as R writes it: R's list holds texts, and null for what is absent.
+const text = (x) => (typeof x === "number" ? formatDouble(x, 15) : x ?? null);
+function listed(document) {
+  try {
+    return settingsOf(document, engine).map((x) => ({ ...x, value: text(x.value), start: text(x.start), planned: text(x.planned) }));
+  } catch (e) {
+    return { error: e.message };
+  }
+}
 
 function read(document, folder) {
   try {
@@ -32,7 +42,7 @@ function read(document, folder) {
     if (typeof file === "string" && fs.existsSync(path.join(folder, file))) {
       document.protocol.file = JSON.parse(fs.readFileSync(path.join(folder, file), "utf8"));
     }
-    return { settings: JSON.parse(JSON.stringify(readConfig(document, engine))) };
+    return { settings: JSON.parse(JSON.stringify(readConfig(document, engine))), list: listed(document) };
   } catch (e) {
     return { error: e.message };
   }
@@ -64,10 +74,15 @@ for (const f of files) {
     }
   }
   const js = read(f.document, path.dirname(f.path));
-  const r = f.error === undefined ? { settings: f.settings } : { error: f.error };
+  const r = f.error === undefined ? { settings: f.settings, list: f.list } : { error: f.error };
   const same = isDeepStrictEqual(js, r);
   if (!same) bad++;
   console.log((same ? "equal     " : "DIFFERENT ") + f.file + ": " + (js.error ?? Object.keys(js.settings.params).length + " settings"));
+  if (!same && js.list && r.list) {
+    for (const [i, x] of Object.entries(js.list)) {
+      if (!isDeepStrictEqual(x, r.list[i])) console.log("  " + JSON.stringify(x) + "\n  " + JSON.stringify(r.list[i]));
+    }
+  }
   if (!same) console.log("  JavaScript " + JSON.stringify(js).slice(0, 600) + "\n  R          " + JSON.stringify(r).slice(0, 600));
 }
 if (!given.length) {
@@ -111,6 +126,22 @@ if (!given.length) {
     if (!isDeepStrictEqual(has, names)) bad++;
     console.log((isDeepStrictEqual(has, names) ? "equal     " : "DIFFERENT ") + "tables under " + part + ": " + has.join(", "));
   }
+  // In JavaScript the list holds numbers as numbers, planned is absent when the
+  // protocol does not say it, and the file is left as it was.
+  const document = study({ protocol: { file: protocol({ participants: 30 }), phase: "P3" }, conduct: { ae_rate: 0.7 } });
+  const before = JSON.stringify(document);
+  const list = settingsOf(document, engine);
+  const rows = Object.fromEntries(list.map((x) => [x.name, x]));
+  const listIs = [
+    isDeepStrictEqual(rows.ae_rate, {
+      name: "ae_rate", group: "conduct", kind: "setting", label: "Adverse events per participant", unit: "per 30 days",
+      value: 0.7, start: 0.5, from: "study file", departs: "default",
+    }),
+    rows.n_planned.planned === 30, rows.n_participants.value === 40, rows.months.value === null, rows.visit_plan.planned === 1,
+    JSON.stringify(document) === before, isDeepStrictEqual(settingsOf(readConfig(document, engine), engine), list),
+  ];
+  if (listIs.includes(false)) bad++;
+  console.log((listIs.includes(false) ? "DIFFERENT " : "equal     ") + "the list of settings in JavaScript: " + listIs.join(", "));
   // Rows are written there with only the columns that hold something. The
   // sites that outliers picks are in the run's tables, never in a file.
   const given = {

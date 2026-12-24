@@ -66,7 +66,8 @@
 #' @return A `sim_data_config` object: a list with `id`, `seed`, `params` (named
 #'   list, of the settings the file gives), `reference` (named list of tables)
 #'   and `protocol` (what [ds_protocol()] returns, or `NULL`).
-#' @seealso [ds_write_config()] writes such a file.
+#' @seealso [ds_settings()] lists what the file sets, and [ds_write_config()]
+#'   writes such a file.
 #' @export
 #' @examples
 #' f <- file.path(tempdir(), "study.yaml")
@@ -280,6 +281,102 @@ follow_links <- function(file, folder) {
     to_go <- c(parts(link), to_go)
   }
   at
+}
+
+#' What a study file sets, setting by setting
+#'
+#' One row for each parameter of [ds_params()] and then for each table you can
+#' fill, in the package's order: what a run of the study file uses, where that
+#' comes from, what the protocol says, and what the file changes. Nothing is
+#' simulated.
+#'
+#' @param config A study file as [ds_config()] takes it: a path, the file already
+#'   read into a list, or what `ds_config()` returned.
+#' @param workflows A `sim_data_workflows` object from [ds_workflows()].
+#'
+#' @return A data frame of texts, `NA` where there is nothing to say:
+#' * `name`, `group`, `label` and `unit`, as in [ds_params()];
+#' * `kind`: `setting` or `table`. The value of a table is its number of rows;
+#' * `value`: what the run uses. `NA` for a `months` that only the run itself can
+#'   work out;
+#' * `start`: the same with this one setting taken out of the file: what the
+#'   protocol says, else the default, or what is worked out then;
+#' * `from`: where `value` comes from: `study file`, `protocol`, `default`, or
+#'   `worked out`, from the other settings;
+#' * `planned`: what the protocol says, when it says it. The name of a protocol is
+#'   not the study's id, so `study_id` has none. A table that the protocol sets is
+#'   compared row by row, also one it leaves without rows;
+#' * `departs`: `protocol` when the value is not the planned one; `default` when
+#'   nothing is planned and the file sets a value that is not the default. A
+#'   value written in the file that is the same anyway does not depart.
+#' @seealso [ds_config()], which reads and checks the file.
+#' @export
+#' @examples
+#' x <- ds_settings(list(
+#'   format = "study.portfolio/study/1", id = "demo-1", origin = "simulated", seed = 7,
+#'   conduct = list(n_participants = 20, n_sites = 10)
+#' ))
+#' x[x$from == "study file", c("label", "value", "start", "departs")]
+ds_settings <- function(config, workflows = ds_workflows()) {
+  # settingsOf() of the browser engine gives the same rows. Change both, and run
+  # tools/check-config.mjs.
+  config <- ds_config(config, workflows)
+  study <- study_settings(list(), list(), NULL, workflows, config)
+  protocol <- config$protocol
+  meta <- workflows$workflows[[root_id(workflows)]]$meta
+  declared <- meta$Params %||% list()
+  over_protocol <- function(params) over_params(protocol$params %||% list(), params, workflows)
+  given <- over_protocol(config$params)
+  same <- function(a, b) !is.null(a) && !is.null(b) && a == b
+  text <- function(x) if (is.null(x)) NA_character_ else limit_text(x)
+
+  without <- function(nm) {
+    given <- over_protocol(config$params[names(config$params) != nm])
+    # What is left may not go together, such as an enrollment longer than the study.
+    values <- tryCatch(resolve_params(given, declared, meta$ParamSums %||% list()), error = function(e) NULL)
+    if (is.null(values)) return(given[[nm]] %||% declared[[nm]]$default)
+    if (is_worked_out(declared[[nm]], values)) return(NULL)
+    if (nm != "n_participants" || is.null(protocol)) return(values[[nm]])
+    tryCatch(planned_size(values, declared[[nm]]$max)$n, error = function(e) NULL)
+  }
+  settings <- lapply(names(declared), function(nm) {
+    d <- declared[[nm]]
+    set <- nm %in% names(config$params)
+    value <- if (!is_worked_out(d, study$values)) study$values[[nm]]
+    # A study file cannot do without its id.
+    start <- if (set && nm != "study_id") without(nm) else value
+    planned <- if (nm != "study_id" && !identical(protocol$params[[nm]], "")) protocol$params[[nm]]
+    sized <- nm == "n_participants" && !is.null(protocol) && study$values$n_planned > 0
+    from <- if (set) "study file" else if (nm %in% names(given)) "protocol" else
+      if (same(value, d$default) && !sized) "default" else "worked out"
+    changed <- !is.null(value) && !same(value, planned %||% d$default) && (!is.null(planned) || !same(value, start))
+    list(value = text(value), start = text(start), from = from, planned = text(planned),
+      departs = if (!changed) NA_character_ else if (is.null(planned)) "default" else "protocol")
+  })
+  by_protocol <- set_reference(workflows, protocol$reference)
+  open <- ds_params(workflows, tables = TRUE)
+  tables <- lapply(open$name, function(id) {
+    rows <- function(set) reference_df(set$reference[[id]])
+    value <- rows(study$workflows)
+    start <- rows(by_protocol)
+    planned <- id %in% names(protocol$reference)
+    list(
+      value = text(nrow(value)), start = text(nrow(start)),
+      from = if (id %in% names(config$reference)) "study file" else if (planned) "protocol" else "default",
+      planned = if (planned) text(nrow(start)) else NA_character_,
+      departs = if (identical(value, start)) NA_character_ else if (planned) "protocol" else "default"
+    )
+  })
+  about <- ds_params(workflows)
+  all <- c(settings, tables)
+  each <- function(key) vapply(all, `[[`, "", key)
+  data.frame(
+    name = c(about$name, open$name), group = c(about$group, open$group),
+    kind = rep(c("setting", "table"), c(length(settings), length(tables))),
+    label = c(about$label, open$label), unit = c(about$unit, rep(NA_character_, length(tables))),
+    value = each("value"), start = each("start"), from = each("from"), planned = each("planned"), departs = each("departs"),
+    stringsAsFactors = FALSE
+  )
 }
 
 #' Write a study file, study.yaml
