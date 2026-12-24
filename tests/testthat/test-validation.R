@@ -279,11 +279,16 @@ test_that("what a table declares for gsm's names is checked", {
   only <- function(col) with("steps:\n", paste0("  only_gsm:\n    - ", col, "\nsteps:\n"))
   expect_invalid(only("{name: note, type: VARCHAR}"), "rec: two columns of a snapshot with gsm's names have one name")
   expect_invalid(only("{name: more, type: TEXT}"), "rec: column more has type 'TEXT'")
+  # A column without sql_gsm may have the name of the clock, and stays a column.
+  f <- with("{name: note, type: VARCHAR}", "{name: note, type: VARCHAR}\n    - {name: current_date, type: VARCHAR}")
+  dated <- ds_run(workflows = ds_workflows(write_workflows(f)))
+  on.exit(ds_close(dated))
+  for (names in c("sim.data", "gsm")) expect_identical(ds_snapshot(dated, "2030-01-01", names = names)$rec$current_date, NA_character_)
   # A name and a column that are fine; the default names do not show them.
   f <- only("{name: more, type: INTEGER, sql_gsm: rep + 1}")
   f[["leaf/rec.yaml"]] <- sub("{name: etype,", "{name: etype, gsm: Kind,", f[["leaf/rec.yaml"]], fixed = TRUE)
   r <- ds_run(workflows = ds_workflows(write_workflows(f)))
-  on.exit(ds_close(r))
+  on.exit(ds_close(r), add = TRUE)
   s <- ds_snapshot(r, "2030-01-01", engine_columns = FALSE)$rec
   g <- ds_snapshot(r, "2030-01-01", engine_columns = FALSE, names = "gsm")$rec
   expect_identical(names(s), c("parent", "etype", "rep", "note"))

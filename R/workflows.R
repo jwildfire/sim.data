@@ -425,19 +425,19 @@ check_table <- function(tb, id, reference) {
 # What a table declares for ds_snapshot(names = "gsm").
 check_gsm <- function(tb, known) {
   problems <- character()
-  cols <- snapshot_columns(tb, "gsm")
-  nm <- lapply(cols, `[[`, "name")
+  nm <- lapply(snapshot_columns(tb, "gsm"), `[[`, "name")
   ok <- vapply(nm, function(x) is.character(x) && is_ident(tolower(x)), logical(1))
   if (!all(ok)) problems <- sprintf("%s: a gsm name is letters, digits and _", tb$leaf)
   taken <- tolower(unlist(nm[ok]))
   if (anyDuplicated(taken) || any(taken %in% c("event_id", "entered_dt"))) {
     problems <- c(problems, sprintf("%s: two columns of a snapshot with gsm's names have one name", tb$leaf))
   }
-  for (c in cols) {
-    bad <- if (!is.character(c$sql) || length(c$sql) != 1L || length(sql_split(c$sql)) != 1L) {
+  for (sql in lapply(c(tb$columns, tb$only_gsm), `[[`, "sql_gsm")) {
+    if (is.null(sql)) next
+    bad <- if (!is.character(sql) || length(sql) != 1L || length(sql_split(sql)) != 1L) {
       "something other than one expression"
     } else {
-      c(sql_forbidden(c$sql), setdiff(sql_tables(c$sql), known))
+      c(sql_forbidden(sql), setdiff(sql_tables(sql), known))
     }
     if (length(bad)) problems <- c(problems, sprintf("%s: a sql_gsm uses %s", tb$leaf, paste(bad, collapse = ", ")))
   }
