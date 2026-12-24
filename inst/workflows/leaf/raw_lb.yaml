@@ -12,7 +12,8 @@ meta:
     a drawn factor, within the plausible limits and rounded down; its grade
     follows from how far the result lies beyond the normal range on the
     abnormal side. A test with no grading scale (lb_graded false) has a
-    blank grade, whatever its result.
+    blank grade, whatever its result. A test listed with no normal range has
+    a record but no result: rptresn and the grade are blank.
   Reads: [ev, lab_tests]
   Appends: [raw_lb]
   Calls: []
@@ -43,7 +44,7 @@ steps:
           r.lb_unit AS lbresu,
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,
-          CASE WHEN NOT r.lb_graded THEN '' ELSE CAST(CASE
+          CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
             WHEN r.lb_from IS NULL THEN r.b_grade
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
               THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))

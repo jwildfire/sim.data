@@ -14,7 +14,9 @@ meta:
     lb_graded is false for a test with no toxicity grading scale (total
     protein, blood urea nitrogen, chloride, lactate dehydrogenase,
     hematocrit, erythrocytes, mean corpuscular volume): its results carry a
-    blank grade, as such results do in gsm.datasim.
+    blank grade, as such results do in gsm.datasim. A test may be listed with
+    no range at all (lb_lo to lb_max, lb_side and lb_dec empty): it is then
+    recorded as drawn, with no result and a blank grade.
 table:
   name: lab_tests
   replace: true
@@ -76,10 +78,12 @@ checks:
     FROM lab_tests t GROUP BY t.lbtstnam HAVING count(*) > 1 ORDER BY 1
   - >-
     SELECT 'The lab test ' || t.lbtstnam || ' needs lb_min, lb_lo, lb_hi and lb_max in rising order, '
-           || 'the side of an abnormal result (H or L) and the decimals reported (0 to 6).' AS problem
+           || 'the side of an abnormal result (H or L) and the decimals reported (0 to 6), or none of them.' AS problem
     FROM lab_tests t
     WHERE NOT coalesce(t.lb_min <= t.lb_lo AND t.lb_lo < t.lb_hi AND t.lb_hi <= t.lb_max
                        AND t.lb_side IN ('H', 'L') AND t.lb_dec BETWEEN 0 AND 6 AND t.lb_graded IS NOT NULL, false)
+      AND NOT (coalesce(t.lb_min, t.lb_lo, t.lb_hi, t.lb_max, t.lb_dec, t.lb_from) IS NULL
+               AND t.lb_side IS NULL AND NOT coalesce(t.lb_graded, false))
     ORDER BY 1
   - >-
     SELECT 'The lab test ' || t.lbtstnam || ' is worked out from another test, so lb_from needs the number of a '
