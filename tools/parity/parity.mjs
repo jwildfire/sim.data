@@ -608,8 +608,9 @@ const CASES = [
     { lab_tests: [lab("A", { lb_graded: "yes" })] }, { lab_tests: [lab("A"), lab("A", { lb_test_n: 2 })] },
     { lab_tests: [lab("A", { lb_from: 9, lb_ratio_lo: 1, lb_ratio_hi: 2 })] },
   ].map((reference, i) => ({ name: "bad-reference-" + (i + 1), seed: 1, params: {}, reference, error: true })),
-  // The fixture: `when` true, false and NULL, then the error paths.
-  { name: "fixture", fixture: true, seed: 3, params: {}, as_of: ["2024-01-03", "2024-12-31"] },
+  // The fixture: `when` true, false and NULL, and rows that only gsm's names
+  // tell apart, then the error paths.
+  { name: "fixture", fixture: true, seed: 3, params: {}, gsm: true, as_of: ["2024-01-03", "2024-12-31"] },
   { name: "fixture-no-when", fixture: true, seed: 3, params: { prob: 0.2, n_kids: 0 }, as_of: ["2024-12-31"] },
   { name: "fixture-null-key", fixture: true, seed: 3, params: { mode: 1 }, error: true },
   { name: "fixture-duplicate-key", fixture: true, seed: 3, params: { mode: 2 }, error: true },

@@ -24,8 +24,9 @@ A named list of data frames, one per declared table, named by the
 table's gsm name (\code{Raw_STUDY}, \code{Raw_SITE}, \code{Raw_SUBJ}, ...), with the raw
 column names and types. Internal columns are left out. A table the study
 does not collect (\code{Raw_EG} without ECGs) is left out too. Rows are ordered
-by \code{event_id}, then by every column of the table, then by \code{entered_dt}, so
-the order does not depend on the thread count.
+by \code{event_id}, then by every column of the table, then by \code{entered_dt},
+and with gsm's names last by the columns that differ there, so the order
+does not depend on the thread count.
 }
 \description{
 A snapshot never simulates anything new: it is a view of the one

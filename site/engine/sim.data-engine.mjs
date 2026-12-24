@@ -996,11 +996,13 @@ export function snapshotColumns(engine, table, names = "sim.data") {
 
 // R: the read in ds_snapshot(): same columns, same order.
 export function snapshotSql(engine, table, names = "sim.data") {
+  const cols = snapshotCols(engine, table, names);
   const own = snapshotCols(engine, table, "sim.data").map((c) => c.name);
+  // By the table's own columns, whatever they are called here, then by what
+  // only this output shows (by its place): rows that tie before may differ there.
+  const more = cols.flatMap((c, i) => (own.includes(c.sql) ? [] : [i + 1]));
   return (
-    "SELECT " + [...snapshotCols(engine, table, names).map((c) => c.sql + " AS " + c.name), "event_id", "entered_dt"].join(", ") +
-    " FROM out_" + table +
-    // By the table's own columns, whatever they are called here.
-    " ORDER BY " + ["event_id", ...own, "entered_dt"].map((c) => "out_" + table + "." + c).join(", ")
+    "SELECT " + [...cols.map((c) => c.sql + " AS " + c.name), "event_id", "entered_dt"].join(", ") + " FROM out_" + table +
+    " ORDER BY " + [...["event_id", ...own, "entered_dt"].map((c) => "out_" + table + "." + c), ...more].join(", ")
   );
 }

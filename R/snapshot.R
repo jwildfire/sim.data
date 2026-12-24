@@ -35,8 +35,9 @@
 #'   table's gsm name (`Raw_STUDY`, `Raw_SITE`, `Raw_SUBJ`, ...), with the raw
 #'   column names and types. Internal columns are left out. A table the study
 #'   does not collect (`Raw_EG` without ECGs) is left out too. Rows are ordered
-#'   by `event_id`, then by every column of the table, then by `entered_dt`, so
-#'   the order does not depend on the thread count.
+#'   by `event_id`, then by every column of the table, then by `entered_dt`,
+#'   and with gsm's names last by the columns that differ there, so the order
+#'   does not depend on the thread count.
 #' @export
 #' @examples
 #' r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
@@ -89,11 +90,13 @@ ds_snapshot <- function(run, as_of, engine_columns = TRUE, names = "sim.data") {
     if (isTRUE(tb$optional) && !has_rows(con, t)) next
     cols <- snapshot_columns(tb, names)
     sel <- c(vapply(cols, function(c) paste(c$sql, "AS", c$name), ""), if (engine_columns) c("event_id", "entered_dt"))
-    # By the table's own columns, whatever they are called here.
+    # By the table's own columns, whatever they are called here, then by what
+    # only this output shows (by its place): rows that tie before may differ there.
     own <- vapply(snapshot_columns(tb), `[[`, "", "name")
+    more <- which(!vapply(cols, `[[`, "", "sql") %in% own)
     df <- DBI::dbGetQuery(con, paste0(
       "SELECT ", paste(sel, collapse = ", "), " FROM out_", t,
-      " ORDER BY ", paste0("out_", t, ".", c("event_id", own, "entered_dt"), collapse = ", ")
+      " ORDER BY ", paste(c(paste0("out_", t, ".", c("event_id", own, "entered_dt")), more), collapse = ", ")
     ))
     for (c in cols) df[[c$name]] <- coerce_col(df[[c$name]], c$type)
     if (engine_columns) {

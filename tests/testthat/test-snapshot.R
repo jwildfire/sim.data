@@ -154,3 +154,23 @@ test_that("rows that differ only in entered_dt come back in entered_dt order", {
   expect_equal(nrow(s), 40)
   expect_equal(s$entered_dt, sort(s$entered_dt))
 })
+
+test_that("rows that only gsm's names tell apart come back in one order at any thread count", {
+  leaf <- paste0(
+    "meta:\n  Type: leaf\n  ID: tie\n  Description: Rows told apart only by a column with gsm's names.\n",
+    "  Reads: [ev]\n  Appends: [tie]\n  Calls: []\n",
+    "table:\n  name: tie\n  columns:\n    - {name: note, type: VARCHAR}\n",
+    "    - {name: unit, type: INTEGER, internal: true}\n  only_gsm:\n    - {name: unit, type: INTEGER}\n",
+    "steps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n",
+    "        INSERT INTO tie BY NAME\n",
+    "        SELECT 'x' AS note, CAST(200000 - k.i AS INTEGER) AS unit, ev.event_id, ev.event_dt AS entered_dt\n",
+    "        FROM ev, range(200000) k(i)\n"
+  )
+  study <- study_yaml("  - name: sim.data::Call\n    output: go\n    params:\n      workflow: tie\n", calls = "[tie]")
+  r <- ds_run(workflows = ds_workflows(write_workflows(list("study/study.yaml" = study, "leaf/tie.yaml" = leaf))))
+  on.exit(ds_close(r))
+  for (threads in c(1, 8)) {
+    DBI::dbExecute(r$con, paste("SET threads =", threads))
+    expect_identical(ds_snapshot(r, "2024-12-31", names = "gsm")$tie$unit, seq_len(200000L), info = paste(threads, "threads"))
+  }
+})
