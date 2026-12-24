@@ -249,7 +249,7 @@ step_params <- list(
   "sim.data::Call" = c("workflow", "as", "where", "repeat", "with", "from", "key", "when")
 )
 
-# The step names of datasim 0.1.x. sim.data 0.2.x still accepts them:
+# The step names of datasim 0.1.x. sim.data still accepts them:
 # ds_workflows() rewrites them to the new names and gives one deprecation
 # warning. They will be refused in a later release.
 deprecated_step_names <- c(

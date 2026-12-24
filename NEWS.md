@@ -1,4 +1,4 @@
-# sim.data (development version)
+# sim.data 0.3.0
 
 ## Breaking changes
 
@@ -47,6 +47,27 @@ Different types or values:
 - The event log, also in `prebuilt.json`: two new event types, `repeat` for a
   second course and `dup` for a copy (only when asked for). A second course's id
   ends in `/repeat:1` and its parent is the first course, not the adverse event.
+
+New inputs, only for `ds_run_workflow()` and workflows of your own that call one
+of these. The events need a new column; without it the run stops with an error
+that names the column.
+
+- `raw_ae` and `adverse_event`: `sae_entry_lag`, the days from onset until a
+  serious event is entered.
+- `raw_conmeds`: `cm_n`, which of the term's two medications (1 or 2); `cm_days`,
+  the days from start to end; and `cm_copy_lag`, the days a copy is entered after
+  its original (0 for a record that is not a copy). To get second courses and
+  copies too, call the new workflow `conmed`, which also needs `cm_repeats`: 1 if
+  the medication may be given again, else 0.
+- `raw_enroll`, `enrollment` and `participant_record`: `sfreas`, the reason for a
+  screen failure, or blank.
+- `raw_lb`: `lb_graded`, whether the test has a toxicity grade.
+- `raw_pk`: `pk_time`, when the sample is due, such as 'Pre-dose'.
+- A Call with `from: lab_tests` or `from: pk_samples` has those two already.
+- `visit`: `study_end_dt`, the last day of the study.
+- `site`, `participant`, `participant_record`, `adverse_events` and `death`:
+  `sae_late_prob`, the chance that a serious event is entered late (0 for never).
+  `site` also needs `event_dt`, the day it starts.
 
 ## Medications
 
