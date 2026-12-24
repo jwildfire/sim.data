@@ -2334,10 +2334,10 @@
         },
         {
           "name": "arm_weight",
-          "type": "INTEGER"
+          "type": "DOUBLE"
         }
       ],
-      "checks": ["SELECT 'A study needs at least one arm.' AS problem FROM arms a HAVING count(*) = 0", "SELECT 'arms needs a number of its own (arm_n) for every arm.' AS problem FROM arms a HAVING count(*) > count(DISTINCT a.arm_n)", "SELECT 'Every arm needs a name.' AS problem FROM arms a WHERE trim(coalesce(a.arm_name, '')) = ''", "SELECT 'There is more than one arm called ' || a.arm_name || '.' AS problem FROM arms a GROUP BY a.arm_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The arm ' || a.arm_name || ' needs a weight of 1 or more.' AS problem FROM arms a WHERE coalesce(a.arm_weight, 0) < 1 ORDER BY 1"],
+      "checks": ["SELECT 'A study needs at least one arm.' AS problem FROM arms a HAVING count(*) = 0", "SELECT 'arms needs a number of its own (arm_n) for every arm.' AS problem FROM arms a HAVING count(*) > count(DISTINCT a.arm_n)", "SELECT 'Every arm needs a name.' AS problem FROM arms a WHERE trim(coalesce(a.arm_name, '')) = ''", "SELECT 'There is more than one arm called ' || a.arm_name || '.' AS problem FROM arms a GROUP BY a.arm_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The arm ' || a.arm_name || ' needs a weight above 0 and no more than 1,000,000.' AS problem FROM arms a WHERE NOT coalesce(a.arm_weight > 0 AND a.arm_weight <= 1000000, false) ORDER BY 1"],
       "rows": [
         [
           "1",
@@ -6162,7 +6162,7 @@
             "workflow": "participant_record",
             "with": {
               "screen_dt": "ev.event_dt",
-              "arm": "(SELECT a.arm_name\n FROM (SELECT b.arm_name, b.arm_weight, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto,\n              (SELECT sum(c.arm_weight) FROM arms c) AS total\n       FROM arms b) a\n WHERE u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total >= a.upto - a.arm_weight\n   AND u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total < a.upto)",
+              "arm": "(SELECT a.arm_name\n FROM (SELECT b.arm_name, b.arm_n, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto,\n              (SELECT sum(c.arm_weight) FROM arms c) AS total,\n              (SELECT max(c.arm_n) FROM arms c) AS last_n\n       FROM arms b) a\n WHERE u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total < a.upto OR a.arm_n = a.last_n\n ORDER BY a.arm_n LIMIT 1)",
               "enroll_lag": "CAST(least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) - ev.event_dt AS INTEGER)",
               "enroll_dt": "CASE WHEN ev.enrolled THEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) END",
               "first_dose_dt": "CASE WHEN ev.enrolled AND NOT ev.nonstarter\n     THEN least(ev.study_end_dt,\n                least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) + ev.dose_lag) END",

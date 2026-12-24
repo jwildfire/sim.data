@@ -219,8 +219,13 @@ const CASES = [
     ['"v5": ["a2"]', '"v5": ["a2"], "v5": ["a6"]'],
     ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": ["\\ud83d\\ude00", "\\\\u0000"]'],
   ].map(([from, to], i) => ({ name: "made-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("ok" + i, from, to) })),
+  {
+    name: "protocol-weighted-arms", seed: 16, params: smallStudy,
+    protocol: made("weights", '"Low dose", "High dose"', '{ "name": "Low", "weight": 0.1 }, { "name": "High", "weight": 1.7 }, { "name": "Plain" }'),
+  },
   // Protocols both engines refuse, with the same sentence.
   ...[
+    ['"Low dose"', '{ "name": "Low dose", "weight": "2" }'], ['"Low dose"', '{ "name": "Low dose", "weight": 0 }'], ['"Low dose"', '{ "weight": 2 }'],
     ['"format": "study.builder/protocol/1"', '"format": "nonsense", "params": {}, "reference": {}'],
     ['"Low dose"', '"Low\\u0000dose"'], ['"Low dose"', '"Low\\udc00dose"'], ['"source"', '"sou\\ud800rce"'],
     ['"id": "v2", "name"', '"name"'], ['"schedule": {', '"schedule": { "zz": [], "7": [],'],

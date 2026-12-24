@@ -183,11 +183,18 @@ export function readProtocol(protocol, engine) {
     for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_name: labs.nameOf(n) });
   });
 
-  const arms = items("arms").map(clean);
+  // An arm is a name, or a name and its weight.
+  const arms = items("arms").map((a) => {
+    if (!isRecord(a)) return { name: clean(a), weight: 1, weighed: false };
+    const name = text(a, "name");
+    const weight = own(a, "weight") ?? null;
+    if (weight !== null && !Number.isFinite(weight)) throw new Error("The arm " + brief(name) + " needs a weight that is a number.");
+    return { name, weight: weight ?? 1, weighed: weight !== null };
+  });
   if (!arms.length) {
     notes.push("The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).");
   }
-  if (arms.length > 1) notes.push("The protocol gives no randomization ratio, so every arm has the same weight.");
+  if (arms.length > 1 && !arms.some((a) => a.weighed)) notes.push("The protocol gives no randomization ratio, so every arm has the same weight.");
 
   // The study record.
   const params = { therapeutic_area: "", study_end: "last_visit" };
@@ -232,7 +239,7 @@ export function readProtocol(protocol, engine) {
   const settings = {
     params,
     reference: {
-      arms: arms.map((arm_name, i) => ({ arm_n: i + 1, arm_name, arm_weight: 1 })),
+      arms: arms.map((a, i) => ({ arm_n: i + 1, arm_name: a.name, arm_weight: a.weight })),
       lab_tests: catalog.labTests,
       pk_samples: [],
       visit_forms: visitForms,

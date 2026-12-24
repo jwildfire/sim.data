@@ -74,6 +74,24 @@ test_that("a study follows its protocol, and what the caller gives wins", {
   expect_identical(ds_table(own, "raw_study")$therapeutic_area, "Rheumatology")
 })
 
+test_that("an arm is a name, or a name and its weight", {
+  with_arms <- function(...) {
+    p <- small_list()
+    p$arms <- list(...)
+    ds_protocol(p)
+  }
+  p <- with_arms("Placebo", list(name = " Drug ", weight = 2), list(name = "Half", weight = 0.5), list(name = "Plain"))
+  expect_identical(p$reference$arms, data.frame(
+    arm_n = 1:4, arm_name = c("Placebo", "Drug", "Half", "Plain"), arm_weight = c(1, 2, 0.5, 1)
+  ))
+  expect_false(any(grepl("randomization ratio", p$notes)))
+  expect_match(with_arms("A", list(name = "B"))$notes, "no randomization ratio", all = FALSE)
+  for (w in list("2", TRUE, list(1))) {
+    expect_error(with_arms("A", list(name = "B", weight = w)), "^The arm B needs a weight that is a number\\.$")
+  }
+  expect_error(ds_run(protocol = with_arms("A", list(name = "B", weight = 0))), "^The arm B needs a weight above 0")
+})
+
 test_that("YAML and JSON files and lists give the same settings", {
   y <- tempfile(fileext = ".yaml")
   yaml::write_yaml(small_list(), y)

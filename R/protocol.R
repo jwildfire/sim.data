@@ -17,7 +17,8 @@
 #'   whose units and ranges are generic adult values written for simulation:
 #'   one range for every participant, not from a cited source or a
 #'   laboratory, and not for clinical use;
-#' * its arms, at equal weights, since the format holds no ratio (`arms`);
+#' * its arms (`arms`), each a name, or a name and a weight; a name alone has
+#'   weight 1;
 #' * its name, phase, indication, title and planned number of participants,
 #'   for the study record.
 #'
@@ -157,11 +158,20 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     )
   })
 
-  arms <- vapply(items("arms"), clean_text, "")
+  # An arm is a name, or a name and its weight.
+  arms <- lapply(items("arms"), function(a) {
+    if (!is.list(a)) return(list(name = clean_text(a), weight = 1, weighed = FALSE))
+    name <- protocol_text(a, "name")
+    weight <- field(a, "weight")
+    if (!is.null(weight) && !(is.numeric(weight) && length(weight) == 1L && is.finite(weight))) {
+      stop("The arm ", brief(name), " needs a weight that is a number.", call. = FALSE)
+    }
+    list(name = name, weight = as.numeric(weight %||% 1), weighed = !is.null(weight))
+  })
   if (!length(arms)) {
     notes <- c(notes, "The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).")
   }
-  if (length(arms) > 1L) {
+  if (length(arms) > 1L && !any(vapply(arms, `[[`, TRUE, "weighed"))) {
     notes <- c(notes, "The protocol gives no randomization ratio, so every arm has the same weight.")
   }
 
@@ -217,7 +227,9 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   structure(list(
     params = params,
     reference = list(
-      arms = data.frame(arm_n = seq_along(arms), arm_name = arms, arm_weight = rep(1L, length(arms))),
+      arms = data.frame(
+        arm_n = seq_along(arms), arm_name = vapply(arms, `[[`, "", "name"), arm_weight = vapply(arms, `[[`, 0, "weight")
+      ),
       lab_tests = catalog$lab_tests,
       pk_samples = none(c("pk_n", "pk_visit", "pk_day", "pktpt", "pk_time")),
       visit_forms = data.frame(form_visit = rep(name, lengths(form)), form = unlist(form)),

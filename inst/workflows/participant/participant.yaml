@@ -26,17 +26,19 @@ steps:
       with:
         screen_dt: ev.event_dt
         # The arm this participant is randomized to, or would have been: the
-        # draw falls in the stretch of the weights that belongs to one arm.
+        # draw falls in the stretch of the weights that belongs to one arm
+        # (the last one, should sums of fractions leave a gap at the end).
         # The draw is named by the randomization event, so it is the same as
         # when that event made it, and every record of the participant can
         # read ev.arm.
         arm: >-
           (SELECT a.arm_name
-           FROM (SELECT b.arm_name, b.arm_weight, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto,
-                        (SELECT sum(c.arm_weight) FROM arms c) AS total
+           FROM (SELECT b.arm_name, b.arm_n, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto,
+                        (SELECT sum(c.arm_weight) FROM arms c) AS total,
+                        (SELECT max(c.arm_n) FROM arms c) AS last_n
                  FROM arms b) a
-           WHERE u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total >= a.upto - a.arm_weight
-             AND u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total < a.upto)
+           WHERE u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total < a.upto OR a.arm_n = a.last_n
+           ORDER BY a.arm_n LIMIT 1)
         enroll_lag: "CAST(least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) - ev.event_dt AS INTEGER)"
         enroll_dt: "CASE WHEN ev.enrolled THEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) END"
         first_dose_dt: >-
