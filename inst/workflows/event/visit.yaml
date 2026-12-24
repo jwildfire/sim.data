@@ -14,12 +14,13 @@ meta:
     day and the study's end, and is entered the PK form's lag after it is
     taken. The End of Treatment visit
     of a participant whose treatment ran its planned course also writes the
-    end of treatment record. A visit listed in visit_ecgs has an ECG, which
-    comes from its reader and not through a form of the visit, so it has no
-    data entry record.
-  Reads: [ecg_measures, ev, lab_tests, pk_samples, visit_ecgs, visit_forms, visit_labs]
+    end of treatment record. A visit listed in visit_ecgs has an ECG, and
+    each score of scores is taken at its visits (visit_scores). They come
+    from the reader and from the rater, not through a form of the visit, so
+    they have no data entry record.
+  Reads: [ecg_measures, ev, lab_tests, pk_samples, scores, visit_ecgs, visit_forms, visit_labs, visit_scores]
   Appends: []
-  Calls: [data_entry, lab_panel, raw_eg, raw_overallresponse, raw_pk, raw_visit, raw_vs, treatment_end]
+  Calls: [data_entry, lab_panel, raw_eg, raw_overallresponse, raw_pk, raw_qs, raw_visit, raw_vs, treatment_end]
 steps:
   - name: sim.data::Call
     output: visit_record
@@ -95,6 +96,21 @@ steps:
         entry_lag: >-
           greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),
                    CAST(floor(u(ev.parent_id, 'entry_lag_EG') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))
+  - name: sim.data::Call
+    output: scores_taken
+    params:
+      workflow: raw_qs
+      as: score
+      from: scores s
+      key: s.score_name
+      where: >-
+        NOT EXISTS (SELECT 1 FROM visit_scores)
+        OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = ev.visit_name AND v.score_name = ev.score_name)
+      with:
+        event_dt: ev.event_dt
+        entry_lag: >-
+          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),
+                   CAST(floor(u(ev.parent_id, 'entry_lag_QS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))
   - name: sim.data::Call
     output: form_entries
     params:

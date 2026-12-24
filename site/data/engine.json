@@ -269,8 +269,8 @@
     }
   ],
   "notes": ["SELECT 'No visit a week or more after first dose draws ' || string_agg(n.test, ' or ' ORDER BY n.k)\n       || CASE WHEN count(*) = 3 THEN ', so the liver courses of liver_rate show only as adverse events.'\n               ELSE ' (with a normal range), so the liver courses of liver_rate do not show there.' END AS note\nFROM (SELECT 1 AS k, 'Alanine Aminotransferase' AS test UNION ALL SELECT 2, 'Aspartate Aminotransferase'\n      UNION ALL SELECT 3, 'Total Bilirubin') n\nCROSS JOIN params q WHERE q.liver_rate > 0\n  AND NOT EXISTS (\n    SELECT 1 FROM lab_tests t\n    CROSS JOIN visit_plan v\n    JOIN visit_forms f ON f.form_visit = v.visit_name AND f.form = 'LB'\n    WHERE t.lab_name = n.test AND t.lb_hi IS NOT NULL AND t.lb_from IS NULL\n      AND plan_offset(v.visit_day, v.visit_gaps, q.visit_gap_days) >= 7\n      AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n           OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = v.visit_name AND l.lab_name = t.lab_name)))\nHAVING count(*) > 0"],
-  "macros": "-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0;\n\n-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END;\n\n-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0);\n\n-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE);\n\n-- plan_offset: the days from first dose at which a visit is planned. A visit\n-- with a study day has day 1 on the day of first dose and day -1 the day\n-- before it; there is no day 0. A visit without one is a whole number of\n-- visit gaps after first dose. NULL when it has neither.\nCREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS\n  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1\n            WHEN ds_day IS NOT NULL THEN ds_day\n            ELSE ds_gaps * ds_gap_days END AS INTEGER);\n\n-- visit_key: what a visit's event id ends in, and so what its draws follow.\n-- In a plan by study day that is the visit's name, so a visit put in or moved\n-- leaves the draws of the others as they were; / and % are written as in an\n-- address, since an event id is a path. In a plan by visit gaps it is the\n-- visit's number.\nCREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS\n  CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)\n       ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END;\n\n-- liver_level: a liver test on one day of a liver course, in multiples of the\n-- upper limit of normal. From 1 on the first day it climbs by equal factors a\n-- day to its peak, and then halves every ds_half days. 0 before the course.\n-- It uses pow, whose last bit may differ between platforms: round the result.\nCREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_half) AS\n  CASE WHEN ds_day < ds_start THEN 0\n       WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))\n       ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END;",
-  "macro_statements": ["-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0", "-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END", "-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0)", "-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE)", "-- plan_offset: the days from first dose at which a visit is planned. A visit\n-- with a study day has day 1 on the day of first dose and day -1 the day\n-- before it; there is no day 0. A visit without one is a whole number of\n-- visit gaps after first dose. NULL when it has neither.\nCREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS\n  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1\n            WHEN ds_day IS NOT NULL THEN ds_day\n            ELSE ds_gaps * ds_gap_days END AS INTEGER)", "-- visit_key: what a visit's event id ends in, and so what its draws follow.\n-- In a plan by study day that is the visit's name, so a visit put in or moved\n-- leaves the draws of the others as they were; / and % are written as in an\n-- address, since an event id is a path. In a plan by visit gaps it is the\n-- visit's number.\nCREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS\n  CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)\n       ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END", "-- liver_level: a liver test on one day of a liver course, in multiples of the\n-- upper limit of normal. From 1 on the first day it climbs by equal factors a\n-- day to its peak, and then halves every ds_half days. 0 before the course.\n-- It uses pow, whose last bit may differ between platforms: round the result.\nCREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_half) AS\n  CASE WHEN ds_day < ds_start THEN 0\n       WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))\n       ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END"],
+  "macros": "-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0;\n\n-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END;\n\n-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0);\n\n-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE);\n\n-- plan_offset: the days from first dose at which a visit is planned. A visit\n-- with a study day has day 1 on the day of first dose and day -1 the day\n-- before it; there is no day 0. A visit without one is a whole number of\n-- visit gaps after first dose. NULL when it has neither.\nCREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS\n  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1\n            WHEN ds_day IS NOT NULL THEN ds_day\n            ELSE ds_gaps * ds_gap_days END AS INTEGER);\n\n-- visit_key: what a visit's event id ends in, and so what its draws follow.\n-- In a plan by study day that is the visit's name, so a visit put in or moved\n-- leaves the draws of the others as they were; / and % are written as in an\n-- address, since an event id is a path. In a plan by visit gaps it is the\n-- visit's number.\nCREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS\n  CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)\n       ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END;\n\n-- liver_level: a liver test on one day of a liver course, in multiples of the\n-- upper limit of normal. From 1 on the first day it climbs by equal factors a\n-- day to its peak, and then halves every ds_half days. 0 before the course.\n-- It uses pow, whose last bit may differ between platforms: round the result.\nCREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_half) AS\n  CASE WHEN ds_day < ds_start THEN 0\n       WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))\n       ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END;\n\n-- ramp: how far along a change is, from 0 on the first day to 1 after ds_full\n-- days, in a straight line, and 1 from then on. 0 for no days.\nCREATE OR REPLACE MACRO ramp(ds_days, ds_full) AS\n  CASE WHEN ds_days > 0 THEN least(1.0, CAST(ds_days AS DOUBLE) / ds_full) ELSE 0 END;",
+  "macro_statements": ["-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0", "-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END", "-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0)", "-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE)", "-- plan_offset: the days from first dose at which a visit is planned. A visit\n-- with a study day has day 1 on the day of first dose and day -1 the day\n-- before it; there is no day 0. A visit without one is a whole number of\n-- visit gaps after first dose. NULL when it has neither.\nCREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS\n  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1\n            WHEN ds_day IS NOT NULL THEN ds_day\n            ELSE ds_gaps * ds_gap_days END AS INTEGER)", "-- visit_key: what a visit's event id ends in, and so what its draws follow.\n-- In a plan by study day that is the visit's name, so a visit put in or moved\n-- leaves the draws of the others as they were; / and % are written as in an\n-- address, since an event id is a path. In a plan by visit gaps it is the\n-- visit's number.\nCREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS\n  CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)\n       ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END", "-- liver_level: a liver test on one day of a liver course, in multiples of the\n-- upper limit of normal. From 1 on the first day it climbs by equal factors a\n-- day to its peak, and then halves every ds_half days. 0 before the course.\n-- It uses pow, whose last bit may differ between platforms: round the result.\nCREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_half) AS\n  CASE WHEN ds_day < ds_start THEN 0\n       WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))\n       ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END", "-- ramp: how far along a change is, from 0 on the first day to 1 after ds_full\n-- days, in a straight line, and 1 from then on. 0 for no days.\nCREATE OR REPLACE MACRO ramp(ds_days, ds_full) AS\n  CASE WHEN ds_days > 0 THEN least(1.0, CAST(ds_days AS DOUBLE) / ds_full) ELSE 0 END"],
   "tables": [
     {
       "name": "raw_ae",
@@ -1042,6 +1042,50 @@
           "type": "VARCHAR",
           "gsm": null,
           "internal": true
+        }
+      ]
+    },
+    {
+      "name": "raw_qs",
+      "gsm": "Raw_QS",
+      "leaf": "raw_qs",
+      "optional": true,
+      "columns": [
+        {
+          "name": "studyid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "subjid",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "visnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "qs_dt",
+          "type": "DATE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "qststnam",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "qsresn",
+          "type": "DOUBLE",
+          "gsm": null,
+          "internal": false
         }
       ]
     },
@@ -5116,6 +5160,64 @@
       ]
     },
     {
+      "id": "scores",
+      "name": "scores",
+      "replace": true,
+      "group": "conduct",
+      "description": "The questionnaire and rating scores a study follows, one row per score. Empty, as here, there are none. score_base is the mean before treatment and score_base_sd its spread between participants (score_sd when empty). score_change is the mean change from there, reached in a straight line from first dose to study day score_day (empty, the last visit the score is measured at) and kept after; score_sd is the standard deviation of a participant's change around it. score_own, from 0 to 1, is the share of that spread (of its variance) that is the participant's own and the same at every visit; the rest is new at each visit. Results have score_dec decimals (0, whole numbers, when empty) and stay from score_min to score_max. arm_effects can give an arm another mean change.",
+      "columns": [
+        {
+          "name": "score_name",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "score_base",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "score_sd",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "score_base_sd",
+          "type": "DOUBLE",
+          "optional": true
+        },
+        {
+          "name": "score_change",
+          "type": "DOUBLE",
+          "optional": true
+        },
+        {
+          "name": "score_day",
+          "type": "INTEGER",
+          "optional": true
+        },
+        {
+          "name": "score_own",
+          "type": "DOUBLE",
+          "optional": true
+        },
+        {
+          "name": "score_min",
+          "type": "DOUBLE",
+          "optional": true
+        },
+        {
+          "name": "score_max",
+          "type": "DOUBLE",
+          "optional": true
+        },
+        {
+          "name": "score_dec",
+          "type": "INTEGER",
+          "optional": true
+        }
+      ],
+      "checks": ["SELECT 'Every score needs a name (score_name).' AS problem FROM scores s WHERE trim(coalesce(s.score_name, '')) = ''", "SELECT 'There is more than one score called ' || s.score_name || '.' AS problem FROM scores s GROUP BY s.score_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs a mean before treatment (score_base) and a standard deviation of the '\n       || 'change (score_sd).' AS problem\nFROM scores s WHERE s.score_base IS NULL OR s.score_sd IS NULL ORDER BY 1", "SELECT 'The score ' || s.score_name || ' has numbers too large to work with: they go from -1,000,000 to 1,000,000.'\n       AS problem\nFROM scores s WHERE greatest(abs(s.score_base), abs(s.score_sd), abs(s.score_base_sd), abs(s.score_change), abs(s.score_min),\n               abs(s.score_max)) > 1000000\nORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs standard deviations (score_sd, score_base_sd) of 0 or more.' AS problem FROM scores s WHERE least(s.score_sd, s.score_base_sd) < 0 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs score_own from 0 to 1.' AS problem FROM scores s WHERE s.score_own NOT BETWEEN 0 AND 1 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs a study day (score_day) from 2 to 36500 for its full change.' AS problem FROM scores s WHERE s.score_day NOT BETWEEN 2 AND 36500 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs decimals (score_dec) from 0 to 6.' AS problem FROM scores s WHERE s.score_dec NOT BETWEEN 0 AND 6 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs score_min below score_max, and score_base between them.' AS problem FROM scores s WHERE s.score_min >= s.score_max OR s.score_base < s.score_min OR s.score_base > s.score_max ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs score_min and score_max with no more decimals than its results '\n       || '(score_dec).' AS problem\nFROM scores s WHERE abs(s.score_min * pow(10, coalesce(s.score_dec, 0)) - floor(s.score_min * pow(10, coalesce(s.score_dec, 0)) + 0.5)) > 0.000001\n   OR abs(s.score_max * pow(10, coalesce(s.score_dec, 0)) - floor(s.score_max * pow(10, coalesce(s.score_dec, 0)) + 0.5)) > 0.000001\nORDER BY 1", "SELECT 'visit_scores has rows but no visit for the score ' || s.score_name || '. List its visits, or leave '\n       || 'visit_scores empty to measure every score at every visit.' AS problem\nFROM scores s WHERE EXISTS (SELECT 1 FROM visit_scores v)\n  AND NOT EXISTS (SELECT 1 FROM visit_scores w WHERE w.score_name = s.score_name)\nORDER BY 1"],
+      "rows": []
+    },
+    {
       "id": "site_traits",
       "name": "site_traits",
       "replace": true,
@@ -5492,6 +5594,25 @@
           "FALSE"
         ]
       ]
+    },
+    {
+      "id": "visit_scores",
+      "name": "visit_scores",
+      "replace": true,
+      "group": "protocol",
+      "description": "Which score (score_name of scores) is measured at which visit. Empty, as here, every score is measured at every visit; with any row in it, a score is measured at the visits listed for it and at no other. A row whose score has no settings in scores is not used: a protocol lists the scores it schedules here, and only those given settings are simulated.",
+      "columns": [
+        {
+          "name": "score_visit",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "score_name",
+          "type": "VARCHAR"
+        }
+      ],
+      "checks": ["SELECT 'visit_scores has a row with no score (score_name).' AS problem FROM visit_scores v WHERE coalesce(v.score_name, '') = ''", "SELECT 'visit_scores names the visit ' || coalesce(v.score_visit, '(none)') || ', which visit_plan does not have.'\n       AS problem\nFROM visit_scores v WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = v.score_visit) ORDER BY 1", "SELECT 'visit_scores lists the score ' || v.score_name || ' more than once at the visit ' || v.score_visit || '.' AS problem FROM visit_scores v GROUP BY v.score_visit, v.score_name HAVING count(*) > 1 ORDER BY 1"],
+      "rows": []
     }
   ],
   "workflows": {
@@ -6053,10 +6174,10 @@
       "meta": {
         "Type": "event",
         "ID": "visit",
-        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record. A visit listed in visit_ecgs has an ECG, which comes from its reader and not through a form of the visit, so it has no data entry record.",
-        "Reads": ["ecg_measures", "ev", "lab_tests", "pk_samples", "visit_ecgs", "visit_forms", "visit_labs"],
+        "Description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record. A visit listed in visit_ecgs has an ECG, and each score of scores is taken at its visits (visit_scores). They come from the reader and from the rater, not through a form of the visit, so they have no data entry record.",
+        "Reads": ["ecg_measures", "ev", "lab_tests", "pk_samples", "scores", "visit_ecgs", "visit_forms", "visit_labs", "visit_scores"],
         "Appends": [],
-        "Calls": ["data_entry", "lab_panel", "raw_eg", "raw_overallresponse", "raw_pk", "raw_visit", "raw_vs", "treatment_end"]
+        "Calls": ["data_entry", "lab_panel", "raw_eg", "raw_overallresponse", "raw_pk", "raw_qs", "raw_visit", "raw_vs", "treatment_end"]
       },
       "steps": [
         {
@@ -6135,6 +6256,21 @@
             "with": {
               "event_dt": "ev.event_dt",
               "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_EG') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
+            }
+          }
+        },
+        {
+          "name": "sim.data::Call",
+          "output": "scores_taken",
+          "params": {
+            "workflow": "raw_qs",
+            "as": "score",
+            "from": "scores s",
+            "key": "s.score_name",
+            "where": "NOT EXISTS (SELECT 1 FROM visit_scores) OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = ev.visit_name AND v.score_name = ev.score_name)",
+            "with": {
+              "event_dt": "ev.event_dt",
+              "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_QS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
             }
           }
         },
@@ -6585,6 +6721,29 @@
             "sql": "INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pk_name AS pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
           "statements": ["INSERT INTO raw_pk BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.pk_name AS pktpt,\n  CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n  ev.subjid,\n  ev.visit_name AS foldername,\n  strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n  ev.pk_time,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+        }
+      ]
+    },
+    "raw_qs": {
+      "id": "raw_qs",
+      "level": "leaf",
+      "file": "inst/workflows/leaf/raw_qs.yaml",
+      "meta": {
+        "Type": "leaf",
+        "ID": "raw_qs",
+        "Description": "One questionnaire or rating score of one visit (Raw_QS), drawn from its row of scores. A participant has a level of their own. Up to and on the day of first dose, and for someone never dosed, a result varies around it by a quarter of score_sd. After first dose it adds the mean change, reached in a straight line on study day score_day, and a spread of its own. The parts are weighed so that the change from any earlier result has the standard deviation score_sd, before results are rounded and kept within score_min and score_max.",
+        "Reads": ["ev", "visit_plan", "visit_scores"],
+        "Appends": ["raw_qs"],
+        "Calls": []
+      },
+      "steps": [
+        {
+          "name": "sim.data::Sql",
+          "output": "rows",
+          "params": {
+            "sql": "INSERT INTO raw_qs BY NAME\nSELECT\n  q.studyid, q.subjid, q.visnam, q.qs_dt, q.qststnam,\n  greatest(coalesce(q.score_min, -1e12), least(coalesce(q.score_max, 1e12),\n    floor((q.own_level\n           + CASE WHEN q.days > 0\n                  THEN q.score_change * ramp(q.days, q.full_days)\n                       + sqrt(0.9375) * (sqrt(q.own) * u_norm(q.person, 'score_change', 0, q.score_sd)\n                                         + sqrt(1 - q.own) * u_norm(q.event_id, 'score_change', 0, q.score_sd))\n                  ELSE 0.25 * u_norm(q.event_id, 'score_before', 0, q.score_sd) END)\n          * pow(10, q.score_dec) + 0.5) / pow(10, q.score_dec))) AS qsresn,\n  q.event_id, q.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,\n    ev.score_sd, ev.score_min, ev.score_max,\n    coalesce(ev.score_change, 0) AS score_change,\n    coalesce(ev.score_own, 0.5) AS own,\n    coalesce(ev.score_dec, 0) AS score_dec,\n    u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',\n           ev.score_base, coalesce(ev.score_base_sd, ev.score_sd)) AS own_level,\n    ev.invid || '/' || ev.subjid || '/' || ev.score_name AS person,\n    ev.event_dt - ev.first_dose_dt AS days,\n    -- To the day of the full change: score_day, or the last visit the score is measured at.\n    greatest(1, coalesce(ev.score_day - 1,\n      (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)) FROM visit_plan p\n       WHERE NOT EXISTS (SELECT 1 FROM visit_scores)\n          OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = ev.score_name)),\n      1)) AS full_days,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) q"
+          },
+          "statements": ["INSERT INTO raw_qs BY NAME\nSELECT\n  q.studyid, q.subjid, q.visnam, q.qs_dt, q.qststnam,\n  greatest(coalesce(q.score_min, -1e12), least(coalesce(q.score_max, 1e12),\n    floor((q.own_level\n           + CASE WHEN q.days > 0\n                  THEN q.score_change * ramp(q.days, q.full_days)\n                       + sqrt(0.9375) * (sqrt(q.own) * u_norm(q.person, 'score_change', 0, q.score_sd)\n                                         + sqrt(1 - q.own) * u_norm(q.event_id, 'score_change', 0, q.score_sd))\n                  ELSE 0.25 * u_norm(q.event_id, 'score_before', 0, q.score_sd) END)\n          * pow(10, q.score_dec) + 0.5) / pow(10, q.score_dec))) AS qsresn,\n  q.event_id, q.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,\n    ev.score_sd, ev.score_min, ev.score_max,\n    coalesce(ev.score_change, 0) AS score_change,\n    coalesce(ev.score_own, 0.5) AS own,\n    coalesce(ev.score_dec, 0) AS score_dec,\n    u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',\n           ev.score_base, coalesce(ev.score_base_sd, ev.score_sd)) AS own_level,\n    ev.invid || '/' || ev.subjid || '/' || ev.score_name AS person,\n    ev.event_dt - ev.first_dose_dt AS days,\n    -- To the day of the full change: score_day, or the last visit the score is measured at.\n    greatest(1, coalesce(ev.score_day - 1,\n      (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)) FROM visit_plan p\n       WHERE NOT EXISTS (SELECT 1 FROM visit_scores)\n          OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = ev.score_name)),\n      1)) AS full_days,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) q"]
         }
       ]
     },

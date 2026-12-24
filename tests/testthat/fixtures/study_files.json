@@ -1084,7 +1084,8 @@
               "ends_treatment": false,
               "if_left_early": null
             }
-          ]
+          ],
+          "visit_scores": []
         },
         "notes": ["The protocol gives no randomization ratio, so every arm has the same weight.", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: product.", "The protocol plans 90 participants. Unless it is given n_participants, a run screens enough to enroll about the number planned: a few more or fewer, by chance.", "Activities that are not simulated (1): Informed consent.", "Lab tests left out, since their result is not a number (2): Glucose Presence in Urine; HIV.", "Lab tests recorded without a result, since the lab catalog has no range for them (1): Sodium Concentration in Urine.", "Lab activities left out, since the protocol does not say which tests they hold (1): Stored serum sample.", "The protocol file's own words: \"Written for the tests of sim.data.\""]
       }

@@ -71,3 +71,8 @@ CREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_h
   CASE WHEN ds_day < ds_start THEN 0
        WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))
        ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END;
+
+-- ramp: how far along a change is, from 0 on the first day to 1 after ds_full
+-- days, in a straight line, and 1 from then on. 0 for no days.
+CREATE OR REPLACE MACRO ramp(ds_days, ds_full) AS
+  CASE WHEN ds_days > 0 THEN least(1.0, CAST(ds_days AS DOUBLE) / ds_full) ELSE 0 END;

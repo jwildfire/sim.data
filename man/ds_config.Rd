@@ -78,8 +78,8 @@ byte order mark (U+FEFF) that is not at the start of the file are refused too.
 The browser engine takes the file already read, so it cannot see how it was
 written.
 
-\code{scores} and \code{arm_effects}, which study.builder can write under \code{conduct}, are
-refused: this version simulates no scores and no effects by arm.
+\code{arm_effects}, which study.builder can write under \code{conduct}, is refused: this
+version simulates no effects by arm.
 }
 \examples{
 f <- file.path(tempdir(), "study.yaml")

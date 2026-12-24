@@ -1,0 +1,67 @@
+meta:
+  Type: leaf
+  ID: raw_qs
+  Description: >-
+    One questionnaire or rating score of one visit (Raw_QS), drawn from its
+    row of scores. A participant has a level of their own. Up to and on the
+    day of first dose, and for someone never dosed, a result varies around it
+    by a quarter of score_sd. After first dose it adds the mean change,
+    reached in a straight line on study day score_day, and a spread of its
+    own. The parts are weighed so that the change from any earlier result has
+    the standard deviation score_sd, before results are rounded and kept
+    within score_min and score_max.
+  Reads: [ev, visit_plan, visit_scores]
+  Appends: [raw_qs]
+  Calls: []
+table:
+  name: raw_qs
+  gsm: Raw_QS
+  optional: true
+  columns:
+    - {name: studyid, type: VARCHAR}
+    - {name: subjid, type: VARCHAR}
+    - {name: visnam, type: VARCHAR}
+    - {name: qs_dt, type: DATE}
+    - {name: qststnam, type: VARCHAR}
+    - {name: qsresn, type: DOUBLE}
+steps:
+  # Rounded by hand: versions of DuckDB differ in how round() takes an exact
+  # half. 0.9375 is 1 less a quarter squared, what the result before treatment
+  # brings to the spread of the change.
+  - name: sim.data::Sql
+    output: rows
+    params:
+      sql: |
+        INSERT INTO raw_qs BY NAME
+        SELECT
+          q.studyid, q.subjid, q.visnam, q.qs_dt, q.qststnam,
+          greatest(coalesce(q.score_min, -1e12), least(coalesce(q.score_max, 1e12),
+            floor((q.own_level
+                   + CASE WHEN q.days > 0
+                          THEN q.score_change * ramp(q.days, q.full_days)
+                               + sqrt(0.9375) * (sqrt(q.own) * u_norm(q.person, 'score_change', 0, q.score_sd)
+                                                 + sqrt(1 - q.own) * u_norm(q.event_id, 'score_change', 0, q.score_sd))
+                          ELSE 0.25 * u_norm(q.event_id, 'score_before', 0, q.score_sd) END)
+                  * pow(10, q.score_dec) + 0.5) / pow(10, q.score_dec))) AS qsresn,
+          q.event_id, q.entered_dt
+        FROM (
+          SELECT
+            ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,
+            ev.score_sd, ev.score_min, ev.score_max,
+            coalesce(ev.score_change, 0) AS score_change,
+            coalesce(ev.score_own, 0.5) AS own,
+            coalesce(ev.score_dec, 0) AS score_dec,
+            u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',
+                   ev.score_base, coalesce(ev.score_base_sd, ev.score_sd)) AS own_level,
+            ev.invid || '/' || ev.subjid || '/' || ev.score_name AS person,
+            ev.event_dt - ev.first_dose_dt AS days,
+            -- To the day of the full change: score_day, or the last visit the score is measured at.
+            greatest(1, coalesce(ev.score_day - 1,
+              (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)) FROM visit_plan p
+               WHERE NOT EXISTS (SELECT 1 FROM visit_scores)
+                  OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = ev.score_name)),
+              1)) AS full_days,
+            ev.event_id,
+            ev.event_dt + ev.entry_lag AS entered_dt
+          FROM ev
+        ) q

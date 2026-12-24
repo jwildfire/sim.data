@@ -25,7 +25,7 @@ const OTHERS = ["study", "build", "source"];
 export const GROUPS = ["protocol", "conduct", "findings"];
 
 // Settings that study.builder writes and this version cannot follow.
-const NOT_YET = ["scores", "arm_effects"];
+const NOT_YET = ["arm_effects"];
 
 const called = (name) => (/[^ \t\r\n]/.test(name) ? brief(name) : '""');
 
@@ -83,7 +83,7 @@ export function configParts(config, engine, withProtocol = true) {
     if (!isRecord(x)) throw new Error("The study file's " + part + " must be a list of names and values.");
     for (const name of Object.keys(x).sort(byCodePoint)) {
       if (NOT_YET.includes(name)) {
-        throw new Error("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with " +
+        throw new Error("This version of sim.data does not simulate effects by arm yet, so it cannot run a study file with " +
           part + "." + name + ".");
       }
       const group = groupOf(name);

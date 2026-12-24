@@ -677,11 +677,11 @@
     {
       "id": "visit",
       "level": "event",
-      "description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record. A visit listed in visit_ecgs has an ECG, which comes from its reader and not through a form of the visit, so it has no data entry record.",
-      "reads": ["ecg_measures", "ev", "lab_tests", "pk_samples", "visit_ecgs", "visit_forms", "visit_labs"],
+      "description": "One visit and what is collected at it: the visit record, the lab panel, vital signs, pharmacokinetic samples, the response assessment, and one data entry record per form listed for the visit in visit_forms (no lab form at a visit where no lab test is drawn). Each form is entered a lag after the visit drawn as an adverse event's is (site factor times entry_lag_mean), and never before the visit's own VISIT form; a table is entered with its form. A pharmacokinetic sample is taken on its day of the cycle (pk_day in pk_samples, day 1 being the visit's day), only if that day is on or before the participant's last day and the study's end, and is entered the PK form's lag after it is taken. The End of Treatment visit of a participant whose treatment ran its planned course also writes the end of treatment record. A visit listed in visit_ecgs has an ECG, and each score of scores is taken at its visits (visit_scores). They come from the reader and from the rater, not through a form of the visit, so they have no data entry record.",
+      "reads": ["ecg_measures", "ev", "lab_tests", "pk_samples", "scores", "visit_ecgs", "visit_forms", "visit_labs", "visit_scores"],
       "appends": [],
       "creates": [],
-      "calls": ["data_entry", "lab_panel", "raw_eg", "raw_overallresponse", "raw_pk", "raw_visit", "raw_vs", "treatment_end"],
+      "calls": ["data_entry", "lab_panel", "raw_eg", "raw_overallresponse", "raw_pk", "raw_qs", "raw_visit", "raw_vs", "treatment_end"],
       "table": null,
       "steps": [
         {
@@ -793,6 +793,24 @@
           }
         },
         {
+          "name": "scores_taken",
+          "kind": "Call",
+          "when": null,
+          "call": {
+            "workflow": "raw_qs",
+            "as": "score",
+            "where": "NOT EXISTS (SELECT 1 FROM visit_scores) OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = ev.visit_name AND v.score_name = ev.score_name)",
+            "repeat": null,
+            "from": "scores s",
+            "key": "s.score_name",
+            "when": null,
+            "with": {
+              "event_dt": "ev.event_dt",
+              "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_QS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
+            }
+          }
+        },
+        {
           "name": "form_entries",
           "kind": "Call",
           "when": null,
@@ -829,7 +847,7 @@
           }
         }
       ],
-      "yaml": "meta:\n  Type: event\n  ID: visit\n  Description: >-\n    One visit and what is collected at it: the visit record, the lab panel,\n    vital signs, pharmacokinetic samples, the response assessment, and one\n    data entry record per form listed for the visit in visit_forms (no lab\n    form at a visit where no lab test is drawn). Each\n    form is entered a lag after the visit drawn as an adverse event's is\n    (site factor times entry_lag_mean), and never before the visit's own\n    VISIT form; a table is entered with its form. A pharmacokinetic sample\n    is taken on its day of the cycle (pk_day in pk_samples, day 1 being the\n    visit's day), only if that day is on or before the participant's last\n    day and the study's end, and is entered the PK form's lag after it is\n    taken. The End of Treatment visit\n    of a participant whose treatment ran its planned course also writes the\n    end of treatment record. A visit listed in visit_ecgs has an ECG, which\n    comes from its reader and not through a form of the visit, so it has no\n    data entry record.\n  Reads: [ecg_measures, ev, lab_tests, pk_samples, visit_ecgs, visit_forms, visit_labs]\n  Appends: []\n  Calls: [data_entry, lab_panel, raw_eg, raw_overallresponse, raw_pk, raw_visit, raw_vs, treatment_end]\nsteps:\n  - name: sim.data::Call\n    output: visit_record\n    params:\n      workflow: raw_visit\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n  - name: sim.data::Call\n    output: lab_panel_run\n    params:\n      workflow: lab_panel\n      as: lab_panel\n      key: \"'LB'\"\n      where: >-\n        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'LB')\n        AND EXISTS (SELECT 1 FROM lab_tests)\n        AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n             OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_LB') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: vital_signs\n    params:\n      workflow: raw_vs\n      where: >-\n        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'VS')\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.event_id, 'entry_lag_VS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: pk_samples_taken\n    params:\n      workflow: raw_pk\n      as: pk\n      from: pk_samples p\n      key: p.pk_n\n      where: >-\n        ev.pk_visit = ev.visit_name\n        AND ev.event_dt + (ev.pk_day - 1) <= least(ev.end_dt, ev.study_end_dt)\n      with:\n        event_dt: ev.event_dt + (ev.pk_day - 1)\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_PK') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: response\n    params:\n      workflow: raw_overallresponse\n      where: >-\n        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'RS')\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.event_id, 'entry_lag_RS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: ecg_readings\n    params:\n      workflow: raw_eg\n      as: ecg\n      from: ecg_measures m\n      key: m.ecg_n\n      where: \"EXISTS (SELECT 1 FROM visit_ecgs c WHERE c.ecg_visit = ev.visit_name)\"\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_EG') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: form_entries\n    params:\n      workflow: data_entry\n      as: entry\n      from: visit_forms f\n      key: f.form\n      # No lab form where no lab test is drawn.\n      where: >-\n        ev.form_visit = ev.visit_name\n        AND (ev.form <> 'LB'\n             OR (EXISTS (SELECT 1 FROM lab_tests)\n                 AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n                      OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))))\n      with:\n        activity_dt: ev.event_dt\n        event_dt: >-\n          ev.event_dt + greatest(\n            CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n            CAST(floor(u(ev.parent_id, 'entry_lag_' || ev.form)\n                       * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: treatment_completed\n    params:\n      workflow: treatment_end\n      as: treatment_end\n      where: >-\n        ev.ends_treatment\n        AND ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) <= ev.end_dt\n      with:\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n        end_detail: \"''\""
+      "yaml": "meta:\n  Type: event\n  ID: visit\n  Description: >-\n    One visit and what is collected at it: the visit record, the lab panel,\n    vital signs, pharmacokinetic samples, the response assessment, and one\n    data entry record per form listed for the visit in visit_forms (no lab\n    form at a visit where no lab test is drawn). Each\n    form is entered a lag after the visit drawn as an adverse event's is\n    (site factor times entry_lag_mean), and never before the visit's own\n    VISIT form; a table is entered with its form. A pharmacokinetic sample\n    is taken on its day of the cycle (pk_day in pk_samples, day 1 being the\n    visit's day), only if that day is on or before the participant's last\n    day and the study's end, and is entered the PK form's lag after it is\n    taken. The End of Treatment visit\n    of a participant whose treatment ran its planned course also writes the\n    end of treatment record. A visit listed in visit_ecgs has an ECG, and\n    each score of scores is taken at its visits (visit_scores). They come\n    from the reader and from the rater, not through a form of the visit, so\n    they have no data entry record.\n  Reads: [ecg_measures, ev, lab_tests, pk_samples, scores, visit_ecgs, visit_forms, visit_labs, visit_scores]\n  Appends: []\n  Calls: [data_entry, lab_panel, raw_eg, raw_overallresponse, raw_pk, raw_qs, raw_visit, raw_vs, treatment_end]\nsteps:\n  - name: sim.data::Call\n    output: visit_record\n    params:\n      workflow: raw_visit\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n  - name: sim.data::Call\n    output: lab_panel_run\n    params:\n      workflow: lab_panel\n      as: lab_panel\n      key: \"'LB'\"\n      where: >-\n        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'LB')\n        AND EXISTS (SELECT 1 FROM lab_tests)\n        AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n             OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_LB') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: vital_signs\n    params:\n      workflow: raw_vs\n      where: >-\n        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'VS')\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.event_id, 'entry_lag_VS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: pk_samples_taken\n    params:\n      workflow: raw_pk\n      as: pk\n      from: pk_samples p\n      key: p.pk_n\n      where: >-\n        ev.pk_visit = ev.visit_name\n        AND ev.event_dt + (ev.pk_day - 1) <= least(ev.end_dt, ev.study_end_dt)\n      with:\n        event_dt: ev.event_dt + (ev.pk_day - 1)\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_PK') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: response\n    params:\n      workflow: raw_overallresponse\n      where: >-\n        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'RS')\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.event_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.event_id, 'entry_lag_RS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: ecg_readings\n    params:\n      workflow: raw_eg\n      as: ecg\n      from: ecg_measures m\n      key: m.ecg_n\n      where: \"EXISTS (SELECT 1 FROM visit_ecgs c WHERE c.ecg_visit = ev.visit_name)\"\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_EG') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: scores_taken\n    params:\n      workflow: raw_qs\n      as: score\n      from: scores s\n      key: s.score_name\n      where: >-\n        NOT EXISTS (SELECT 1 FROM visit_scores)\n        OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = ev.visit_name AND v.score_name = ev.score_name)\n      with:\n        event_dt: ev.event_dt\n        entry_lag: >-\n          greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n                   CAST(floor(u(ev.parent_id, 'entry_lag_QS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: form_entries\n    params:\n      workflow: data_entry\n      as: entry\n      from: visit_forms f\n      key: f.form\n      # No lab form where no lab test is drawn.\n      where: >-\n        ev.form_visit = ev.visit_name\n        AND (ev.form <> 'LB'\n             OR (EXISTS (SELECT 1 FROM lab_tests)\n                 AND (NOT EXISTS (SELECT 1 FROM visit_labs)\n                      OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))))\n      with:\n        activity_dt: ev.event_dt\n        event_dt: >-\n          ev.event_dt + greatest(\n            CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n            CAST(floor(u(ev.parent_id, 'entry_lag_' || ev.form)\n                       * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))\n  - name: sim.data::Call\n    output: treatment_completed\n    params:\n      workflow: treatment_end\n      as: treatment_end\n      where: >-\n        ev.ends_treatment\n        AND ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) <= ev.end_dt\n      with:\n        entry_lag: >-\n          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)\n        end_detail: \"''\""
     },
     {
       "id": "visit_schedule",
@@ -2029,6 +2047,67 @@
         }
       ],
       "yaml": "meta:\n  Type: leaf\n  ID: raw_pk\n  Description: >-\n    One pharmacokinetic sample (Raw_PK), filed under the folder of its\n    visit and dated the day it is taken (pkdat, text in the form\n    YYYY-MM-DD, as gsm.datasim writes it). Performed (pkperf Yes) 95% of\n    the time.\n  Reads: [ev]\n  Appends: [raw_pk]\n  Calls: []\ntable:\n  name: raw_pk\n  gsm: Raw_PK\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: pktpt, type: VARCHAR}\n    - {name: pkperf, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: foldername, type: VARCHAR, gsm: visit}\n    - {name: pkdat, type: VARCHAR, description: \"The day the sample is taken, as text YYYY-MM-DD.\"}\n    - {name: pk_time, type: VARCHAR, internal: true, description: \"Nominal time of the sample (Pre-dose, 1 Hour Post-dose, ...); tells apart the samples of one day (kept for checks; not a gsm.datasim column).\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_pk BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.pk_name AS pktpt,\n          CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,\n          ev.subjid,\n          ev.visit_name AS foldername,\n          strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,\n          ev.pk_time,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
+    },
+    {
+      "id": "raw_qs",
+      "level": "leaf",
+      "description": "One questionnaire or rating score of one visit (Raw_QS), drawn from its row of scores. A participant has a level of their own. Up to and on the day of first dose, and for someone never dosed, a result varies around it by a quarter of score_sd. After first dose it adds the mean change, reached in a straight line on study day score_day, and a spread of its own. The parts are weighed so that the change from any earlier result has the standard deviation score_sd, before results are rounded and kept within score_min and score_max.",
+      "reads": ["ev", "visit_plan", "visit_scores"],
+      "appends": ["raw_qs"],
+      "creates": [],
+      "calls": [],
+      "table": {
+        "name": "raw_qs",
+        "gsm": "Raw_QS",
+        "run_only": false,
+        "columns": [
+          {
+            "name": "studyid",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "subjid",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "visnam",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "qs_dt",
+            "type": "DATE",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "qststnam",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "qsresn",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          }
+        ]
+      },
+      "steps": [
+        {
+          "name": "rows",
+          "kind": "Sql",
+          "when": null,
+          "sql": "INSERT INTO raw_qs BY NAME\nSELECT\n  q.studyid, q.subjid, q.visnam, q.qs_dt, q.qststnam,\n  greatest(coalesce(q.score_min, -1e12), least(coalesce(q.score_max, 1e12),\n    floor((q.own_level\n           + CASE WHEN q.days > 0\n                  THEN q.score_change * ramp(q.days, q.full_days)\n                       + sqrt(0.9375) * (sqrt(q.own) * u_norm(q.person, 'score_change', 0, q.score_sd)\n                                         + sqrt(1 - q.own) * u_norm(q.event_id, 'score_change', 0, q.score_sd))\n                  ELSE 0.25 * u_norm(q.event_id, 'score_before', 0, q.score_sd) END)\n          * pow(10, q.score_dec) + 0.5) / pow(10, q.score_dec))) AS qsresn,\n  q.event_id, q.entered_dt\nFROM (\n  SELECT\n    ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,\n    ev.score_sd, ev.score_min, ev.score_max,\n    coalesce(ev.score_change, 0) AS score_change,\n    coalesce(ev.score_own, 0.5) AS own,\n    coalesce(ev.score_dec, 0) AS score_dec,\n    u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',\n           ev.score_base, coalesce(ev.score_base_sd, ev.score_sd)) AS own_level,\n    ev.invid || '/' || ev.subjid || '/' || ev.score_name AS person,\n    ev.event_dt - ev.first_dose_dt AS days,\n    -- To the day of the full change: score_day, or the last visit the score is measured at.\n    greatest(1, coalesce(ev.score_day - 1,\n      (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)) FROM visit_plan p\n       WHERE NOT EXISTS (SELECT 1 FROM visit_scores)\n          OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = ev.score_name)),\n      1)) AS full_days,\n    ev.event_id,\n    ev.event_dt + ev.entry_lag AS entered_dt\n  FROM ev\n) q"
+        }
+      ],
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_qs\n  Description: >-\n    One questionnaire or rating score of one visit (Raw_QS), drawn from its\n    row of scores. A participant has a level of their own. Up to and on the\n    day of first dose, and for someone never dosed, a result varies around it\n    by a quarter of score_sd. After first dose it adds the mean change,\n    reached in a straight line on study day score_day, and a spread of its\n    own. The parts are weighed so that the change from any earlier result has\n    the standard deviation score_sd, before results are rounded and kept\n    within score_min and score_max.\n  Reads: [ev, visit_plan, visit_scores]\n  Appends: [raw_qs]\n  Calls: []\ntable:\n  name: raw_qs\n  gsm: Raw_QS\n  optional: true\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: visnam, type: VARCHAR}\n    - {name: qs_dt, type: DATE}\n    - {name: qststnam, type: VARCHAR}\n    - {name: qsresn, type: DOUBLE}\nsteps:\n  # Rounded by hand: versions of DuckDB differ in how round() takes an exact\n  # half. 0.9375 is 1 less a quarter squared, what the result before treatment\n  # brings to the spread of the change.\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_qs BY NAME\n        SELECT\n          q.studyid, q.subjid, q.visnam, q.qs_dt, q.qststnam,\n          greatest(coalesce(q.score_min, -1e12), least(coalesce(q.score_max, 1e12),\n            floor((q.own_level\n                   + CASE WHEN q.days > 0\n                          THEN q.score_change * ramp(q.days, q.full_days)\n                               + sqrt(0.9375) * (sqrt(q.own) * u_norm(q.person, 'score_change', 0, q.score_sd)\n                                                 + sqrt(1 - q.own) * u_norm(q.event_id, 'score_change', 0, q.score_sd))\n                          ELSE 0.25 * u_norm(q.event_id, 'score_before', 0, q.score_sd) END)\n                  * pow(10, q.score_dec) + 0.5) / pow(10, q.score_dec))) AS qsresn,\n          q.event_id, q.entered_dt\n        FROM (\n          SELECT\n            ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,\n            ev.score_sd, ev.score_min, ev.score_max,\n            coalesce(ev.score_change, 0) AS score_change,\n            coalesce(ev.score_own, 0.5) AS own,\n            coalesce(ev.score_dec, 0) AS score_dec,\n            u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',\n                   ev.score_base, coalesce(ev.score_base_sd, ev.score_sd)) AS own_level,\n            ev.invid || '/' || ev.subjid || '/' || ev.score_name AS person,\n            ev.event_dt - ev.first_dose_dt AS days,\n            -- To the day of the full change: score_day, or the last visit the score is measured at.\n            greatest(1, coalesce(ev.score_day - 1,\n              (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)) FROM visit_plan p\n               WHERE NOT EXISTS (SELECT 1 FROM visit_scores)\n                  OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = p.visit_name AND v.score_name = ev.score_name)),\n              1)) AS full_days,\n            ev.event_id,\n            ev.event_dt + ev.entry_lag AS entered_dt\n          FROM ev\n        ) q"
     },
     {
       "id": "raw_query",
@@ -4384,6 +4463,22 @@
     },
     {
       "from": "visit",
+      "to": "raw_qs",
+      "step": "scores_taken",
+      "workflow": "raw_qs",
+      "as": "score",
+      "where": "NOT EXISTS (SELECT 1 FROM visit_scores) OR EXISTS (SELECT 1 FROM visit_scores v WHERE v.score_visit = ev.visit_name AND v.score_name = ev.score_name)",
+      "repeat": null,
+      "from_table": "scores s",
+      "key": "s.score_name",
+      "when": null,
+      "with": {
+        "event_dt": "ev.event_dt",
+        "entry_lag": "greatest(CAST(floor(u(ev.parent_id, 'entry_lag_VISIT') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER),\n         CAST(floor(u(ev.parent_id, 'entry_lag_QS') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER))"
+      }
+    },
+    {
+      "from": "visit",
       "to": "data_entry",
       "step": "form_entries",
       "workflow": "data_entry",
@@ -4933,6 +5028,12 @@
       "rows": 20
     },
     {
+      "id": "scores",
+      "table": "scores",
+      "columns": ["score_name", "score_base", "score_sd", "score_base_sd", "score_change", "score_day", "score_own", "score_min", "score_max", "score_dec"],
+      "rows": 0
+    },
+    {
       "id": "site_traits",
       "table": "site_traits",
       "columns": ["trait_site", "size", "ae_factor", "pd_factor", "pd_last_day", "lab_factor", "lag_factor"],
@@ -4961,6 +5062,12 @@
       "table": "visit_plan",
       "columns": ["visit_n", "visit_name", "visit_gaps", "visit_day", "visit_before", "visit_after", "ends_treatment", "if_left_early"],
       "rows": 8
+    },
+    {
+      "id": "visit_scores",
+      "table": "visit_scores",
+      "columns": ["score_visit", "score_name"],
+      "rows": 0
     }
   ]
 }

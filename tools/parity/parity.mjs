@@ -282,6 +282,35 @@ const CASES = [
     name: "ecg", seed: 26, params: { n_participants: 60, n_sites: 4 }, as_of: ["2024-01-05", "2024-09-30"],
     reference: { visit_ecgs: ["Screening", "VISIT 2", "Follow-up"].map((ecg_visit) => ({ ecg_visit })) },
   },
+  // Scores at every visit; at some, with limits, decimals and halves that a
+  // rounding must take the same way; and those a protocol schedules.
+  {
+    name: "scores", seed: 27, params: { n_participants: 50, n_sites: 3, dropout_rate: 0.4 }, as_of: ["2024-07-31"],
+    reference: { scores: [
+      { score_name: "Total; DROP TABLE raw_qs; --", score_base: 24, score_sd: 6.5, score_change: 2.5, score_min: 0, score_max: 70 },
+      { score_name: "It's \"mean\"", score_base: 1.5, score_base_sd: 0.4, score_sd: 0, score_change: -0.35, score_day: 40, score_dec: 2 },
+    ] },
+  },
+  {
+    name: "scores-at-visits", seed: 28, params: { n_participants: 50, n_sites: 3 }, as_of: ["2024-07-31"],
+    reference: {
+      scores: [
+        { score_name: "Still", score_base: 24.5, score_sd: 0 }, { score_name: "Moves", score_base: 0.5, score_sd: 0, score_change: 1, score_day: 2 },
+        { score_name: "Own", score_base: -3, score_sd: 1e6, score_own: 1, score_min: -1e6, score_max: 1e6, score_dec: 6 },
+        { score_name: "New", score_base: 4, score_sd: 1, score_own: 0, score_min: 1, score_max: 7 },
+      ],
+      visit_scores: ["Still", "Moves", "Own", "New", "Not used"].flatMap((score_name) =>
+        ["Screening", "VISIT 1", "VISIT 4", "Follow-up"].map((score_visit) => ({ score_visit, score_name }))),
+    },
+  },
+  {
+    name: "protocol-with-scores", seed: 29, params: { n_participants: 30, n_sites: 3 }, as_of: ["2024-07-31"],
+    protocol: (
+      made("scores", '"schedule": {', '"schedule": { "v9": ["q1", "q2", "q3", "q4"],'),
+      madeAgain("scores", '"activities": [', '"activities": [ { "id": "q1", "name": "CIBIC+" }, { "id": "q2", "name": "Itch survey, by phone" }, { "id": "q3", "name": "Diary", "domain": "QS" }, { "id": "q4", "name": "", "domain": "QS" },'),
+      madeAgain("scores", '"visits": [', '"visits": [ { "id": "v9", "name": "Week 4", "epoch": "Treatment", "day": 29 },')),
+    reference: { scores: [{ score_name: "CIBIC+", score_base: 4, score_sd: 1, score_min: 1, score_max: 7 }] },
+  },
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
@@ -431,6 +460,15 @@ const CASES = [
     ].map((site_traits) => ({ site_traits })),
     ...[[{ ecg_visit: "Week 1" }], [{ ecg_visit: null }], [{ ecg_visit: 1 }], [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 1" }]]
       .map((visit_ecgs) => ({ visit_ecgs })),
+    ...[[{ score_name: "" }], [{}], [{ score_name: 4 }], [{ score_name: null, score_base: 1, score_sd: 1 }], [{ score_name: "A", score_base: 1 }],
+      [{ score_name: "A", score_base: null, score_sd: 1 }], [{ score_name: "A", score_base: 1, score_sd: 1 }, { score_name: "A", score_base: 1, score_sd: 1 }],
+      ...[{ score_sd: -1 }, { score_base_sd: -0.5 }, { score_sd: 1000001 }, { score_base: "4" }, { score_own: 1.01 }, { score_own: -0.1 }, { score_day: 1 },
+        { score_day: 40000 }, { score_day: 2.5 }, { score_dec: 7 }, { score_dec: -1 }, { score_min: 5 }, { score_max: 3 }, { score_min: 4, score_max: 4 },
+        { score_min: 0.5 }, { score_max: 7.25, score_dec: 1 }, { score_change: -2e6 }, { zz: 1 }].map((x) => [{ score_name: "A", score_base: 4, score_sd: 1, ...x }]),
+    ].map((scores) => ({ scores })),
+    ...[[{ score_visit: "Week 1", score_name: "A" }], [{ score_visit: "Screening", score_name: "B" }], [{ score_visit: null, score_name: "A" }],
+      [{ score_visit: "Screening", score_name: null }], [{ score_visit: "Screening", score_name: "A" }, { score_visit: "Screening", score_name: "A" }],
+    ].map((visit_scores) => ({ scores: [{ score_name: "A", score_base: 4, score_sd: 1 }], visit_scores })),
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },

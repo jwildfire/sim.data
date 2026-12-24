@@ -1,0 +1,27 @@
+meta:
+  Type: reference
+  ID: visit_scores
+  Description: >-
+    Which score (score_name of scores) is measured at which visit. Empty, as
+    here, every score is measured at every visit; with any row in it, a score
+    is measured at the visits listed for it and at no other. A row whose score
+    has no settings in scores is not used: a protocol lists the scores it
+    schedules here, and only those given settings are simulated.
+table:
+  name: visit_scores
+  replace: true
+  columns:
+    - {name: score_visit, type: VARCHAR}
+    - {name: score_name, type: VARCHAR}
+rows: []
+checks:
+  - >-
+    SELECT 'visit_scores has a row with no score (score_name).' AS problem
+    FROM visit_scores v WHERE coalesce(v.score_name, '') = ''
+  - >-
+    SELECT 'visit_scores names the visit ' || coalesce(v.score_visit, '(none)') || ', which visit_plan does not have.'
+           AS problem
+    FROM visit_scores v WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = v.score_visit) ORDER BY 1
+  - >-
+    SELECT 'visit_scores lists the score ' || v.score_name || ' more than once at the visit ' || v.score_visit || '.' AS problem
+    FROM visit_scores v GROUP BY v.score_visit, v.score_name HAVING count(*) > 1 ORDER BY 1

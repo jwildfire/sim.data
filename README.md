@@ -129,6 +129,8 @@ Lists are reference tables, and you can hand over your own rows for them:
 | `lab_tests` | the lab tests, with unit and normal range |
 | `pk_samples` | the pharmacokinetic samples |
 | `visit_ecgs` | the visits at which an ECG is taken; empty unless you fill it |
+| `scores` | the questionnaire and rating scores, with what they look like; empty unless you fill it |
+| `visit_scores` | which score is measured at which visit; empty means every score at every visit |
 | `site_traits` | the sites made to differ from the others; empty unless you fill it |
 
 ```r
@@ -168,8 +170,8 @@ const run = await runStudy(db, engine, {
 ```
 
 - Used: the visits with their study days and windows, the arms, the vital signs
-  and lab tests of each visit, the visits with an ECG, and the study's name,
-  title, phase, indication, therapeutic area, product and planned size.
+  and lab tests of each visit, the visits with an ECG or a score, and the
+  study's name, title, phase, indication, therapeutic area, product and planned size.
 - An arm is a name, or a name and a weight: `{"name": "Drug", "weight": 2}`. A
   plain name counts as weight 1, so arms without weights are equal.
 - What wins, from first to last: `params`, `reference` and `seed` in the call; the
@@ -192,7 +194,9 @@ const run = await runStudy(db, engine, {
 - The units and normal ranges in `lab_tests` and `lab_catalog` are generic adult
   values written for simulation: one range for every participant, whatever their
   sex or age, not from a cited source or a laboratory. They are not for clinical use.
-- Not simulated: questionnaires and other scores, procedures, any
+- A score the protocol schedules, such as MMSE, is simulated once you give it
+  settings ("Scores" below).
+- Not simulated: procedures, any
   difference between arms, and the protocol's planned age and eligibility
   criteria. `run$notes` lists what the protocol asked for and did not get, and any
   field of the file that sim.data does not know. It also gives the protocol
@@ -234,6 +238,57 @@ await runStudy(db, engine, { reference: { visit_ecgs: [{ ecg_visit: "Screening" 
 - An ECG comes from its reader, not through a form: it adds no row to
   Raw_DATAENT, Raw_DATACHG or Raw_QUERY.
 - A study without ECGs has no `Raw_EG` in its snapshots, not an empty one.
+
+## Scores
+
+A questionnaire or rating score is a row of `scores`. This is ADAS-Cog (11) as
+the CDISC pilot measures it: a mean of 24, 2.5 points worse by week 24, a
+standard deviation of the change of 6.5.
+
+```r
+run <- ds_run(
+  list(n_participants = 120, n_sites = 12), protocol = "cdisc-pilot.protocol.json",
+  reference = list(
+    scores = data.frame(score_name = "ADAS-Cog (11)", score_base = 24, score_sd = 6.5,
+                        score_change = 2.5, score_min = 0, score_max = 70),
+    visit_scores = data.frame(score_visit = c("Baseline", "Week 8", "Week 16", "Week 24"),
+                              score_name = "ADAS-Cog (11)")
+  )
+)
+ds_snapshot(run, "2024-12-31")$Raw_QS
+```
+
+```js
+await runStudy(db, engine, {
+  params: { n_participants: 120, n_sites: 12 }, protocol,
+  reference: {
+    scores: [{ score_name: "CIBIC+", score_base: 4, score_sd: 1, score_change: 0.3, score_min: 1, score_max: 7 },
+             { score_name: "NPI-X", score_base: 12, score_sd: 9, score_min: 0, score_max: 144 }],
+  },
+  seed: 1,
+});
+```
+
+| Column | Left out | Meaning |
+|---|---|---|
+| `score_name` | needed | its name in Raw_QS (`qststnam`) |
+| `score_base`, `score_base_sd` | needed, `score_sd` | mean before treatment, and its spread between participants |
+| `score_change` | 0 | mean change from there |
+| `score_day` | the last visit it is measured at | study day on which the change is complete: a straight line from first dose, then flat |
+| `score_sd` | needed | standard deviation of a participant's change |
+| `score_own` | 0.5 | how a participant's results hang together: the share of that spread (its variance) that is their own at every visit; 1 is a steady difference, 0 is new at each visit |
+| `score_min`, `score_max` | no limit | least and largest result |
+| `score_dec` | 0 | decimals; 0 is whole numbers |
+
+- A protocol lists the visits of its scores by the names it gives them. Use
+  that name, as the second example does, and you need no `visit_scores`; use
+  another, as the first does, and you give your own. Rows of a score with no
+  settings are not used, and `run$notes` lists the scores a protocol measures.
+- Everyone who has the visit has the score, people who fail screening too.
+- A result cut at `score_min` or `score_max` pulls the mean and the spread in,
+  so a score whose mean lies near a limit shows less change than asked for.
+- Scores come from the rater, not through a form: they add no row to
+  Raw_DATAENT, Raw_DATACHG or Raw_QUERY. A study with none has no `Raw_QS`.
 
 ## Unusual sites and planted signals
 
@@ -425,8 +480,8 @@ const file = configOf(run);                              // an object to save as
   protocol file it names, and every setting and table there. The file's `id`,
   `seed`, `conduct` and `findings` stay, and `run$notes` says so. It also says
   when the file still sets how many are screened or how long the study runs.
-- This version does not simulate scores or effects by arm yet. A file with
-  `conduct.scores` or `conduct.arm_effects` is refused with a sentence that says
+- This version does not simulate effects by arm yet. A file with
+  `conduct.arm_effects` is refused with a sentence that says
   so.
 - `format`, `id`, `origin` and a `seed` must be there. The seed is a whole number
   or a text. A study whose `origin` is `public` uses real public data, so sim.data
@@ -499,6 +554,7 @@ appends the rows and the event workflow that calls it.
 | Raw_PK | `raw_pk`, from `visit` | 448 |
 | Raw_OverallResponse | `raw_overallresponse`, from `visit` | 189 |
 | Raw_EG | `raw_eg`, from `visit` | only with ECGs |
+| Raw_QS | `raw_qs`, from `visit` | only with scores |
 | Raw_AE | `raw_ae`, from `adverse_event` | 204 |
 | Raw_ConMeds | `raw_conmeds`, from `conmed` | 122 |
 | Raw_PD | `raw_pd`, from `deviations` | 113 |
@@ -597,8 +653,8 @@ appends the rows and the event workflow that calls it.
   `pi_last_name`, `city` and `state`, Raw_SUBJ `rbqm_flags`, and Raw_STUDY
   `nickname`, `protocol_title`, `status`, `therapeutic_area`,
   `protocol_indication`, `phase` and `product`.
-  Raw_ConMeds is a sim.data table the reference does not make (so is Raw_EG, in
-  a study that has it), and four columns
+  Raw_ConMeds is a sim.data table the reference does not make (as are Raw_EG
+  and Raw_QS, in a study that has them), and four columns
   are sim.data's own: Raw_AE `aeterm`, Raw_Randomization `arm`,
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
@@ -612,7 +668,6 @@ appends the rows and the event workflow that calls it.
 - Lab result modeling beyond simple draws (each result is one draw with a
   grade share, and the related results of a sample follow it; no trends, and
   no drug effect but the liver course above).
-- Questionnaires.
 - Sites made to differ in screen failures, early departures or opening day.
 - Injected runs of identical vital signs.
 - Renaming to mapped names: tables come back with raw names only.

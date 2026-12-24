@@ -178,11 +178,9 @@ test_that("a file that is not a study for sim.data stops with one sentence", {
   stops("The setting ae_rate belongs under conduct in a study file, not under findings.", "findings: {ae_rate: 0.3}")
   stops("The setting arms belongs under protocol in a study file, not under conduct.", "conduct: {arms: []}")
   stops("The setting file belongs under protocol in a study file, not under conduct.", "conduct: {file: a.json}")
-  # study.builder writes these two, and this version cannot follow them.
-  for (nm in c("scores", "arm_effects")) {
-    stops(paste0("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with conduct.", nm, "."),
-      paste0("conduct: {n_sites: 3, ", nm, ": [{a: 1}]}"))
-  }
+  # study.builder writes this one, and this version cannot follow it.
+  stops("This version of sim.data does not simulate effects by arm yet, so it cannot run a study file with conduct.arm_effects.",
+    "conduct: {n_sites: 3, arm_effects: [{a: 1}]}")
   stops("sim.data has no setting called n_people, which the study file gives under conduct.", "conduct: {n_people: 3}")
   stops("Parameter n_sites must be a whole number", "conduct: {n_sites: two}")
   stops("Parameter n_sites must be a whole number", "conduct: {n_sites: '2'}")

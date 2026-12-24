@@ -11,8 +11,16 @@ browser.
   protocol that schedules ECGs now gets them. Its study has Raw_EG, and the event
   log has one more line for each of its rows; no other table changes. `run$notes`
   no longer lists an ECG as not simulated.
-- An activity of a protocol that names no domain is first looked at for an ECG.
-  "12-lead ECG" that collects "Heart rate" was read as vital signs before.
+- New raw table Raw_QS: questionnaire and rating scores from the new reference
+  tables `scores` (mean, change over time, spread, limits, decimals), under
+  `conduct` in a study file, and `visit_scores` (which visits), under `protocol`.
+  A protocol's scores are listed in a note of their own, and are simulated once
+  `scores` has settings for them. Raw_EG and Raw_QS are sim.data's own: the
+  gsm.datasim schema it follows has neither.
+- An ECG or a score of a protocol is known by the name of its activity, also
+  where the file gives it a domain of `null`. An activity with no domain at all is
+  first looked at for these two: "12-lead ECG" that collects "Heart rate" was read
+  as vital signs before.
 - For anyone who writes workflows: a leaf's table can be `optional: true`, which
   leaves it out of the snapshots of a study that has no row of it. In the browser
   `snapshot()` returns the names of the tables a snapshot has.
