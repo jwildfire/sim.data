@@ -228,7 +228,7 @@
       "type": "string",
       "default": "none",
       "values": ["none", "few", "many"],
-      "label": "Sites that stand out",
+      "label": "Unusual sites picked at random",
       "description": "Sites that stand out, picked at random: none, few (one in ten) or many (three in ten). They fill site_traits, where a row of your own wins."
     },
     "consent_withdrawal_share": {
@@ -257,7 +257,7 @@
       "default": 0.08,
       "min": 0,
       "max": 1,
-      "label": "Sites without a protocol count",
+      "label": "Sites without active protocol count",
       "unit": "share",
       "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
     },
@@ -5420,7 +5420,7 @@
       "replace": true,
       "group": "conduct",
       "description": "Sites made to differ from the others, one row per site. No row, or an empty cell, is a site as usual. trait_site is the site's number (1 is 0X001). size is how many participants the site gets beside an ordinary site's 1: of ten sites, one of size 3 expects three twelfths of them. ae_factor and pd_factor are for adverse events and protocol deviations. Below 1 the site writes down only that share of them; the others still happen and stay in the run's tables with no entry date, so no snapshot shows them. Above 1 the site has that many times as many, for deviations only of those drawn month by month (see deviations). pd_last_day is the last study day (1 is the first day of the study) on which pd_factor holds; empty, it holds throughout. lab_factor multiplies the chance that a lab result is of grade 3 or higher (lab_high_grade_rate), up to certainty. lag_factor multiplies the days from an activity to its entry, for all but serious adverse events. Each factor is weighed per event and by the event's own draws, so a later table could give a site another row from some day on without moving anything before that day. The parameter outliers adds rows for sites that have none here.",
-      "label": "Unusual sites",
+      "label": "Unusual sites you describe",
       "columns": [
         {
           "name": "trait_site",
@@ -5452,7 +5452,7 @@
           "name": "pd_last_day",
           "type": "INTEGER",
           "optional": true,
-          "label": "Last day for deviations"
+          "label": "Last day of deviation factor"
         },
         {
           "name": "lab_factor",
@@ -8004,7 +8004,7 @@
             "type": "string",
             "default": "none",
             "values": ["none", "few", "many"],
-            "label": "Sites that stand out",
+            "label": "Unusual sites picked at random",
             "description": "Sites that stand out, picked at random: none, few (one in ten) or many (three in ten). They fill site_traits, where a row of your own wins."
           },
           "consent_withdrawal_share": {
@@ -8033,7 +8033,7 @@
             "default": 0.08,
             "min": 0,
             "max": 1,
-            "label": "Sites without a protocol count",
+            "label": "Sites without active protocol count",
             "unit": "share",
             "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
           },
