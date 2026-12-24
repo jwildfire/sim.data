@@ -11,7 +11,8 @@ ds_run(
   con = NULL,
   max_depth = 12,
   verbose = FALSE,
-  reference = list()
+  reference = list(),
+  protocol = NULL
 )
 }
 \arguments{
@@ -36,11 +37,17 @@ this depth.}
 
 \item{reference}{Named list of data frames: rows for the reference tables
 named, in place of the ones shipped. See \code{\link[=ds_reference]{ds_reference()}}.}
+
+\item{protocol}{Optional protocol for the study to follow: a path to a file
+of the format \code{study.builder/protocol/1}, or what \code{\link[=ds_protocol]{ds_protocol()}} returns.
+It sets the visits, arms, labs and study record, and a study length that
+reaches the last visit; anything given in \code{params} or \code{reference} wins.}
 }
 \value{
 A \code{sim_data_run} object: an environment holding the connection
 (\code{con}), the seed, the resolved parameters, the workflows, the step
-trace and the elapsed seconds.
+trace, the elapsed seconds and, with a protocol, \code{notes}: what the
+protocol asks for that is not simulated.
 }
 \description{
 Opens an in-memory DuckDB database, loads the random-draw macros with the

@@ -1,0 +1,164 @@
+small <- test_path("fixtures", "protocol_small.json")
+small_list <- function() jsonlite::read_json(small)
+
+test_that("the settings read from each made-up protocol are the ones kept for both engines", {
+  files <- protocol_fixtures(test_path("fixtures"))
+  expect_length(files, 2)
+  for (f in files) {
+    kept <- jsonlite::read_json(protocol_settings_file(f))
+    expect_equal(jsonlite::parse_json(protocol_json(ds_protocol(f))), kept, info = basename(f))
+  }
+})
+
+test_that("a protocol's visits, labs, arms and facts are read", {
+  p <- ds_protocol(small)
+  expect_s3_class(p, "sim_data_protocol")
+  plan <- p$reference$visit_plan
+  expect_identical(plan$visnam, c("Screening", "Baseline", "Baseline, after dose", "Week 2", "Week 6", "Week 10"))
+  expect_identical(plan$visit_day, c(-21L, 1L, 1L, 15L, 43L, 71L))
+  expect_identical(plan$visnam[plan$ends_treatment], "Week 6")
+  expect_identical(p$reference$arms$arm_name, c("Placebo", "Low dose", "High dose"))
+  expect_identical(p$params$n_planned, 90L)
+  expect_identical(p$params$months, 0L)
+  labs <- p$reference$lab_tests
+  at <- function(v) labs$lbtstnam[match(p$reference$visit_labs$lab_n[p$reference$visit_labs$lab_visit == v], labs$lb_test_n)]
+  expect_setequal(at("Week 2"), c("Alanine Aminotransferase", "Uric Acid", "Sodium Concentration in Urine"))
+  expect_setequal(at("Baseline, after dose"), c("Lymphocytes", "Mean Corpuscular Hemoglobin Concentration"))
+  expect_true(all(c("Hemoglobin A1C", "Platelets", "Basophils") %in% at("Screening")))
+  expect_true(all(c("Sodium", "Prothrombin Time") %in% at("Week 6")))
+  # Lymphocytes are worked out from leukocytes, which are in the table for that.
+  expect_true("Leukocytes" %in% labs$lbtstnam)
+  odd <- labs[labs$lbtstnam == "Sodium Concentration in Urine", ]
+  expect_true(is.na(odd$lb_lo) && is.na(odd$lb_unit))
+  notes <- paste(p$notes, collapse = "\n")
+  expect_match(notes, "no randomization ratio")
+  expect_match(notes, "not a number (2): Glucose Presence in Urine; HIV.", fixed = TRUE)
+  expect_match(notes, "no range for them (1): Sodium Concentration in Urine.", fixed = TRUE)
+  expect_match(notes, "not say which tests they hold (1): Stored serum sample.", fixed = TRUE)
+  expect_match(notes, "not simulated (2): Informed consent; 12-lead ECG.", fixed = TRUE)
+  expect_output(print(p), "sim_data_protocol")
+})
+
+test_that("a study follows its protocol, and what the caller gives wins", {
+  r <- ds_run(list(n_participants = 60, n_sites = 4), seed = 2, protocol = small)
+  on.exit(ds_close(r))
+  expect_length(r$notes, 8)
+  expect_output(print(r), "notes on the protocol: 8")
+  p <- ds_protocol(small)
+  s <- ds_table(r, "raw_subj")
+  v <- ds_table(r, "raw_visit")
+  plan <- p$reference$visit_plan
+  k <- match(v$foldername, plan$visnam)
+  off <- as.integer(as.Date(v$visit_dt) - s$firstdosedate[match(v$subjid, s$subjid)])
+  at <- plan$visit_day - (plan$visit_day > 0)
+  dosed <- !is.na(off)
+  expect_true(all((off >= at[k] - plan$visit_before[k] & off <= at[k] + plan$visit_after[k])[dosed]))
+  expect_false("Study Terminated by Sponsor" %in% ds_table(r, "raw_studcomp")$compreas)
+  expect_setequal(ds_table(r, "raw_vs")$foldername, c("Screening", "Baseline", "Week 2", "Week 6", "Week 10"))
+  expect_setequal(ds_table(r, "raw_randomization")$arm, c("Placebo", "Low dose", "High dose"))
+  st <- ds_table(r, "raw_study")
+  expect_identical(
+    c(st$phase, st$protocol_indication, st$protocol_title, st$therapeutic_area, st$protocol_number),
+    c("P2", "Gout", "A made-up protocol for tests", "", "Example-12")
+  )
+  expect_identical(st$num_plan_subj, 90L)
+
+  own <- ds_run(
+    list(n_participants = 30, n_sites = 3, months = 6, therapeutic_area = "Rheumatology"),
+    protocol = p, reference = list(arms = data.frame(arm_name = "Drug", arm_weight = 1))
+  )
+  on.exit(ds_close(own), add = TRUE)
+  expect_identical(own$params$months, 6L)
+  expect_setequal(ds_table(own, "raw_randomization")$arm, "Drug")
+  expect_identical(ds_table(own, "raw_study")$therapeutic_area, "Rheumatology")
+})
+
+test_that("YAML and JSON files and lists give the same settings", {
+  y <- tempfile(fileext = ".yaml")
+  yaml::write_yaml(small_list(), y)
+  expect_identical(ds_protocol(y), ds_protocol(small))
+  expect_identical(ds_protocol(small_list()), ds_protocol(small))
+  # A YAML file never runs code.
+  writeLines(c("format: study.builder/protocol/1", "visits:", "- id: v1", "  name: !expr stop('ran')", "  day: 1"), y)
+  p <- suppressWarnings(ds_protocol(y))
+  expect_identical(p$reference$visit_plan$visnam, "stop('ran')")
+})
+
+test_that("hostile names are stored as written and change nothing else", {
+  bad <- test_path("fixtures", "protocol_hostile.json")
+  given <- jsonlite::read_json(bad)
+  a <- ds_run(list(n_participants = 40, n_sites = 3), seed = 5, protocol = bad)
+  b <- ds_run(list(n_participants = 40, n_sites = 3), seed = 5, protocol = small)
+  on.exit({
+    ds_close(a)
+    ds_close(b)
+  })
+  name <- vapply(given$visits, function(v) v$name, "")
+  expect_setequal(ds_table(a, "raw_visit")$foldername, name)
+  expect_setequal(ds_table(a, "raw_randomization")$arm, unlist(given$arms))
+  st <- ds_table(a, "raw_study")
+  expect_identical(c(st$protocol_title, st$protocol_indication, st$phase), c(given$title, given$indication, given$phase))
+  expect_identical(DBI::dbListTables(a$con), DBI::dbListTables(b$con))
+  # The same study under other names: every table without a name in it is the same.
+  # (It has two more lab tests, the ones with hostile names.)
+  events <- function(r) {
+    e <- ds_event_log(r)
+    e$event_id[e$event_type != "lab"]
+  }
+  expect_identical(events(a), events(b))
+  for (t in setdiff(names(a$workflows$tables), "raw_lb")) {
+    x <- ds_table(a, t)
+    y <- ds_table(b, t)
+    same <- setdiff(names(x), c(
+      "studyid", "project", "protocol_number", "protocol", "study_id", "foldername", "instancename", "visnam", "arm",
+      "subjectid", "phase", "protocol_title", "protocol_indication"
+    ))
+    if (t == "raw_sdrgcomp") same <- union(same, "phase")
+    expect_identical(x[same], y[same], info = t)
+  }
+  shot <- ds_snapshot(a, "2024-12-31")
+  expect_true(all(shot$Raw_VISIT$foldername %in% name))
+})
+
+test_that("a protocol that cannot be used says why in one sentence", {
+  bad <- function(says, change) {
+    p <- small_list()
+    p <- change(p)
+    expect_error(ds_run(protocol = p), says)
+  }
+  expect_error(ds_protocol("nowhere.json"), "^There is no protocol file at nowhere\\.json\\.$")
+  expect_error(ds_protocol(list(a = 1)), "^This is not a protocol of the format study\\.builder/protocol/1\\.$")
+  bad("^This is not a protocol", function(p) replace(p, "format", "study.builder/protocol/2"))
+  bad("^The protocol has no visits\\.$", function(p) replace(p, "visits", list(list())))
+  bad("^The visit Week 6 needs a study day, in whole days\\.$", function(p) {
+    p$visits[[1]]$day <- NULL
+    p
+  })
+  bad("^The visit Week 6 is on study day 0", function(p) {
+    p$visits[[1]]$day <- 0
+    p
+  })
+  bad("^There is more than one visit called Baseline\\.$", function(p) {
+    p$visits[[1]]$name <- "Baseline"
+    p
+  })
+  bad("^A study needs at least one arm\\.$", function(p) replace(p, "arms", list(list())))
+  bad("^There is more than one arm called Placebo\\.$", function(p) replace(p, "arms", list(list("Placebo", "Placebo"))))
+  bad("names the activity zz, which the protocol does not have\\.$", function(p) {
+    p$schedule$v1 <- list("zz")
+    p
+  })
+  bad("^The schedule names the visit id zz", function(p) {
+    p$schedule$zz <- list("a1")
+    p
+  })
+  bad("^Reference table visit_plan, row 5: visit_before must be a whole number\\.$", function(p) {
+    p$visits[[1]]$before <- "3"
+    p
+  })
+  bad("^The visit Week 6 needs a window", function(p) {
+    p$visits[[1]]$before <- -3
+    p
+  })
+  expect_error(ds_run(list(enroll_months = 1), protocol = small), "^Enrollment is too short for the screening")
+})

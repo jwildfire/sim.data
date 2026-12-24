@@ -47,7 +47,7 @@ one_case <- function(c) {
   r <- tryCatch(
     suppressMessages(ds_run(
       params = params, seed = c$seed, workflows = wfs, con = con, max_depth = c$max_depth %||% 12,
-      reference = c$reference
+      reference = c$reference, protocol = c$protocol
     )),
     error = function(e) e
   )

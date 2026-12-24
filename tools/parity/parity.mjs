@@ -55,6 +55,13 @@ const byDay = (visit_plan) => ({
   pk_samples: [],
 });
 
+// The made-up protocols of the tests, and any files named on the command
+// line; each engine reads the file with its own reader.
+const protocolFiles = [
+  ...["protocol_small.json", "protocol_hostile.json"].map((f) => path.join(repo, "tests", "testthat", "fixtures", f)),
+  ...process.argv.slice(2).map((f) => path.resolve(f)),
+];
+
 const CASES = [
   { name: "default", seed: 1, params: {}, as_of: ["2024-04-15", "2024-12-31", "2099-12-31"] },
   {
@@ -147,6 +154,17 @@ const CASES = [
     as_of: ["2024-05-31"],
   },
   { name: "to-the-last-visit", seed: 14, params: { n_participants: 20, n_sites: 2, months: 0, visit_gap_days: 21 }, as_of: ["2024-12-31"] },
+  ...protocolFiles.map((protocol) => ({
+    name: path.basename(protocol), seed: 601, params: { n_participants: 40, n_sites: 4 }, protocol, as_of: ["2024-06-30"],
+  })),
+  {
+    name: "protocol-with-own-settings",
+    seed: 15,
+    params: { n_participants: 30, n_sites: 3, months: 5, phase: "P1" },
+    protocol: protocolFiles[0],
+    reference: { arms: [{ arm_name: "Drug", arm_weight: 2 }, { arm_name: "None", arm_weight: 1 }] },
+    as_of: ["2024-05-31"],
+  },
   // Rows both engines refuse, with the same sentence.
   ...[
     { visit_plan: [] }, byDay([{ visnam: "A" }, { visnam: "B" }]), byDay([{ visnam: "A", visit_day: 1 }, { visnam: "B" }]),
@@ -281,7 +299,8 @@ async function jsCase(c) {
   const { conn, api } = await openDb();
   let run;
   try {
-    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12, reference: c.reference });
+    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12, reference: c.reference,
+      protocol: c.protocol ? JSON.parse(fs.readFileSync(c.protocol, "utf8")) : undefined });
   } catch (e) {
     conn.close();
     return { error: e && e.message ? e.message : String(e) };
@@ -348,7 +367,7 @@ const js = [];
 for (const c of CASES) js.push(await jsCase(c));
 const payload = {
   cases: CASES.map((c, i) => ({
-    name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12, reference: c.reference ?? {},
+    name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12, reference: c.reference ?? {}, protocol: c.protocol ?? null,
     workflows: c.fixture ? fixtureDir : null,
     digests: (js[i].items || []).map((it) => ({ name: it.name, sql: it.sql, snapshot: it.snapshot || null })),
   })),

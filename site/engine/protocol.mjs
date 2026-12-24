@@ -1,0 +1,259 @@
+// Reads a protocol (study.builder/protocol/1) into the settings of a study:
+//
+//   const { params, reference, notes } = readProtocol(protocol, engine);
+//
+// protocol is the parsed JSON document, engine the parsed engine.json (for
+// its lab catalogue). runStudy(db, engine, { protocol }) does it by itself.
+//
+// This is ds_protocol() of R/protocol.R in JavaScript: the same settings, the
+// same notes and the same error messages. Change both, and run
+// tools/check-protocol.mjs. The names in a protocol are other people's text:
+// they come back as plain values, to be bound as values and shown as text.
+//
+// No dependencies.
+
+const FORMAT = "study.builder/protocol/1";
+const TABLE_KEYS = [
+  "battrnam", "lbtstnam", "lb_unit", "lb_lo", "lb_hi", "lb_side", "lb_dec", "lb_min", "lb_max",
+  "lb_from", "lb_ratio_lo", "lb_ratio_hi", "lb_graded",
+];
+
+const isRecord = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+const own = (x, key) => (isRecord(x) && Object.hasOwn(x, key) ? x[key] : undefined);
+const isWhole = (x) => typeof x === "number" && Number.isInteger(x) && Math.abs(x) <= 2147483647;
+const clean = (x) => (typeof x === "string" ? x.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") : "");
+const text = (x, key) => clean(own(x, key));
+const lower = (x) => x.replace(/[A-Z]/g, (c) => c.toLowerCase());
+const upper = (x) => x.replace(/[a-z]/g, (c) => c.toUpperCase());
+const add = (list, x) => {
+  if (!list.includes(x)) list.push(x);
+};
+const twice = (list) => list.find((x, i) => list.indexOf(x) !== i);
+const byNumber = (a, b) => a - b;
+
+// A list of a protocol, or nothing.
+function itemsOf(x, what) {
+  if (x === null || x === undefined) return [];
+  if (!Array.isArray(x)) throw new Error(what + " must be a list.");
+  return x;
+}
+
+export function readProtocol(protocol, engine) {
+  if (own(protocol, "format") !== FORMAT) throw new Error("This is not a protocol of the format " + FORMAT + ".");
+  const items = (key) => itemsOf(own(protocol, key), "The protocol's " + key);
+  const notes = [];
+
+  const visits = items("visits").map((v) => {
+    const id = text(v, "id");
+    const name = text(v, "name") || id;
+    const day = own(v, "day");
+    if (!isWhole(day)) throw new Error("The visit " + name + " needs a study day, in whole days.");
+    if (day === 0) {
+      throw new Error(
+        "The visit " + name + " is on study day 0, which does not exist: day 1 is the day of first dose " +
+          "and day -1 the day before it."
+      );
+    }
+    return { id, name, epoch: text(v, "epoch"), day, before: own(v, "before") ?? 0, after: own(v, "after") ?? 0 };
+  });
+  if (!visits.length) throw new Error("The protocol has no visits.");
+  visits.sort((a, b) => a.day - b.day);
+  const sameName = twice(visits.map((v) => v.name));
+  if (sameName !== undefined) throw new Error("There is more than one visit called " + sameName + ".");
+  const sameId = twice(visits.map((v) => v.id));
+  if (sameId !== undefined) throw new Error("The protocol has more than one visit with the id " + sameId + ".");
+
+  // The last visit of a treatment epoch ends treatment.
+  const treats = itemsOf(own(own(protocol, "design"), "epochs"), "The protocol's list of epochs")
+    .filter((e) => ["treatment", "treatment epoch"].includes(lower(text(e, "type"))))
+    .map((e) => text(e, "name"));
+  let ends = visits.findLastIndex((v) => treats.includes(v.epoch) && v.day > 0);
+  if (ends < 0) {
+    ends = visits.length - 1;
+    notes.push("The protocol does not say which visits are treatment, so treatment ends at the last visit.");
+  }
+
+  // The activities, and the lab tests each stands for.
+  const activities = items("activities").map((a) => {
+    const name = text(a, "name");
+    return {
+      id: text(a, "id"),
+      name,
+      domain: text(a, "domain"),
+      collects: itemsOf(own(a, "collects"), "What the activity " + name + " collects").map(clean).filter((x) => x !== ""),
+    };
+  });
+  const labs = labReader(engine);
+  const schedule = own(protocol, "schedule") ?? null;
+  if (schedule !== null && !isRecord(schedule)) throw new Error("The protocol's schedule must list activities by visit id.");
+  const unused = [];
+  const visitForms = [];
+  const visitLabs = [];
+  visits.forEach((v, i) => {
+    const ids = itemsOf(own(schedule, v.id), "The schedule of the visit " + v.name).map(clean);
+    const lost = ids.find((id) => !activities.some((a) => a.id === id));
+    if (lost !== undefined) {
+      throw new Error(
+        "The schedule of the visit " + v.name + " names the activity " + lost + ", which the protocol does not have."
+      );
+    }
+    const here = activities.filter((a, k) => ids.includes(a.id) && activities.findIndex((b) => b.id === a.id) === k);
+    for (const a of here) if (!["VS", "LB", "AE"].includes(a.domain)) add(unused, a.name);
+    const tests = [...new Set(here.filter((a) => a.domain === "LB").flatMap(labs.testsOf))].sort(byNumber);
+    const forms = ["VISIT"];
+    if (i === 0) forms.push("DM", "IE");
+    if (here.some((a) => a.domain === "VS")) forms.push("VS");
+    if (tests.length) forms.push("LB");
+    if (i === ends || i === visits.length - 1) forms.push("DS");
+    for (const form of forms) visitForms.push({ form_visit: v.name, form });
+    for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_n: n });
+  });
+  const lost = Object.keys(schedule ?? {}).find((id) => !visits.some((v) => v.id === id));
+  if (lost !== undefined) throw new Error("The schedule names the visit id " + lost + ", which the protocol does not have.");
+
+  const arms = items("arms").map(clean);
+  if (arms.length > 1) notes.push("The protocol gives no randomization ratio, so every arm has the same weight.");
+
+  // The study record.
+  const params = { therapeutic_area: "", months: 0 };
+  const studyId = text(protocol, "name").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (studyId) params.study_id = studyId;
+  const missing = [];
+  for (const [nm, key] of [["phase", "phase"], ["indication", "indication"], ["study_title", "title"]]) {
+    const v = text(protocol, key);
+    if (v) params[nm] = v;
+    else missing.push(key);
+  }
+  missing.push("product");
+  notes.push("The protocol names no therapeutic area, so the study record leaves it empty.");
+  notes.push("Not in the protocol, so made up on the study record: " + missing.join(", ") + ".");
+  const planned = own(protocol, "participants");
+  if (isWhole(planned) && planned > 0) {
+    params.n_planned = planned;
+    notes.push(
+      "The protocol plans " + planned + " participants; the setting n_participants says how many are screened."
+    );
+  }
+
+  const say = (words, list) => {
+    if (list.length) notes.push(words + " (" + list.length + "): " + list.join("; ") + ".");
+  };
+  const catalog = labs.tables();
+  say("Activities that are not simulated", unused);
+  say("Lab tests left out, since their result is not a number", catalog.yesNo);
+  say("Lab tests recorded without a result, since the lab catalogue has no range for them", catalog.noRange);
+  say("Lab activities left out, since the protocol does not say which tests they hold", catalog.noTests);
+
+  const visitPlan = visits.map((v, i) => ({
+    visit_n: i + 1, visnam: v.name, visit_gaps: null, visit_day: v.day,
+    visit_before: v.before, visit_after: v.after, ends_treatment: i === ends, if_left_early: null,
+  }));
+  visitPlan.forEach((v, i) => {
+    for (const key of ["visit_before", "visit_after"]) {
+      if (!isWhole(v[key])) throw new Error("Reference table visit_plan, row " + (i + 1) + ": " + key + " must be a whole number.");
+    }
+  });
+  return {
+    params,
+    reference: {
+      arms: arms.map((arm_name, i) => ({ arm_n: i + 1, arm_name, arm_weight: 1 })),
+      lab_tests: catalog.labTests,
+      pk_samples: [],
+      visit_forms: visitForms,
+      visit_labs: visitLabs,
+      visit_plan: visitPlan,
+    },
+    notes,
+  };
+}
+
+// R: lab_reader(). Looks lab tests up in lab_catalog by name and collects
+// what a protocol asks for.
+function labReader(engine) {
+  const table = engine.reference.find((r) => r.id === "lab_catalog");
+  const catalog = table.rows.map((r) =>
+    Object.fromEntries(
+      table.columns.map((c, i) => {
+        const x = r[i];
+        if (x === null) return [c.name, null];
+        if (c.type === "BOOLEAN") return [c.name, String(x).toLowerCase() === "true"];
+        return [c.name, c.type === "VARCHAR" ? x : Number(x)];
+      })
+    )
+  );
+  const known = new Map(catalog.flatMap((row, i) => row.lab_names.split("|").map((n) => [n, i])));
+  const used = new Set();
+  const extra = new Map();
+  const yesNo = [];
+  const noTests = [];
+
+  const plain = (x) =>
+    lower(x)
+      .replace(/\([^()]*\)/g, " ")
+      .replace(/[^a-z0-9%+]+/g, " ")
+      .replace(/^ | $/g, "");
+  const lookUp = (x, kinds) => {
+    const full = plain(x);
+    const short = full.replace(
+      /( concentration| count| of blood| in blood| in serum or plasma| in serum plasma| in serum| in plasma)+$/, ""
+    );
+    for (const key of [full, short]) {
+      const i = known.get(key);
+      if (i !== undefined && kinds.includes(catalog[i].cat_kind)) return i;
+    }
+    return -1;
+  };
+  const testNumber = (test, panel) => {
+    const i = lookUp(test, ["test", "yes_no"]);
+    if (i < 0 && !/(^| )presence( |$)/.test(plain(test))) {
+      // Not in the catalogue: a test of its own with no range.
+      if (!extra.has(test)) extra.set(test, { n: 1001 + extra.size, battery: panel });
+      return [extra.get(test).n];
+    }
+    if (i < 0 || catalog[i].cat_kind === "yes_no") {
+      add(yesNo, test);
+      return [];
+    }
+    used.add(i);
+    return [catalog[i].cat_n];
+  };
+  const testsOf = (activity) => {
+    if (activity.collects.length) return activity.collects.flatMap((test) => testNumber(test, activity.name));
+    // No tests listed: the activity is one test, or names one or more panels.
+    if (lookUp(activity.name, ["test", "yes_no"]) >= 0) return testNumber(activity.name, activity.name);
+    const batteries = activity.name
+      .split(/[,;&/]| and /)
+      .map((part) => lookUp(part, ["panel"]))
+      .filter((i) => i >= 0)
+      .map((i) => catalog[i].battrnam);
+    if (!batteries.length) {
+      add(noTests, activity.name);
+      return [];
+    }
+    return catalog.flatMap((row, i) => {
+      if (row.cat_kind !== "test" || !batteries.includes(row.battrnam)) return [];
+      used.add(i);
+      return [row.cat_n];
+    });
+  };
+  const tables = () => {
+    // A test worked out from another needs that one in the table too.
+    const rows = new Set(used);
+    for (const i of used) {
+      if (catalog[i].lb_from !== null) rows.add(catalog.findIndex((r) => r.cat_n === catalog[i].lb_from));
+    }
+    const labTests = [...rows].sort(byNumber).map((i) => ({
+      lb_test_n: catalog[i].cat_n,
+      ...Object.fromEntries(TABLE_KEYS.map((k) => [k, catalog[i][k]])),
+    }));
+    for (const [test, { n, battery }] of extra) {
+      labTests.push({
+        lb_test_n: n,
+        ...Object.fromEntries(TABLE_KEYS.map((k) => [k, null])),
+        battrnam: upper(battery), lbtstnam: test, lb_graded: false,
+      });
+    }
+    return { labTests, yesNo, noRange: [...extra.keys()], noTests };
+  };
+  return { testsOf, tables };
+}

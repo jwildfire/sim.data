@@ -18,6 +18,8 @@
 //
 // No dependencies. All data is simulated.
 
+import { readProtocol } from "./protocol.mjs";
+
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
 
 // R: step_params and deprecated_step_names in R/workflows.R. The step names
@@ -354,9 +356,24 @@ function progress(run, workflow, depth) {
 
 // R: ds_run(). Simulates a study and returns the run (keep it for snapshot()).
 // options: params, seed, reference (rows for reference tables, as for
-// setReference), maxDepth, onProgress.
+// setReference), protocol (a parsed protocol file, or what readProtocol()
+// returns; params and reference win over it), maxDepth, onProgress.
 export async function runStudy(db, engine, options = {}) {
-  const run = await newRun(db, engine, options);
+  let given = options;
+  let notes = [];
+  if (options.protocol) {
+    const p = Object.hasOwn(options.protocol, "notes") && Object.hasOwn(options.protocol, "params")
+      ? options.protocol
+      : readProtocol(options.protocol, engine);
+    given = {
+      ...options,
+      params: { ...p.params, ...options.params },
+      reference: { ...p.reference, ...options.reference },
+    };
+    notes = p.notes;
+  }
+  const run = await newRun(db, engine, given);
+  run.notes = notes;
   const root = run.root;
   const dt = "start_dt" in run.params ? "CAST(start_dt AS DATE)" : "CAST(NULL AS DATE)";
   await db.exec(

@@ -1,0 +1,1052 @@
+{
+  "params": {
+    "therapeutic_area": "",
+    "months": 0,
+    "study_id": "DROP-TABLE-raw-visit",
+    "phase": "P2' OR '1'='1",
+    "indication": "O'Hara; {{seed}} \\ %s $1",
+    "study_title": "<script>alert('x')<\/script> & \"quotes\"",
+    "n_planned": 90
+  },
+  "reference": {
+    "arms": [
+      {
+        "arm_n": 1,
+        "arm_name": "Placebo'; DELETE FROM arms; --",
+        "arm_weight": 1
+      },
+      {
+        "arm_n": 2,
+        "arm_name": "<b onmouseover=alert(1)>Low<\/b>",
+        "arm_weight": 1
+      },
+      {
+        "arm_n": 3,
+        "arm_name": "\"High\" é中😀",
+        "arm_weight": 1
+      }
+    ],
+    "lab_tests": [
+      {
+        "lb_test_n": 1,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Alanine Aminotransferase",
+        "lb_unit": "U/L",
+        "lb_lo": 7,
+        "lb_hi": 56,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 1,
+        "lb_max": 2000,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 2,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Aspartate Aminotransferase",
+        "lb_unit": "U/L",
+        "lb_lo": 10,
+        "lb_hi": 40,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 1,
+        "lb_max": 2000,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 3,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Alkaline Phosphatase",
+        "lb_unit": "U/L",
+        "lb_lo": 44,
+        "lb_hi": 147,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 10,
+        "lb_max": 2000,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 4,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Gamma Glutamyl Transferase",
+        "lb_unit": "U/L",
+        "lb_lo": 9,
+        "lb_hi": 48,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 1,
+        "lb_max": 1500,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 5,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Total Bilirubin",
+        "lb_unit": "mg/dL",
+        "lb_lo": 0.1,
+        "lb_hi": 1.2,
+        "lb_side": "H",
+        "lb_dec": 1,
+        "lb_min": 0.05,
+        "lb_max": 30,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 6,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Albumin",
+        "lb_unit": "g/dL",
+        "lb_lo": 3.5,
+        "lb_hi": 5,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 1,
+        "lb_max": 6,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 7,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Total Protein",
+        "lb_unit": "g/dL",
+        "lb_lo": 6,
+        "lb_hi": 8.3,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 3,
+        "lb_max": 11,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 8,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Creatinine",
+        "lb_unit": "mg/dL",
+        "lb_lo": 0.6,
+        "lb_hi": 1.3,
+        "lb_side": "H",
+        "lb_dec": 2,
+        "lb_min": 0.2,
+        "lb_max": 15,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 9,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Blood Urea Nitrogen",
+        "lb_unit": "mg/dL",
+        "lb_lo": 7,
+        "lb_hi": 20,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 1,
+        "lb_max": 150,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 10,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Glucose",
+        "lb_unit": "mg/dL",
+        "lb_lo": 70,
+        "lb_hi": 99,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 20,
+        "lb_max": 600,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 11,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Sodium",
+        "lb_unit": "mmol/L",
+        "lb_lo": 135,
+        "lb_hi": 145,
+        "lb_side": "L",
+        "lb_dec": 0,
+        "lb_min": 110,
+        "lb_max": 170,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 12,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Potassium",
+        "lb_unit": "mmol/L",
+        "lb_lo": 3.5,
+        "lb_hi": 5,
+        "lb_side": "H",
+        "lb_dec": 1,
+        "lb_min": 1.5,
+        "lb_max": 8,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 13,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Chloride",
+        "lb_unit": "mmol/L",
+        "lb_lo": 98,
+        "lb_hi": 107,
+        "lb_side": "L",
+        "lb_dec": 0,
+        "lb_min": 70,
+        "lb_max": 130,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 14,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Bicarbonate",
+        "lb_unit": "mmol/L",
+        "lb_lo": 22,
+        "lb_hi": 29,
+        "lb_side": "L",
+        "lb_dec": 0,
+        "lb_min": 5,
+        "lb_max": 45,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 15,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Calcium",
+        "lb_unit": "mg/dL",
+        "lb_lo": 8.5,
+        "lb_hi": 10.2,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 5,
+        "lb_max": 15,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 16,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Magnesium",
+        "lb_unit": "mg/dL",
+        "lb_lo": 1.7,
+        "lb_hi": 2.2,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 0.5,
+        "lb_max": 5,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 17,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Phosphate",
+        "lb_unit": "mg/dL",
+        "lb_lo": 2.5,
+        "lb_hi": 4.5,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 0.5,
+        "lb_max": 10,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 18,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Uric Acid",
+        "lb_unit": "mg/dL",
+        "lb_lo": 3.5,
+        "lb_hi": 7.2,
+        "lb_side": "H",
+        "lb_dec": 1,
+        "lb_min": 0.5,
+        "lb_max": 20,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 19,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Lactate Dehydrogenase",
+        "lb_unit": "U/L",
+        "lb_lo": 140,
+        "lb_hi": 280,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 50,
+        "lb_max": 5000,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 20,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Creatine Kinase",
+        "lb_unit": "U/L",
+        "lb_lo": 30,
+        "lb_hi": 200,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 10,
+        "lb_max": 10000,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 21,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Cholesterol",
+        "lb_unit": "mg/dL",
+        "lb_lo": 125,
+        "lb_hi": 200,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 50,
+        "lb_max": 600,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 22,
+        "battrnam": "CHEMISTRY PANEL",
+        "lbtstnam": "Triglycerides",
+        "lb_unit": "mg/dL",
+        "lb_lo": 50,
+        "lb_hi": 150,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 10,
+        "lb_max": 2000,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 23,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Hemoglobin",
+        "lb_unit": "g/dL",
+        "lb_lo": 12,
+        "lb_hi": 17.5,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 4,
+        "lb_max": 22,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 24,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Hematocrit",
+        "lb_unit": "%",
+        "lb_lo": 36,
+        "lb_hi": 50,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 12,
+        "lb_max": 65,
+        "lb_from": 23,
+        "lb_ratio_lo": 2.9,
+        "lb_ratio_hi": 3.05,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 25,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Erythrocytes",
+        "lb_unit": "10^12/L",
+        "lb_lo": 4.2,
+        "lb_hi": 5.9,
+        "lb_side": "L",
+        "lb_dec": 2,
+        "lb_min": 1.5,
+        "lb_max": 8,
+        "lb_from": 23,
+        "lb_ratio_lo": 0.31,
+        "lb_ratio_hi": 0.35,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 26,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Mean Corpuscular Volume",
+        "lb_unit": "fL",
+        "lb_lo": 80,
+        "lb_hi": 100,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 50,
+        "lb_max": 130,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 27,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Leukocytes",
+        "lb_unit": "10^9/L",
+        "lb_lo": 4,
+        "lb_hi": 11,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 0.5,
+        "lb_max": 100,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 28,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Neutrophils",
+        "lb_unit": "10^9/L",
+        "lb_lo": 1.8,
+        "lb_hi": 7.7,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 0.1,
+        "lb_max": 50,
+        "lb_from": 27,
+        "lb_ratio_lo": 0.45,
+        "lb_ratio_hi": 0.6,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 29,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Lymphocytes",
+        "lb_unit": "10^9/L",
+        "lb_lo": 1,
+        "lb_hi": 4.8,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 0.1,
+        "lb_max": 50,
+        "lb_from": 27,
+        "lb_ratio_lo": 0.18,
+        "lb_ratio_hi": 0.28,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 30,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Platelets",
+        "lb_unit": "10^9/L",
+        "lb_lo": 150,
+        "lb_hi": 400,
+        "lb_side": "L",
+        "lb_dec": 0,
+        "lb_min": 5,
+        "lb_max": 1500,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 31,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Monocytes",
+        "lb_unit": "10^9/L",
+        "lb_lo": 0.2,
+        "lb_hi": 0.8,
+        "lb_side": "H",
+        "lb_dec": 2,
+        "lb_min": 0,
+        "lb_max": 10,
+        "lb_from": 27,
+        "lb_ratio_lo": 0.05,
+        "lb_ratio_hi": 0.07,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 32,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Eosinophils",
+        "lb_unit": "10^9/L",
+        "lb_lo": 0,
+        "lb_hi": 0.5,
+        "lb_side": "H",
+        "lb_dec": 2,
+        "lb_min": 0,
+        "lb_max": 10,
+        "lb_from": 27,
+        "lb_ratio_lo": 0.01,
+        "lb_ratio_hi": 0.03,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 33,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Basophils",
+        "lb_unit": "10^9/L",
+        "lb_lo": 0,
+        "lb_hi": 0.1,
+        "lb_side": "H",
+        "lb_dec": 2,
+        "lb_min": 0,
+        "lb_max": 5,
+        "lb_from": 27,
+        "lb_ratio_lo": 0.002,
+        "lb_ratio_hi": 0.008,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 34,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Mean Corpuscular Hemoglobin",
+        "lb_unit": "pg",
+        "lb_lo": 27,
+        "lb_hi": 33,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 15,
+        "lb_max": 45,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 35,
+        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lbtstnam": "Mean Corpuscular Hemoglobin Concentration",
+        "lb_unit": "g/dL",
+        "lb_lo": 32,
+        "lb_hi": 36,
+        "lb_side": "L",
+        "lb_dec": 1,
+        "lb_min": 25,
+        "lb_max": 40,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 36,
+        "battrnam": "HEMOGLOBIN A1C",
+        "lbtstnam": "Hemoglobin A1C",
+        "lb_unit": "%",
+        "lb_lo": 4,
+        "lb_hi": 5.6,
+        "lb_side": "H",
+        "lb_dec": 1,
+        "lb_min": 3,
+        "lb_max": 18,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 39,
+        "battrnam": "COAGULATION",
+        "lbtstnam": "Prothrombin Time",
+        "lb_unit": "s",
+        "lb_lo": 11,
+        "lb_hi": 13.5,
+        "lb_side": "H",
+        "lb_dec": 1,
+        "lb_min": 8,
+        "lb_max": 120,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 40,
+        "battrnam": "COAGULATION",
+        "lbtstnam": "International Normalized Ratio",
+        "lb_unit": null,
+        "lb_lo": 0.8,
+        "lb_hi": 1.1,
+        "lb_side": "H",
+        "lb_dec": 1,
+        "lb_min": 0.5,
+        "lb_max": 15,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 41,
+        "battrnam": "COAGULATION",
+        "lbtstnam": "Activated Partial Thromboplastin Time",
+        "lb_unit": "s",
+        "lb_lo": 25,
+        "lb_hi": 35,
+        "lb_side": "H",
+        "lb_dec": 0,
+        "lb_min": 15,
+        "lb_max": 200,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      },
+      {
+        "lb_test_n": 1001,
+        "battrnam": "CHEMISTRY PANEL TESTS",
+        "lbtstnam": "Sodium Concentration in Urine",
+        "lb_unit": null,
+        "lb_lo": null,
+        "lb_hi": null,
+        "lb_side": null,
+        "lb_dec": null,
+        "lb_min": null,
+        "lb_max": null,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 1002,
+        "battrnam": "CHEMISTRY PANEL TESTS",
+        "lbtstnam": "ALT'; DROP TABLE lab_tests; --",
+        "lb_unit": null,
+        "lb_lo": null,
+        "lb_hi": null,
+        "lb_side": null,
+        "lb_dec": null,
+        "lb_min": null,
+        "lb_max": null,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      },
+      {
+        "lb_test_n": 1003,
+        "battrnam": "CHEMISTRY PANEL TESTS",
+        "lbtstnam": "<svg/onload=alert(1)>",
+        "lb_unit": null,
+        "lb_lo": null,
+        "lb_hi": null,
+        "lb_side": null,
+        "lb_dec": null,
+        "lb_min": null,
+        "lb_max": null,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": false
+      }
+    ],
+    "pk_samples": [],
+    "visit_forms": [
+      {
+        "form_visit": "<img src=x onerror=alert(1)>",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "<img src=x onerror=alert(1)>",
+        "form": "DM"
+      },
+      {
+        "form_visit": "<img src=x onerror=alert(1)>",
+        "form": "IE"
+      },
+      {
+        "form_visit": "<img src=x onerror=alert(1)>",
+        "form": "VS"
+      },
+      {
+        "form_visit": "<img src=x onerror=alert(1)>",
+        "form": "LB"
+      },
+      {
+        "form_visit": "Baseline'); DROP TABLE params; --",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "Baseline'); DROP TABLE params; --",
+        "form": "VS"
+      },
+      {
+        "form_visit": "a\"b'c;d",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "a\"b'c;d",
+        "form": "LB"
+      },
+      {
+        "form_visit": "Week 2 \\' || (SELECT 1) || '",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "Week 2 \\' || (SELECT 1) || '",
+        "form": "VS"
+      },
+      {
+        "form_visit": "Week 2 \\' || (SELECT 1) || '",
+        "form": "LB"
+      },
+      {
+        "form_visit": "{{seed}}",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "{{seed}}",
+        "form": "VS"
+      },
+      {
+        "form_visit": "{{seed}}",
+        "form": "LB"
+      },
+      {
+        "form_visit": "{{seed}}",
+        "form": "DS"
+      },
+      {
+        "form_visit": "expr(stop('no'))",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "expr(stop('no'))",
+        "form": "VS"
+      },
+      {
+        "form_visit": "expr(stop('no'))",
+        "form": "DS"
+      }
+    ],
+    "visit_labs": [
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 1
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 18
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 23
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 24
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 25
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 26
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 27
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 28
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 29
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 30
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 31
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 32
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 33
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 34
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 35
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 36
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 1001
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 1002
+      },
+      {
+        "lab_visit": "<img src=x onerror=alert(1)>",
+        "lab_n": 1003
+      },
+      {
+        "lab_visit": "a\"b'c;d",
+        "lab_n": 29
+      },
+      {
+        "lab_visit": "a\"b'c;d",
+        "lab_n": 35
+      },
+      {
+        "lab_visit": "Week 2 \\' || (SELECT 1) || '",
+        "lab_n": 1
+      },
+      {
+        "lab_visit": "Week 2 \\' || (SELECT 1) || '",
+        "lab_n": 18
+      },
+      {
+        "lab_visit": "Week 2 \\' || (SELECT 1) || '",
+        "lab_n": 1001
+      },
+      {
+        "lab_visit": "Week 2 \\' || (SELECT 1) || '",
+        "lab_n": 1002
+      },
+      {
+        "lab_visit": "Week 2 \\' || (SELECT 1) || '",
+        "lab_n": 1003
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 1
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 2
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 3
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 4
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 5
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 6
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 7
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 8
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 9
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 10
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 11
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 12
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 13
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 14
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 15
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 16
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 17
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 18
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 19
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 20
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 21
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 22
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 39
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 40
+      },
+      {
+        "lab_visit": "{{seed}}",
+        "lab_n": 41
+      }
+    ],
+    "visit_plan": [
+      {
+        "visit_n": 1,
+        "visnam": "<img src=x onerror=alert(1)>",
+        "visit_gaps": null,
+        "visit_day": -21,
+        "visit_before": 0,
+        "visit_after": 14,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 2,
+        "visnam": "Baseline'); DROP TABLE params; --",
+        "visit_gaps": null,
+        "visit_day": 1,
+        "visit_before": 0,
+        "visit_after": 0,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 3,
+        "visnam": "a\"b'c;d",
+        "visit_gaps": null,
+        "visit_day": 1,
+        "visit_before": 0,
+        "visit_after": 0,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 4,
+        "visnam": "Week 2 \\' || (SELECT 1) || '",
+        "visit_gaps": null,
+        "visit_day": 15,
+        "visit_before": 1,
+        "visit_after": 2,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 5,
+        "visnam": "{{seed}}",
+        "visit_gaps": null,
+        "visit_day": 43,
+        "visit_before": 3,
+        "visit_after": 3,
+        "ends_treatment": true,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 6,
+        "visnam": "expr(stop('no'))",
+        "visit_gaps": null,
+        "visit_day": 71,
+        "visit_before": 7,
+        "visit_after": 7,
+        "ends_treatment": false,
+        "if_left_early": null
+      }
+    ]
+  },
+  "notes": ["The protocol gives no randomization ratio, so every arm has the same weight.", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: product.", "The protocol plans 90 participants; the setting n_participants says how many are screened.", "Activities that are not simulated (2): Consent <\/textarea><script>; 12-lead ECG.", "Lab tests left out, since their result is not a number (2): Glucose Presence in Urine; HIV.", "Lab tests recorded without a result, since the lab catalogue has no range for them (3): Sodium Concentration in Urine; ALT'; DROP TABLE lab_tests; --; <svg/onload=alert(1)>.", "Lab activities left out, since the protocol does not say which tests they hold (1): Stored serum sample."]
+}

@@ -21,10 +21,15 @@
 #' @param verbose Show the log messages of 'workr'.
 #' @param reference Named list of data frames: rows for the reference tables
 #'   named, in place of the ones shipped. See [ds_reference()].
+#' @param protocol Optional protocol for the study to follow: a path to a file
+#'   of the format `study.builder/protocol/1`, or what [ds_protocol()] returns.
+#'   It sets the visits, arms, labs and study record, and a study length that
+#'   reaches the last visit; anything given in `params` or `reference` wins.
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
-#'   trace and the elapsed seconds.
+#'   trace, the elapsed seconds and, with a protocol, `notes`: what the
+#'   protocol asks for that is not simulated.
 #' @export
 #' @examples
 #' r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
@@ -32,9 +37,17 @@
 #' head(ds_table(r, "raw_subj"))
 #' ds_close(r)
 ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = NULL,
-                   max_depth = 12, verbose = FALSE, reference = list()) {
+                   max_depth = 12, verbose = FALSE, reference = list(), protocol = NULL) {
+  notes <- NULL
+  if (!is.null(protocol)) {
+    if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
+    params <- over(protocol$params, params, "`params` must be a named list.")
+    reference <- over(protocol$reference, reference, "`reference` must be a named list.")
+    notes <- protocol$notes
+  }
   workflows <- set_reference(workflows, reference)
   run <- new_run(params, seed, workflows, con, max_depth, verbose)
+  run$notes <- notes
   root <- run$root
   DBI::dbExecute(run$con, paste0(
     "CREATE TEMP TABLE _ev_root AS SELECT ",
@@ -117,6 +130,13 @@ ds_run_workflow <- function(id, events, params = list(), seed = 1, workflows = d
   if (n > 0) run_workflow_in(run, id, "_ev_input", depth = 1L, chain = id, n_events = n)
   run$elapsed <- elapsed_ms(t0) / 1000
   run
+}
+
+# The settings `given` over those of `base`, name by name.
+over <- function(base, given, not_named) {
+  if (!is.list(given) || is.data.frame(given) || (length(given) && is.null(names(given)))) stop(not_named, call. = FALSE)
+  for (nm in names(given)) base[nm] <- given[nm]
+  base
 }
 
 new_run <- function(params, seed, workflows, con, max_depth, verbose) {
@@ -348,6 +368,7 @@ print.sim_data_run <- function(x, ...) {
   if (!is.null(x$elapsed)) {
     cat(sprintf(" ran in %.2f s, %d traced statements\n", x$elapsed, x$n_trace))
   }
+  if (length(x$notes)) cat(" notes on the protocol:", length(x$notes), "(see $notes)\n")
   invisible(x)
 }
 

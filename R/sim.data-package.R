@@ -10,7 +10,9 @@
 #' Main entry points:
 #' * [ds_run()] runs the simulation and returns a `sim_data_run`.
 #' * [ds_snapshot()] and [ds_snapshots()] return the raw tables as of a date.
-#' * [ds_params()] lists the study parameters and their defaults.
+#' * [ds_params()] lists the study parameters and their defaults;
+#'   [ds_reference()] the reference tables you can replace.
+#' * [ds_protocol()] reads a protocol into the settings of a study.
 #' * [ds_workflows()] loads and validates the workflow files.
 #' * [ds_graph()] and [ds_graph_json()] describe the workflows for a design
 #'   page.

@@ -7,10 +7,12 @@ package.
 
 ## What it compares
 
-For six study cases (the default study with seed 1, and five others with other
+For each study case (the default study with seed 1, five others with other
 seeds, a string seed, a study id with quotes, and other parameters, including one
 with no adverse events, one that sets every parameter the others leave at its
-default and one at the limits of many parameters), it runs the study in both engines and compares:
+default and one at the limits of many parameters, a few text seeds made to break
+SQL, and studies with their own arms, visits, labs or protocol, some with names
+made to break SQL or a page), it runs the study in both engines and compares:
 
 - every declared table, every reference table, `params` and `event_log`, with all
   their columns, and the names and types of those columns;
@@ -22,8 +24,9 @@ default and one at the limits of many parameters), it runs the study in both eng
 It also runs the small workflow set in `fixture/` (not a study): a Call skipped by a
 false `when`, one skipped by a NULL `when`, a Sql statement run or skipped by `when`,
 and the error paths (a NULL key behind a `where` that reads the event id, a duplicate
-key, a chain that passes `max_depth`), plus parameter and seed values each engine
-must accept or reject alike, one of them just outside each declared limit. A case that stops with an error must stop in both
+key, a chain that passes `max_depth`), plus parameter values, seeds and reference rows
+each engine must accept or reject alike, one of them just outside each declared
+limit. A case that stops with an error must stop in both
 engines with the same message, and the cases meant to stop must stop.
 
 Tables are compared by row count and by a digest that both engines compute with the
@@ -61,6 +64,9 @@ Rscript tools/build-site-data.R
 # compare
 node tools/parity/parity.mjs
 ```
+
+To add your own protocol files, name them:
+`node tools/parity/parity.mjs my-study.protocol.json`.
 
 The fixture's engine data is built on the fly by `fixture-engine.R` with the same
 code (`tools/engine-json.R`) that writes `site/data/engine.json`.
