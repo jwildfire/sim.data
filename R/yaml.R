@@ -26,6 +26,7 @@ yaml_refused <- c(
   name = "a name that is a list or a mapping; write a name as one text.",
   null = "a name that is null or ~; write another name, or put it in quotes.",
   zero = "a whole number that starts with a zero, such as 012; put it in quotes, or write it without the zero.",
+  after = "a text or a list right after a closing ] or }; put a comma between the two.",
   question = "a ? in front of a name or a text; write it as name: value, or put the text in quotes.",
   percent = "a % at its start; take the line out.",
   document = "the start of a second document; keep one document in a file."
@@ -223,6 +224,9 @@ scan_yaml <- function(b) {
       i <- i + 1L
       next
     }
+
+    # The yaml package has only R's own words for some of these.
+    if (flow > 0L && named == "name") return(found("after"))
 
     if (flow == 0L && (c == 124L || c == 62L)) { # | >
       # A block text: its lines are those indented more than what holds it.

@@ -22,6 +22,7 @@ name <- "a name that is a list or a mapping; write a name as one text."
 question <- "a ? in front of a name or a text; write it as name: value, or put the text in quotes."
 null <- "a name that is null or ~; write another name, or put it in quotes."
 zero <- "a whole number that starts with a zero, such as 012; put it in quotes, or write it without the zero."
+after <- "a text or a list right after a closing ] or }; put a comma between the two."
 percent <- "a % at its start; take the line out."
 document <- "the start of a second document; keep one document in a file."
 # Each of `texts` is refused with that sentence. It names the last line, or `line`.
@@ -100,6 +101,12 @@ test_that("a name that is null is refused wherever a name can stand", {
   expect_identical(names(read_yaml("\"null\": 1", "'~': 2", "nullx: 3", "~x: 4", "\"\": 5", "a: {'~': 1}")), c("null", "~", "nullx", "~x", "", "a"))
   expect_identical(read_yaml("a: [~, null]", "b:", "  - ~", "  - c: null # d", "e: {f: ~}", "g: ~"),
     list(a = list(NULL, NULL), b = list(NULL, list(c = NULL)), e = list(f = NULL), g = NULL))
+})
+
+test_that("a text or a list right after a closing bracket, inside another, is refused", {
+  expect_refused(c("a: [{}b: 1]", "a: [[]b: 1]", "a: [{} b: 1]", "a: [{}'b': 1]", "a: [[1] [2]]", "a: {b: {}c: 1}", "a: [{},\n [] # c\n  b]", "[{}1]"), after)
+  expect_identical(read_yaml("a: [{}, [], b]", "c: {d: [1], e: {}}", "f: [[1] # g", "  , 2]", "h: '[{}b: 1]'", "i: x [] b"),
+    list(a = list(stats::setNames(list(), character()), list(), "b"), c = list(d = list(1), e = stats::setNames(list(), character())), f = list(list(1), 2), h = "[{}b: 1]", i = "x [] b"))
 })
 
 test_that("a line of % and a second document are refused", {
