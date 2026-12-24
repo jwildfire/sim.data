@@ -322,7 +322,7 @@ const CASES = [
   { name: "fixture-max-depth", fixture: true, seed: 3, params: { mode: 3 }, max_depth: 6, error: true },
   // Parameter and seed values: both engines accept or reject each alike.
   ...[
-    [{ n_kids: "60" }, true], [{ n_kids: "" }, true], [{ n_kids: true }, true], [{ n_kids: [2] }, true],
+    [{ n_kids: "60" }, true], [{ n_kids: "" }, true], [{ n_kids: true }, true], [{ n_kids: [2] }, true], [{ n_kids: [] }, true], [{ prob: [1, 2] }, true], [{ label: {} }, true], [{ label: { a: 1 } }, true],
     [{ n_kids: 2.5 }, true], [{ n_kids: 3000000000 }, true], [{ prob: "0.5" }, true],
     [{ start_dt: "2024-02-30" }, true], [{ start_dt: "2024/01/05" }, true], [{ start_dt: "2024-1-5" }, true],
     [{ start_dt: 20240105 }, true], [{ label: 5 }, true], [{ label: "ok" }, false], [{ nope: 1 }, true],

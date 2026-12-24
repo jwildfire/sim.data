@@ -178,6 +178,8 @@ test_that("a study file runs no code and is read within limits", {
   expect_error(ds_config(f), "holds a NUL character")
   f <- study_file("protocol: {phase: \"a\\0b\"}")
   expect_error(ds_config(f), "holds a character that cannot be stored")
+  expect_error(ds_config(study_file("protocol: {phase: \"a\u2028b\"}")), "holds a rare line break")
+  expect_identical(ds_config(study_file("protocol: {phase: \"a\\u2028b\"}"))$params$phase, "a\u2028b")
   f <- study_file()
   writeBin(c(readBin(f, "raw", 1e4), charToRaw("study: "), as.raw(0xff)), f)
   expect_error(ds_config(f), "is not UTF-8 text")

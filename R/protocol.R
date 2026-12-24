@@ -340,6 +340,12 @@ read_document <- function(path, what, as_written = FALSE) {
   open <- charToRaw(gsub("(?s)\"(?:[^\"\\\\]++|\\\\.)*+\"", "", text, perl = TRUE))
   step <- (open == as.raw(0x5b) | open == as.raw(0x7b)) - (open == as.raw(0x5d) | open == as.raw(0x7d))
   if (max(0L, cumsum(step)) > max_depth_read || (is_yaml && grepl("([-?][ \t]+){100}", text))) too_deep(paste(what, "file"))
+  # Line breaks in YAML 1.1 and not in 1.2, so readers disagree on where a text ends.
+  if (is_yaml && grepl("[\u0085\u2028\u2029]", text)) {
+    stop(unread, "it holds a rare line break (U+0085, U+2028 or U+2029). Write it as an escape in a quoted text, such as \"\\u2028\".",
+      call. = FALSE
+    )
+  }
   # YAML may escape a NUL too, and its reader would cut the text there. The
   # same letters without quotes are refused with it.
   if (is_yaml && grepl("(?<!\\\\)(\\\\\\\\)*\\\\(0|x00|u0000|U00000000)", text, perl = TRUE)) {

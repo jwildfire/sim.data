@@ -110,7 +110,8 @@ export function resolveParams(params, declared, sums = []) {
   for (const [nm, d] of Object.entries(declared)) {
     const type = d.type || "string";
     let v = Object.hasOwn(params, nm) ? params[nm] : d.default;
-    if (v === null || v === undefined || (typeof v === "number" && Number.isNaN(v))) {
+    const none = v === null || v === undefined || (typeof v === "number" && Number.isNaN(v));
+    if (none || (typeof v === "object" && !(v instanceof Date) && Object.keys(v).length !== 1)) {
       throw new Error("Parameter " + nm + " must be one value.");
     }
     if (type === "integer") {
