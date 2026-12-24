@@ -101,10 +101,13 @@ reference_rows <- function(given, ref) {
       stop(where, " needs the column ", c$name, ".", call. = FALSE)
     }
   }
+  number <- vapply(ref$columns, function(c) isTRUE(c$number_rows) && !c$name %in% have, TRUE)
   lapply(seq_along(given), function(i) {
-    lapply(ref$columns, function(c) {
-      if (isTRUE(c$number_rows) && !c$name %in% have) return(as.character(i))
-      reference_value(given[[i]][[c$name]], c, paste0(where, ", row ", i, ": "))
+    r <- given[[i]]
+    lapply(seq_along(cols), function(k) {
+      if (number[[k]]) return(as.character(i))
+      v <- r[[cols[[k]]]]
+      if (!is.null(v)) reference_value(v, ref$columns[[k]], paste0(where, ", row ", i, ": "))
     })
   })
 }

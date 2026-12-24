@@ -60,12 +60,11 @@ const lower = (x) => x.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const upper = (x) => x.replace(/[a-z]/g, (c) => c.toUpperCase());
 // R: sort_c(). By code point, where < compares by UTF-16 unit.
 export function byCodePoint(a, b) {
-  const x = [...a];
-  const y = [...b];
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    if (x[i] !== y[i]) return x[i].codePointAt(0) - y[i].codePointAt(0);
+  const most = Math.min(a.length, b.length);
+  for (let i = 0; i < most; i++) {
+    if (a.charCodeAt(i) !== b.charCodeAt(i)) return a.codePointAt(i) - b.codePointAt(i);
   }
-  return x.length - y.length;
+  return a.length - b.length;
 }
 function twice(list) {
   const seen = new Set();
@@ -73,33 +72,44 @@ function twice(list) {
 }
 const byNumber = (a, b) => a - b;
 
+// How many characters a text has, as R counts them: a pair of UTF-16 units as one.
+const lengthOf = (x) => (/[\ud800-\udfff]/.test(x) ? [...x].length : x.length);
+
 // R: check_document(). Whether a parsed document can be worked with: not
-// nested too deeply, not more than a million values (a few lines of YAML can
-// stand for more than memory holds), and no text that cannot be stored, or is
-// longer than `texts`. Goes level by level, so its own work has the same limits.
+// nested too deeply, not more than a million values or ten million characters,
+// and no text that is longer than `texts` or cannot be stored. An object the
+// caller has parsed may hold one list or text in many places (a few lines of
+// YAML with aliases make one that stands for more than memory holds), so it
+// counts at each; each different text is looked at once. Goes level by level,
+// so its own work has the same limits.
 const MAX_DEPTH = 100;
 export function checkDocument(document, what, texts = Infinity) {
   let level = [document];
   let count = 0;
+  let characters = 0;
   for (let depth = 0; depth <= MAX_DEPTH + 1; depth++) {
     const lists = level.filter((x) => typeof x === "object" && x !== null);
+    // Counted before anything is made of them: one list may stand here many times.
+    for (const x of lists) count += Array.isArray(x) ? x.length : Object.keys(x).length;
+    if (count > 1e6) throw new Error("The " + what + " holds more than 1,000,000 values.");
     const words = level.filter((x) => typeof x === "string");
     for (const x of lists) if (!Array.isArray(x)) for (const key of Object.keys(x)) words.push(key);
-    if (!words.every(storable)) throw new Error("The " + what + " holds a character that cannot be stored.");
-    if (words.some((x) => x.length > texts && [...x].length > texts)) {
-      throw new Error("The " + what + " holds a text of more than " + texts.toLocaleString("en-US") + " characters.");
+    const size = new Map();
+    for (const x of words) if (!size.has(x)) size.set(x, lengthOf(x));
+    for (const n of size.values()) {
+      if (n > texts) throw new Error("The " + what + " holds a text of more than " + texts.toLocaleString("en-US") + " characters.");
     }
+    for (const x of words) characters += size.get(x);
+    if (characters > 1e7) {
+      throw new Error("The " + what + " holds more than 10,000,000 characters, counting each text wherever it stands.");
+    }
+    for (const x of size.keys()) if (!storable(x)) throw new Error("The " + what + " holds a character that cannot be stored.");
     if (lists.some((x) => !Array.isArray(x) && !isRecord(x) && !(x instanceof Date))) {
       throw new Error("The " + what + " holds something that is not text, a number, true or false, a list, or names and values, such as a Map or a Set.");
     }
     if (!lists.length) return;
     level = [];
-    for (const x of lists) {
-      const values = Object.values(x);
-      count += values.length;
-      if (count > 1e6) throw new Error("The " + what + " holds more than 1,000,000 values.");
-      for (const value of values) level.push(value);
-    }
+    for (const x of lists) for (const value of Object.values(x)) level.push(value);
   }
   throw new Error("The " + what + " is nested too deeply to read: at most " + MAX_DEPTH + " levels.");
 }
@@ -178,10 +188,10 @@ export function readProtocol(protocol, engine) {
   if (sameId !== undefined) throw new Error("The protocol has more than one visit with the id " + brief(sameId) + ".");
 
   // The last visit of a treatment epoch ends treatment.
-  const treats = itemsOf(own(own(protocol, "design"), "epochs"), "The protocol's list of epochs")
+  const treats = new Set(itemsOf(own(own(protocol, "design"), "epochs"), "The protocol's list of epochs")
     .filter((e) => ["treatment", "treatment epoch"].includes(lower(text(e, "type"))))
-    .map((e) => text(e, "name"));
-  let ends = visits.findLastIndex((v) => treats.includes(v.epoch) && v.day > 0);
+    .map((e) => text(e, "name")));
+  let ends = visits.findLastIndex((v) => treats.has(v.epoch) && v.day > 0);
   if (ends < 0) {
     ends = visits.length - 1;
     notes.push("The protocol does not say which visits are treatment, so treatment ends at the last visit.");
@@ -350,6 +360,7 @@ function labReader(engine) {
   const known = new Map(catalog.flatMap((row, i) => row.lab_names.split("|").map((n) => [n, i])));
   const used = new Set();
   const extra = new Map();
+  const extraNames = [];
   const yesNo = new Set();
   const noTests = new Set();
 
@@ -372,7 +383,10 @@ function labReader(engine) {
     const i = lookUp(test, ["test", "yes_no"]);
     if (i < 0 && !/(^| )presence( |$)/.test(plain(test))) {
       // Not in the catalog: a test of its own with no range.
-      if (!extra.has(test)) extra.set(test, { n: 1001 + extra.size, battery: panel });
+      if (!extra.has(test)) {
+        extra.set(test, { n: 1001 + extra.size, battery: panel });
+        extraNames.push(test);
+      }
       return [extra.get(test).n];
     }
     if (i < 0 || catalog[i].cat_kind === "yes_no") {
@@ -384,7 +398,8 @@ function labReader(engine) {
   };
   const read = new Map();
   const testsOf = (activity) => {
-    if (!read.has(activity)) read.set(activity, readTests(activity));
+    // Each test once: an activity may list one a thousand times, at every visit.
+    if (!read.has(activity)) read.set(activity, [...new Set(readTests(activity))]);
     return read.get(activity);
   };
   const readTests = (activity) => {
@@ -425,6 +440,6 @@ function labReader(engine) {
     }
     return { labTests, yesNo, noRange: extra.keys(), noTests };
   };
-  const nameOf = (n) => catalog.find((r) => r.cat_n === n)?.lab_name ?? [...extra.keys()][n - 1001];
+  const nameOf = (n) => catalog.find((r) => r.cat_n === n)?.lab_name ?? extraNames[n - 1001];
   return { testsOf, nameOf, tables };
 }

@@ -120,7 +120,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
       stop(if (nzchar(name)) paste("The activity", brief(name)) else "An activity of the protocol", " has no id.", call. = FALSE)
     }
     if (!nzchar(name)) name <- id
-    collects <- Filter(nzchar, vapply(items_of(field(a, "collects"), paste("What the activity", brief(name), "collects")), clean_text, ""))
+    collects <- Filter(nzchar, clean_texts(items_of(field(a, "collects"), paste("What the activity", brief(name), "collects"))))
     # A domain of null says that it is not simulated; one left out is worked out.
     domain <- if ("domain" %in% names(a)) protocol_text(a, "domain") else domain_of(c(name, collects))
     list(id = id, name = name, domain = domain, collects = collects)
@@ -133,7 +133,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   # The places of each visit's activities in the list of activities.
   row <- match(id, names(schedule))
   here <- lapply(seq_along(visits), function(i) {
-    ids <- vapply(items_of(if (!is.na(row[[i]])) schedule[[row[[i]]]], paste("The schedule of the visit", brief(name[[i]]))), clean_text, "")
+    ids <- clean_texts(items_of(if (!is.na(row[[i]])) schedule[[row[[i]]]], paste("The schedule of the visit", brief(name[[i]]))))
     k <- match(ids, act_id)
     if (anyNA(k)) {
       stop("The schedule of the visit ", brief(name[[i]]), " names the activity ", brief(ids[is.na(k)][[1]]),
@@ -246,7 +246,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   # What the file says of itself, such as what a study design held that a
   # protocol file has no place for: its own words, marked as such.
   own <- p[["notes"]]
-  own <- vapply(if (is.character(own) && length(own) == 1L) list(own) else items("notes"), clean_text, "")
+  own <- clean_texts(if (is.character(own) && length(own) == 1L) list(own) else items("notes"))
   own <- unique(own[nzchar(own)])
   if (length(own)) notes <- c(notes, paste0("The protocol file's own words: \"", brief(own, 1000L), "\""))
 
@@ -333,13 +333,14 @@ read_protocol_file <- function(protocol) {
 }
 
 # A file as a list: YAML by its name, or JSON. `what` is the protocol or the
-# study, for messages, which name no path. The file may be anyone's: it runs
-# no code, and has a limit on its size and depth, so that reading one takes
-# seconds at the most, whatever is in it. JSON is read as JavaScript
-# reads it, and YAML by the rules of YAML 1.2, as JavaScript's readers do, so
-# that a file gives the same study in both engines. With `as_written`, a
-# number, a date or a word such as true comes as it stands in a YAML file, for
-# config_yaml() to write back.
+# study, for messages, which name no path. The file may be anyone's. It runs
+# no code. Its size, its depth and how many values it holds have limits, which
+# hold down the time that jsonlite and yaml take; what is done here goes over
+# the bytes a set number of times. JSON is read as JavaScript reads it, and
+# YAML by the rules of YAML 1.2, as JavaScript's readers do, so that a file
+# gives the same study in both engines. With `as_written`, a number, a date or
+# a word such as true comes as it stands in a YAML file, for config_yaml() to
+# write back; values_of() gives what it stands for.
 read_document <- function(path, what, as_written = FALSE) {
   unread <- paste0("The ", what, " file could not be read: ")
   is_yaml <- if (what == "study") !is_json_name(path) else grepl("\\.ya?ml$", path, ignore.case = TRUE)
@@ -349,160 +350,101 @@ read_document <- function(path, what, as_written = FALSE) {
   if (file.size(path) > most_json) stop("The ", what, " file is larger than 10 MB.", call. = FALSE)
   bytes <- readBin(path, "raw", file.size(path))
   if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
-  text <- rawToChar(bytes)
-  if (!validUTF8(text)) stop(unread, "it is not UTF-8 text.", call. = FALSE)
-  Encoding(text) <- "UTF-8"
-  text <- sub("^\ufeff", "", text)
-  # Counted first: the readers themselves are slow, or fail, on a deep file. A
-  # quoted text ends at its quote, or with the file.
-  open <- charToRaw(gsub("(?s)\"(?:[^\"\\\\]++|\\\\.?+)*+(?:\"|\\z)", "", text, perl = TRUE))
-  step <- (open == as.raw(0x5b) | open == as.raw(0x7b)) - (open == as.raw(0x5d) | open == as.raw(0x7d))
-  if (max(0L, cumsum(step)) > max_depth_read) too_deep(paste(what, "file"))
-  fail <- function(e) stop(unread, brief(trimws(conditionMessage(e)), 1000L), call. = FALSE)
-  if (!is_yaml) return(tryCatch(last_of_each_name(jsonlite::parse_json(mark_unstorable(text))), error = fail))
-  check_yaml(text, bytes, what, unread)
-  code <- FALSE
-  handlers <- yaml_words(as_written)
-  # 1e3 and 0o17 are numbers in YAML 1.2, but the yaml package gives them as
-  # texts, as it gives "1e3". One that has quotes somewhere in the file is a
-  # text. Those are looked for once: a file may hold many such numbers.
-  odd_number <- "([-+]?(?:\\.[0-9]+|[0-9]+(?:\\.[0-9]*)?)[eE][-+]?[0-9]+|0o[0-7]+)"
-  quoted <- regmatches(text, gregexpr(paste0("(?<=\")", odd_number, "(?=\")|(?<=')", odd_number, "(?=')"), text, perl = TRUE))[[1]]
-  quoted <- list2env(stats::setNames(rep(list(TRUE), length(quoted)), quoted), envir = new.env(parent = emptyenv()))
-  odd_number <- paste0("^", odd_number, "$")
-  handlers$str <- function(x) {
-    if (!grepl(odd_number, x, perl = TRUE) || !is.null(quoted[[x]])) return(x)
-    if (as_written) structure(x, class = "written") else if (startsWith(x, "0o")) strtoi(substring(x, 3), 8L) else as.numeric(x)
+  if (!validUTF8(rawToChar(bytes))) stop(unread, "it is not UTF-8 text.", call. = FALSE)
+  # A mark some editors put in front of UTF-8 text.
+  if (identical(utils::head(bytes, 3L), as.raw(c(0xef, 0xbb, 0xbf)))) bytes <- bytes[-(1:3)]
+  fail <- function(e) stop(unread, brief(trim_ends(conditionMessage(e)), 1000L), call. = FALSE)
+  if (!is_yaml) {
+    size <- json_size(bytes)
+    if (size$depth > max_depth_read) too_deep(paste(what, "file"))
+    if (size$values > most_values) too_many(paste(what, "file"))
+    return(tryCatch(last_of_each_name(jsonlite::parse_json(as_utf8(mark_unstorable(bytes)))), error = fail))
   }
-  handlers$expr <- function(x) {
-    code <<- TRUE
-    x
-  }
-  x <- tryCatch(yaml::yaml.load(text, eval.expr = FALSE, handlers = handlers), error = fail, warning = fail)
-  if (code) stop("The ", what, " file holds R code (a !expr tag), which is not run. Write the value itself.", call. = FALSE)
-  x
+  text <- checked_yaml(bytes, what, unread)
+  tryCatch(yaml::yaml.load(text, eval.expr = FALSE, handlers = yaml_words(as_written)), error = fail, warning = fail)
 }
 
-most_yaml <- 1e6
 most_json <- 1e7
+most_values <- 1e6
+most_characters <- 1e7
 is_json_name <- function(path) grepl("\\.json$", path, ignore.case = TRUE)
-
-# What makes a YAML file one that is not read, found before the yaml package
-# sees it: what it would read otherwise than a reader of YAML 1.2, and what it
-# would take minutes over.
-check_yaml <- function(text, bytes, what, unread) {
-  has <- function(pattern) grepl(pattern, text, perl = TRUE)
-  if (has("(?:[-?][ \t]++){100}")) too_deep(paste(what, "file"))
-  # Every name, and every level of brackets, takes one of these marks. The time
-  # the yaml package needs grows with the square of either, and at this many it
-  # is seconds.
-  marks <- sum(bytes %in% charToRaw(yaml_marks))
-  if (marks > most_yaml_marks) {
-    stop("The ", what, " file holds more than ", format(most_yaml_marks, big.mark = ","),
-      " of the marks : , ? [ and {, the most that are read as YAML. Save it as JSON.",
-      call. = FALSE
-    )
-  }
-  # Line breaks in YAML 1.1 and not in 1.2, so readers disagree on where a text ends.
-  if (grepl("[\u0085\u2028\u2029]", text)) {
-    stop(unread, "it holds a rare line break (U+0085, U+2028 or U+2029). Write it as an escape in a quoted text, such as \"\\u2028\".",
-      call. = FALSE
-    )
-  }
-  # YAML may escape a NUL too, and its reader would cut the text there. The
-  # same letters without quotes are refused with it.
-  if (has("(?<!\\\\)(?:\\\\\\\\)*+\\\\(?:0|x00|u0000|U00000000)")) {
-    stop("The ", if (what == "study") "study file" else what, " holds a character that cannot be stored.", call. = FALSE)
-  }
-  # YAML 1.2 has no merge key. The tag that asks for one may be spelled in parts.
-  if (has("<<[ \t]*+(?:[:#,}\\]\r\n]|\\z)|(?<![^ \t\r\n,?:[{])![^ \t\r\n]*(?:merge|%)|(?:^|[\r\n])%TAG")) {
-    stop(unread, "it holds a merge key (<<), which is not in YAML 1.2. Write the names and values out.", call. = FALSE)
-  }
-  # A line of three hyphens starts a document, and one of three dots ends it.
-  at <- gregexpr("(?:\\A|(?<=[\r\n]))(?:---|\\.\\.\\.)(?=[ \t\r\n]|\\z)", text, perl = TRUE)
-  is_start <- regmatches(text, at)[[1]] == "---"
-  if (!length(is_start)) return(invisible(NULL))
-  start <- at[[1]][is_start]
-  end <- at[[1]][!is_start]
-  holds <- function(from, to) grepl("(?:\\A|[\r\n])[ \t]*+[^ \t\r\n#]", gsub("(?:\\A|(?<=[\r\n]))%[^\r\n]*+", "", substr(text, from, to), perl = TRUE), perl = TRUE)
-  if (length(start) > 1L || (length(start) && holds(1L, start[[1]] - 1L)) ||
-    (length(end) && (any(start > end[[1]]) || holds(end[[1]] + 3L, nchar(text))))) {
-    stop(unread, "it holds more than one YAML document (a line of --- starts one). Give each study a file of its own.", call. = FALSE)
-  }
-}
-yaml_marks <- ":,?[{"
-most_yaml_marks <- 40000L
-
-# What the plain words of a YAML file stand for: the core schema of YAML 1.2,
-# where `yes` is a text, 012 is twelve and only a decimal number has a sign.
-yaml_words <- function(as_written) {
-  keep <- function(as) function(x) if (as_written && !grepl(",", x, fixed = TRUE)) structure(x, class = "written") else as(x)
-  number <- keep(function(x) if (grepl("^([-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)|0x[0-9A-Fa-f]+)$", x)) as.numeric(x) else x)
-  word <- keep(function(x) if (x %in% c("true", "True", "TRUE")) TRUE else if (x %in% c("false", "False", "FALSE")) FALSE else x)
-  no_number <- keep(function(x) switch(tolower(x), .nan = NaN, .inf = , "+.inf" = Inf, "-.inf" = -Inf, x))
-  text <- keep(function(x) x)
-  named <- function(as, kinds) stats::setNames(rep(list(as), length(kinds)), kinds)
-  c(
-    list(seq = as.list),
-    named(number, c("int", "int#hex", "int#oct", "float", "float#fix")),
-    named(word, c("bool#yes", "bool#no")),
-    named(no_number, c("float#nan", "float#inf", "float#neginf")),
-    named(text, c(
-      "int#base60", "float#base60", "timestamp#ymd", "timestamp#iso8601", "timestamp#spaced",
-      "na", "int#na", "float#na", "str#na", "bool#na"
-    ))
-  )
-}
 
 max_depth_read <- 100L
 too_deep <- function(what) {
   stop("The ", what, " is nested too deeply to read: at most ", max_depth_read, " levels.", call. = FALSE)
 }
 
-# Whether what was read can be worked with: not nested too deeply, not more
-# than `most` values (a few lines of YAML can stand for more than memory
-# holds), and no text that cannot be stored, or is longer than `texts`. Goes
-# level by level, so its own work has the same limits.
-check_document <- function(x, what, texts = Inf, most = 1e6) {
+too_many <- function(what) stop("The ", what, " holds more than 1,000,000 values.", call. = FALSE)
+
+# Whether what was read, or given as a list, can be worked with: not nested too
+# deeply, not more than a million values or ten million characters, and no text
+# that is longer than `texts` or cannot be stored. A list or text that stands
+# in many places counts at each, as others go over it at each; here each
+# different text is looked at once. Goes level by level, so its own work has the
+# same limits.
+check_document <- function(x, what, texts = Inf) {
   level <- list(x)
-  count <- 0
+  count <- characters <- 0
   for (depth in 0:(max_depth_read + 1L)) {
     lists <- vapply(level, is.list, TRUE)
-    words <- unlist(c(lapply(level[lists], names), Filter(is.character, level[!lists])), use.names = FALSE)
-    if (!all(storable(words))) stop("The ", what, " holds a character that cannot be stored.", call. = FALSE)
-    if (is.finite(texts) && any(nchar(words) > texts)) {
+    # Counted before anything is made of them: one list may stand here many times.
+    count <- count + sum(lengths(level[lists]))
+    if (count > most_values) too_many(what)
+    words <- as.character(unlist(c(lapply(level[lists], names), Filter(is.character, level[!lists])), use.names = FALSE))
+    each <- unique(words)
+    size <- nchar(each, allowNA = TRUE)
+    if (any(size > texts, na.rm = TRUE)) {
       stop("The ", what, " holds a text of more than ", format(texts, big.mark = ","), " characters.", call. = FALSE)
     }
+    characters <- characters + sum(as.numeric(size[match(words, each)]), na.rm = TRUE)
+    if (characters > most_characters) {
+      stop("The ", what, " holds more than 10,000,000 characters, counting each text wherever it stands.", call. = FALSE)
+    }
+    if (!all(storable(each))) stop("The ", what, " holds a character that cannot be stored.", call. = FALSE)
     level <- level[lists]
     if (!length(level)) return(invisible(NULL))
-    count <- count + sum(lengths(level))
-    if (count > most) stop("The ", what, " holds more than ", format(most, big.mark = ",", scientific = FALSE), " values.", call. = FALSE)
     level <- unlist(lapply(level, unclass), recursive = FALSE, use.names = FALSE)
     if (!is.list(level)) level <- as.list(level)
   }
   too_deep(what)
 }
 
+# How many levels of brackets a JSON text has, and how many values at least:
+# one more than its commas. Both outside its quoted texts. Its reader fails on a
+# deep file and needs a hundred bytes and more for each value, so this is asked first.
+json_size <- function(bytes) {
+  b <- as.integer(bytes)
+  quote <- b == 34L & c(0L, backslashes(b)[-length(b)]) %% 2L == 0L
+  outside <- cumsum(quote) %% 2L == 0L
+  step <- (b == 91L | b == 123L) - (b == 93L | b == 125L)
+  list(depth = max(0L, cumsum(step * outside)), values = 1 + sum(b == 44L & outside))
+}
+
+# The value of each byte as a digit of a hexadecimal number, NA for others.
+hex_value <- function(b) {
+  value <- rep(NA_integer_, 256L)
+  value[c(49:58, 66:71, 98:103)] <- c(0:9, 10:15, 10:15)
+  value[b + 1L]
+}
+
 # JSON may escape two things that are no text a database can hold: a NUL and
 # half of a surrogate pair. jsonlite would cut the text there or fail. They
 # are read as U+FFFF, which stands for no character, and refused after.
-mark_unstorable <- function(json) {
-  at <- gregexpr("\\\\(u[0-9A-Fa-f]{4}|.)", json, perl = TRUE)
-  esc <- regmatches(json, at)[[1]]
-  code <- rep(-1L, length(esc))
-  u <- nchar(esc) == 6L
-  code[u] <- strtoi(substring(esc[u], 3L), 16L)
-  if (!any(code == 0L | (code >= 0xD800 & code <= 0xDFFF))) return(json)
-  n <- length(esc)
-  pos <- as.integer(at[[1]])
-  touches <- c(pos[-1] == pos[-n] + 6L, FALSE)[seq_len(n)]
-  high <- code >= 0xD800 & code <= 0xDBFF
-  low <- code >= 0xDC00 & code <= 0xDFFF
-  pair <- high & touches & c(low[-1], FALSE)[seq_len(n)]
-  bad <- code == 0L | (high & !pair) | (low & !c(FALSE, pair[-n])[seq_len(n)])
-  esc[bad] <- "\\uffff"
-  regmatches(json, at) <- list(esc)
-  json
+mark_unstorable <- function(bytes) {
+  b <- as.integer(bytes)
+  at <- which(b == 92L & backslashes(b) %% 2L == 1L)
+  at <- at[at + 5L <= length(b)]
+  at <- at[b[at + 1L] == 117L]
+  if (!length(at)) return(bytes)
+  digit <- function(j) hex_value(b[at + j])
+  code <- 4096L * digit(2L) + 256L * digit(3L) + 16L * digit(4L) + digit(5L)
+  code[is.na(code)] <- -1L
+  high <- code >= 0xD800L & code <= 0xDBFFL
+  low <- code >= 0xDC00L & code <= 0xDFFFL
+  pair <- high & c(low[-1L], FALSE) & c(at[-1L] == at[-length(at)] + 6L, FALSE)
+  bad <- code == 0L | (high & !pair) | (low & !c(FALSE, pair[-length(at)]))
+  for (j in 2:5) bytes[at[bad] + j] <- charToRaw("f")
+  bytes
 }
 
 # JSON.parse() keeps the last value of a name given twice, in the place of
@@ -519,12 +461,21 @@ last_of_each_name <- function(x) {
 
 is_whole <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x) && abs(x) <= .Machine$integer.max
 
-# Text of a protocol: without space at its ends; "" for anything but text.
-clean_text <- function(x) {
-  if (!is.character(x) || length(x) != 1L || is.na(x)) return("")
-  if (nchar(x) > 10000L) stop("The protocol holds a text of more than 10,000 characters.", call. = FALSE)
-  gsub("^[ \t\r\n]+|[ \t\r\n]+$", "", enc2utf8(x))
+# Texts of a protocol, a list: each without space at its ends; "" for anything
+# but text.
+clean_texts <- function(x) {
+  is_text <- lengths(x) == 1L & vapply(x, is.character, TRUE)
+  out <- rep("", length(x))
+  out[is_text] <- enc2utf8(as.character(unlist(x[is_text], use.names = FALSE)))
+  out[is.na(out)] <- ""
+  each <- unique(out)
+  if (any(nchar(each) > 10000L)) stop("The protocol holds a text of more than 10,000 characters.", call. = FALSE)
+  trim_ends(each)[match(out, each)]
 }
+# trimws() begins again at every space of a long run, so its time grows with the square.
+trim_ends <- function(x) gsub("^[ \t\r\n]+|[ \t\r\n]+$", "", x)
+is_blank <- function(x) !grepl("[^ \t\r\n]", x)
+clean_text <- function(x) clean_texts(list(x))
 # A list of a protocol: an unnamed list, or nothing.
 items_of <- function(x, what) {
   if (is.null(x)) return(list())
@@ -536,7 +487,9 @@ field <- function(x, key) if (is.list(x) && nzchar(key)) x[[key]]
 protocol_text <- function(x, key) clean_text(field(x, key))
 
 # Lower case for A to Z only, the same in every locale and in JavaScript.
-tolower_ascii <- function(x) chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", x)
+# chartr() counts its way to every letter once one is outside ASCII, so its time
+# grows with the square of the text.
+tolower_ascii <- function(x) gsub("([A-Z]+)", "\\L\\1", x, perl = TRUE)
 
 # Looks the lab tests of the given activities up in lab_catalog by name.
 # Gives `tests`, the test numbers of each activity; `lab_tests`, the rows of
@@ -553,13 +506,16 @@ read_labs <- function(activities, workflows) {
   }
   # The catalog row of each name, among the kinds given; NA when there is none.
   look_up <- function(x, kinds) {
-    full <- plain(x)
-    short <- gsub("( concentration| count| of blood| in blood| in serum or plasma| in serum plasma| in serum| in plasma)+$", "", full)
     row <- function(key) {
       i <- row_of[match(key, known)]
       ifelse(catalog$cat_kind[i] %in% kinds, i, NA_integer_)
     }
-    ifelse(is.na(row(full)), row(short), row(full))
+    name <- plain(x)
+    i <- row(name)
+    lost <- is.na(i)
+    short <- gsub("( concentration| count| of blood| in blood| in serum or plasma| in serum plasma| in serum| in plasma)+$", "", name[lost])
+    i[lost] <- row(short)
+    i
   }
 
   panel <- vapply(activities, `[[`, "", "name")
@@ -571,7 +527,7 @@ read_labs <- function(activities, workflows) {
   asked[one] <- as.list(panel[one])
   panels <- which(open & !one)
   batteries <- lapply(strsplit(panel[panels], "[,;&/]| and "), function(part) {
-    catalog$lab_panel[stats::na.omit(look_up(part, "panel"))]
+    catalog$lab_panel[stats::na.omit(look_up(unique(part), "panel"))]
   })
 
   every <- as.character(unlist(asked))
@@ -583,7 +539,10 @@ read_labs <- function(activities, workflows) {
   number <- ifelse(own, 1000L + cumsum(own), catalog$cat_n[row])
   number[yes_no] <- NA
 
-  tests <- lapply(asked, function(x) as.integer(stats::na.omit(number[match(x, test)])))
+  # All looked up at once, and each test once for an activity: one may list a
+  # test a thousand times, at every visit.
+  tests <- split(as.integer(number[match(every, test)]), factor(rep(seq_along(asked), lengths(asked)), seq_along(asked)))
+  tests <- unname(lapply(tests, function(n) unique(n[!is.na(n)])))
   whole <- lapply(batteries, function(b) which(catalog$cat_kind == "test" & catalog$lab_panel %in% b))
   tests[panels] <- lapply(whole, function(i) catalog$cat_n[i])
 
@@ -609,4 +568,4 @@ read_labs <- function(activities, workflows) {
   )
 }
 
-toupper_ascii <- function(x) chartr("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", x)
+toupper_ascii <- function(x) gsub("([a-z]+)", "\\U\\1", x, perl = TRUE)

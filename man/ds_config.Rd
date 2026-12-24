@@ -64,10 +64,17 @@ whole protocol part: the protocol file it names, and every setting and table
 under \code{protocol}.
 
 A study file is read as data. It runs no code. As YAML it is at most 1 MB,
-with at most 40,000 of the marks \code{:}, \verb{,}, \verb{?}, \code{[} and \verb{\{}; as JSON it is at
-most 10 MB. Its texts are at most 10,000 characters. YAML is read by the rules
-of YAML 1.2, as in JavaScript: \code{yes} and \code{no} are texts. A merge key (\verb{<<}) and
-a second document in the file are refused.
+with at most 40,000 of the marks \code{:}, \verb{,}, \code{[}, \verb{\{} and \code{-} (with a space after
+it); as JSON it is at most 10 MB. Both hold at most 100 levels, a million values
+and ten million characters, and texts of at most 10,000 characters. A very
+large file can take some seconds to read.
+
+A YAML file is plain YAML: names, lists, texts, numbers, true, false, null and
+comments, in one document. Anchors, aliases, tags, merge keys and names that
+are lists are refused, with a sentence that says on which line. In quotes, \code{&},
+\code{*}, \code{!} and \verb{<<} are only text. Plain words are read by the rules of YAML 1.2:
+\code{yes} and \code{no} are texts. The browser engine takes the file already read, so it
+cannot see how it was written.
 
 \code{scores} and \code{arm_effects}, which study.builder can write under \code{conduct}, are
 refused: this version simulates no scores and no effects by arm.

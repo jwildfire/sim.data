@@ -92,6 +92,13 @@ if (!given.length) {
   refused("a Map for a row", () => readConfig(study({ protocol: { arms: [new Map([["arm_name", "A"]])] } }), engine), odd);
   refused("bytes for a value", () => readConfig(study({ protocol: { phase: new Uint8Array(2) } }), engine), odd);
   refused("a Map in a protocol", () => readProtocol(protocol({ design: new Map([["epochs", []]]) }), engine), odd);
+  // One text or one row in many places, as a YAML reader makes of aliases,
+  // counts at each.
+  const long = Array(5000).fill("A".repeat(9990));
+  const activities = Array.from({ length: 190 }, (_, i) => ({ id: "a" + i, name: "Labs", collects: long }));
+  const much = /^The (study file|protocol) holds more than 10,000,000 characters, counting each text wherever it stands\.$/;
+  refused("a long list in a protocol 190 times", () => readProtocol(protocol({ activities }), engine), much);
+  refused("a row with a long name 120,000 times", () => readConfig(study({ protocol: { visit_labs: Array(1.2e5).fill({ ["n".repeat(100)]: 1 }) } }), engine), much);
   refused("a Map for params", () => resolveParams(map, engine.params), /^`params` must be a named list\.$/);
   refused("a Map for reference", () => setReference(engine, map), /^`reference` must be a named list\.$/);
   // A seed that some readers would not have exactly is written as a text.

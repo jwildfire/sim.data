@@ -45,10 +45,17 @@
 #' under `protocol`.
 #'
 #' A study file is read as data. It runs no code. As YAML it is at most 1 MB,
-#' with at most 40,000 of the marks `:`, `,`, `?`, `[` and `{`; as JSON it is at
-#' most 10 MB. Its texts are at most 10,000 characters. YAML is read by the rules
-#' of YAML 1.2, as in JavaScript: `yes` and `no` are texts. A merge key (`<<`) and
-#' a second document in the file are refused.
+#' with at most 40,000 of the marks `:`, `,`, `[`, `{` and `-` (with a space after
+#' it); as JSON it is at most 10 MB. Both hold at most 100 levels, a million values
+#' and ten million characters, and texts of at most 10,000 characters. A very
+#' large file can take some seconds to read.
+#'
+#' A YAML file is plain YAML: names, lists, texts, numbers, true, false, null and
+#' comments, in one document. Anchors, aliases, tags, merge keys and names that
+#' are lists are refused, with a sentence that says on which line. In quotes, `&`,
+#' `*`, `!` and `<<` are only text. Plain words are read by the rules of YAML 1.2:
+#' `yes` and `no` are texts. The browser engine takes the file already read, so it
+#' cannot see how it was written.
 #'
 #' `scores` and `arm_effects`, which study.builder can write under `conduct`, are
 #' refused: this version simulates no scores and no effects by arm.
@@ -76,12 +83,12 @@ ds_config <- function(config, workflows = ds_workflows()) read_config(config, wo
 
 # ds_config(). Without `with_protocol` the file's protocol part is not used, so
 # its protocol file is not read, nor are the values of that part checked.
-read_config <- function(config, workflows, with_protocol = TRUE) {
+# `folder` is where a protocol file is looked for when `config` is a list.
+read_config <- function(config, workflows, with_protocol = TRUE, folder = ".") {
   # The browser engine (site/engine/config.mjs) accepts and refuses the same
   # files with the same sentences. Change both, and run
   # tools/check-config.mjs.
   if (inherits(config, "sim_data_config")) return(config)
-  folder <- "."
   if (is.character(config)) {
     if (length(config) != 1L || is.na(config)) stop("`config` must be the path of one study file.", call. = FALSE)
     if (!file.exists(config) || dir.exists(config)) stop("There is no study file called ", basename(config), ".", call. = FALSE)
@@ -206,7 +213,7 @@ config_head <- function(config) {
   list(id = id, seed = seed)
 }
 
-called <- function(name) if (nzchar(trimws(name))) brief(name) else "\"\""
+called <- function(name) if (is_blank(name)) "\"\"" else brief(name)
 
 # A date object, which some YAML readers make of an unquoted date, as text.
 plain_date <- function(x) {
@@ -232,7 +239,7 @@ file_inside <- function(file, folder) {
       call. = FALSE
     )
   }
-  if (length(file) != 1L || is.na(file) || !nzchar(trimws(file)) || grepl("[[:cntrl:]:\\\\]", file) || grepl("^[/~]", file) ||
+  if (length(file) != 1L || is.na(file) || is_blank(file) || grepl("[[:cntrl:]:\\\\]", file) || grepl("^[/~]", file) ||
       ".." %in% strsplit(file, "/", fixed = TRUE)[[1]]) {
     outside()
   }
@@ -287,12 +294,16 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
   if (!is.character(file) || length(file) != 1L || is.na(file) || dir.exists(file)) {
     stop("`file` must be the path of one file to write.", call. = FALSE)
   }
+  there <- file.exists(file)
+  old <- if (there) read_document(file, "study", as_written = TRUE)
   if (inherits(x, "sim_data_run")) {
     values <- x$params
     workflows <- x$workflows
     seed <- x$seed
   } else {
-    x <- ds_config(x, workflows)
+    # The file itself, as when a study is written again in full, is read once.
+    itself <- there && is.character(x) && length(x) == 1L && identical(normalizePath(x, mustWork = FALSE), normalizePath(file))
+    x <- if (itself) read_config(values_of(old), workflows, folder = dirname(file)) else ds_config(x, workflows)
     study <- study_settings(list(), list(), NULL, workflows, x)
     values <- study$values
     workflows <- study$workflows
@@ -308,15 +319,13 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
   }
   is_json <- is_json_name(file)
   kept <- list()
-  if (file.exists(file)) {
-    was <- config_head(read_document(file, "study"))$id
+  if (there) {
+    was <- config_head(values_of(old[setdiff(names(old), other_parts)]))$id
     if (was != id) {
       stop(basename(file), " is the file of another study, ", was, ". Give this one, ", id, ", a file of its own.", call. = FALSE)
     }
-    old <- read_document(file, "study", as_written = TRUE)
     kept <- old[intersect(other_parts, names(old))]
-    # A few lines of YAML can stand for a great many values, all written out.
-    check_document(kept, "study file, in its parts study, build and source,", most = 1e5)
+    check_document(kept, "study file, in its parts study, build and source,")
   }
   declared <- workflows$workflows[[root_id(workflows)]]$meta$Params
   tables <- Filter(function(r) isTRUE(r$replace), workflows$reference)
@@ -339,7 +348,7 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
     stop("This study makes a file larger than ", if (is_json) "10 MB, the most that is read." else
       "1 MB, the most that is read as YAML. Give it a name that ends in .json.", call. = FALSE)
   }
-  if (!is_json && sum(bytes %in% charToRaw(yaml_marks)) > most_yaml_marks) {
+  if (!is_json && yaml_marks(as.integer(bytes)) > most_yaml_marks) {
     stop("This study makes a file with more names and rows than are read as YAML. Give it a name that ends in .json.", call. = FALSE)
   }
   # Written beside the file and moved over it, so a failure leaves it whole.
@@ -350,19 +359,21 @@ ds_write_config <- function(x, file, workflows = ds_workflows()) {
   invisible(file)
 }
 
-# The rows of a reference table for a study file: every column, but the
-# optional ones that no row fills.
+# The rows of a reference table for a study file, each as config_flow() writes
+# it: every column, but the optional ones that no row fills.
 table_rows <- function(ref) {
   df <- reference_df(ref)
   full <- vapply(ref$columns, function(c) !isTRUE(c$optional) || !all(is.na(df[[c$name]])), TRUE)
   df <- df[full]
-  structure(lapply(seq_len(nrow(df)), function(i) lapply(df, function(col) if (is.na(col[[i]])) NULL else col[[i]])), class = "ds_rows")
+  if (!nrow(df)) return(list())
+  cells <- Map(function(nm, x) paste0(config_text(nm), ": ", config_values(x)), names(df), df)
+  structure(paste0("{", do.call(paste, c(unname(cells), sep = ", ")), "}"), class = "ds_rows")
 }
 
 # A value as JSON on one line, which is YAML too. `written` are the numbers and
 # words of a kept part as they stood in the file (see read_document()).
 config_flow <- function(x) {
-  if (inherits(x, "written")) return(unclass(x))
+  if (inherits(x, "written")) return(as.vector(x))
   if (is.null(x)) return("null")
   if (inherits(x, "Date")) x <- format(x, "%Y-%m-%d")
   if (is.list(x)) {
@@ -372,15 +383,23 @@ config_flow <- function(x) {
   }
   if (is.character(x)) return(config_text(x))
   if (is.logical(x)) return(if (x) "true" else "false")
+  if (x == round(x) && abs(x) < 1e15) return(sprintf("%.0f", x + 0)) # not -0
   short <- format(x, digits = 15, scientific = FALSE, trim = TRUE)
   if (as.numeric(short) == x) short else format(x, digits = 17, scientific = FALSE, trim = TRUE)
+}
+
+# The same for each value of a column, NA for null.
+config_values <- function(x) {
+  each <- unique(x[!is.na(x)])
+  ifelse(is.na(x), "null", vapply(as.list(each), config_flow, "")[match(x, each)])
 }
 
 # Texts in double quotes, with every character escaped that JSON or YAML
 # does not take as it is.
 config_text <- function(x) {
+  if (all(grepl("^[ !#-\\[\\]-~]*\\z", x, perl = TRUE))) return(paste0("\"", x, "\""))
   x <- gsub("\"", "\\\"", gsub("\\", "\\\\", enc2utf8(x), fixed = TRUE), fixed = TRUE)
-  other <- !grepl("^[ -~]*$", x, perl = TRUE)
+  other <- !grepl("^[ -~]*\\z", x, perl = TRUE)
   x[other] <- vapply(x[other], function(one) {
     code <- utf8ToInt(one)
     odd <- code < 0x20 | (code >= 0x7f & code < 0xa0) | code %in% c(0x2028, 0x2029, 0xfeff, 0xfffe, 0xffff)
@@ -397,7 +416,7 @@ config_json <- function(parts) {
     # The parts of a study over several lines, a table's rows one to a line.
     if (is.list(x) && !is.null(names(x)) && length(x)) {
       v <- vapply(x, function(y) {
-        if (inherits(y, "ds_rows") && length(y)) paste0("[\n", paste0("      ", vapply(y, config_flow, ""), collapse = ",\n"), "\n    ]")
+        if (inherits(y, "ds_rows")) paste0("[\n", paste0("      ", y, collapse = ",\n"), "\n    ]")
         else config_flow(y)
       }, "")
       x <- paste0("{\n", paste0("    ", config_text(names(x)), ": ", v, collapse = ",\n"), "\n  }")
@@ -417,19 +436,11 @@ config_yaml <- function(parts) {
   }
   block <- function(x, indent) {
     pad <- strrep(" ", indent)
-    out <- character()
-    for (i in seq_along(x)) {
-      v <- x[[i]]
-      nm <- paste0(pad, key(names(x)[[i]]), ":")
-      if (inherits(v, "ds_rows") && length(v)) {
-        out <- c(out, nm, paste0(pad, "  - ", vapply(v, config_flow, "")))
-      } else if (is.list(v) && !is.null(names(v)) && length(v)) {
-        out <- c(out, nm, block(v, indent + 2L))
-      } else {
-        out <- c(out, paste(nm, config_flow(v)))
-      }
-    }
-    out
+    unlist(Map(function(nm, v) {
+      if (inherits(v, "ds_rows")) c(nm, paste0(pad, "  - ", v))
+      else if (is.list(v) && !is.null(names(v)) && length(v)) c(nm, block(v, indent + 2L))
+      else paste(nm, config_flow(v))
+    }, paste0(pad, key(names(x)), ":"), x), use.names = FALSE)
   }
   says <- list(
     protocol = "# What the protocol says.", conduct = "# How the trial is assumed to go.",

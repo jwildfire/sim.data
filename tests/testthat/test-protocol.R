@@ -264,7 +264,7 @@ test_that("YAML and JSON files and lists give the same settings", {
   expect_identical(ds_protocol(small_list()), ds_protocol(small))
   # A YAML file never runs code.
   writeLines(c("format: study.builder/protocol/1", "visits:", "- id: v1", "  name: !expr stop('ran')", "  day: 1"), y)
-  expect_error(ds_protocol(y), "^The protocol file holds R code \\(a !expr tag\\), which is not run\\. Write the value itself\\.$")
+  expect_error(ds_protocol(y), "^The protocol file could not be read: line 4 holds a tag \\(!\\); write the value without it, or put a text that starts with ! in quotes\\.$")
 })
 
 test_that("hostile names are stored as written and change nothing else", {

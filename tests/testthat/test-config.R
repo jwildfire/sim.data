@@ -208,16 +208,13 @@ test_that("a protocol file named in a study file is in its folder, and errors na
 })
 
 test_that("a study file runs no code and is read within limits", {
-  expect_error(ds_config(study_file("conduct: {n_sites: !expr stop('ran')}")), "holds R code \\(a !expr tag\\), which is not run")
-  expect_error(ds_config(study_file("conduct: !expr stop('ran')")), "holds R code")
+  expect_error(ds_config(study_file("conduct: {n_sites: !expr stop('ran')}")), "^The study file could not be read: line 5 holds a tag \\(!\\)")
   expect_error(ds_config(study_file("conduct: {n_sites: 2, n_sites: 3}")), "Duplicate map key")
-  expect_error(ds_config(study_file(paste0("conduct: ", strrep("[", 2e5)))), "nested too deeply")
+  expect_error(ds_config(study_file(paste0("conduct: ", strrep("[", 3e4)))), "nested too deeply")
   expect_error(ds_config(study_file(paste0("conduct: ", strrep("- ", 2e4)))), "nested too deeply")
   bomb <- c("study:", "  a0: &a0 [x,x,x,x,x,x,x,x,x,x]",
     sprintf("  a%d: &a%d [%s]", 1:9, 1:9, vapply(0:8, function(i) paste(rep(paste0("*a", i), 10), collapse = ","), "")))
-  # Not looked into under `study`, and refused where it is.
-  expect_identical(ds_config(study_file(bomb))$id, "small-1")
-  expect_error(ds_config(study_file(sub("^study", "conduct", bomb))), "more than 1,000,000 values|no setting called")
+  expect_error(ds_config(study_file(bomb)), "holds an anchor \\(&\\)")
   f <- study_file()
   writeBin(c(readBin(f, "raw", 1e4), as.raw(0)), f)
   expect_error(ds_config(f), "holds a NUL character")
