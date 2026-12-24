@@ -8,7 +8,9 @@ meta:
     who leave early), liver (the share with a liver course, liver_rate),
     score, lab or ecg (the results of the score, lab test or ECG measure
     effect_of names). The first three take effect_times, how many times as
-    often as the study's own rate, below 1 for fewer. The others take
+    often as the study's own rate, below 1 for fewer. An effect on ae leaves
+    the fatal adverse event of a death (death_rate) and the event of a liver
+    course (liver_rate) as they are. The others take
     effect_add, what is added to the mean, in the unit of the result: for a
     score, the difference in its mean change, reached as that change is; for
     a lab test or an ECG measure, reached in a straight line over the first

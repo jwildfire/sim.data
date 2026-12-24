@@ -3,7 +3,7 @@
 A study can now have ECGs and questionnaire scores, arms that differ, and sites
 that are picked to stand out. All data is still simulated. The same settings and
 seed give the same rows as in 0.6.0, but for some studies with a protocol: the
-first two points below say which.
+first three points below say which.
 
 ## Breaking changes
 
@@ -14,9 +14,18 @@ first two points below say which.
   changes. If you stored `seq`, do not match it with 0.6.0.
 - An activity of a protocol with no domain is first looked at for an ECG or a
   score, by its name. Before, "12-lead ECG" that collects "Heart rate" was read as
-  vital signs. If nothing else asks for vital signs at that visit, the visit has
-  none now, and the rows that follow from them change too. A domain that is given
-  still counts.
+  vital signs. An activity can lose vital signs or lab tests this way: if nothing
+  else asks for them at that visit, the visit has none now, and the rows that
+  follow from them change too. One activity stands for one thing, so "Vital signs
+  and ECG" is now an ECG only. `run$notes` names each such activity, but not an
+  ECG that names only a heart rate, since Raw_EG has one. List two activities to
+  have both. A domain that is given still counts.
+- A study that gives its own `visit_plan` in place of a protocol's now needs its
+  own `visit_ecgs` when the protocol has an ECG at a visit that this plan does not
+  have, and its own `visit_scores` when it has a score at one. Tables with no rows
+  will do (`data.frame()` in R, `[]` in a study file). Without them the run stops
+  and names the visit, as it already did for `visit_labs`. A study file that 0.6.0
+  wrote with `ds_write_config()` still runs.
 - Some workflows run on their own with `ds_run_workflow()` need more event
   columns: `visit_schedule`, `visit`, `lab_panel` and `raw_lb` need `arm`, and
   the last two `first_dose_dt`; `adverse_events` needs `arm`, `arm_ae_times` and
@@ -41,7 +50,15 @@ README shows each of these, in R and in the browser.
   changes in the adverse events after first dose (all, or one term), in who
   leaves early, in the liver courses of `liver_rate`, and in the mean of a score,
   a lab test, QTcF or heart rate. No row of a participant on another arm changes.
-  The run-only table `arm_profile` says how each arm was made.
+  The fatal event of a death and the event of a liver course are not among those
+  that an effect on adverse events changes. The run-only table `arm_profile` has
+  each arm's share of the randomization and what the effects make of its rates
+  (all adverse events, leaving early, liver signal), and marks the arms that
+  differ. The other effects are the rows of `arm_effects` themselves.
+- `run$notes` names each score whose mean starts within 2 standard deviations of
+  its least or largest value, or comes there by its change or an arm's effect. A
+  mean there is pushed away from the limit, so a change comes out smaller than
+  asked for.
 - New parameter `outliers` (`none`, `few` or `many`; default `none`), under
   `conduct` in a study file: picks sites at random and fills `site_traits` for
   them. A row of your own there wins. A study file holds the setting and not the

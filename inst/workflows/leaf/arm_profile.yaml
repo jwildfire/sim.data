@@ -2,10 +2,12 @@ meta:
   Type: leaf
   ID: arm_profile
   Description: >-
-    How each treatment arm was made: its stretch of the randomization
-    weights, what arm_effects makes of the study's rates on it (dropout_rate,
+    What each treatment arm is: its stretch of the randomization weights,
+    what arm_effects makes of the study's rates on it (dropout_rate,
     liver_rate, and ae_times for all adverse events), and made_to_differ,
-    true when it has any row in arm_effects. A table of the run and not of
+    true when it has any row in arm_effects. An effect on a score, a lab
+    test, an ECG measure or one event term shows only there: its size is in
+    arm_effects itself. A table of the run and not of
     the study: no snapshot has it. A participant is on the arm whose stretch,
     from weight_from up to weight_to, holds the draw times weight_all. A
     stretch starts where the one before it ends, and the last one ends at

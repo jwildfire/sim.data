@@ -13,9 +13,10 @@ meta:
     at every visit; the rest is new at each visit. Results have score_dec
     decimals (0, whole numbers, when empty) and stay from score_min to
     score_max; near score_min that pushes the mean up, near score_max down,
-    from the first visit after first dose, also with no change asked for, and
-    a note of the run names the score. arm_effects can give an arm another
-    mean change.
+    from the first visit after first dose, also with no change asked for. A
+    change, or an arm's effect, that brings the mean near a limit comes out
+    smaller than asked for. Notes of the run name both, within 2 standard
+    deviations of a limit. arm_effects can give an arm another mean change.
 table:
   name: scores
   replace: true

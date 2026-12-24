@@ -571,8 +571,11 @@ ds_close <- function(run) {
 #' never entered: it happened at a site that does not write everything down
 #' (see `site_traits` in [ds_reference()]), and no snapshot has it. Three
 #' tables belong to the run and are in no snapshot either: `site_profile`, how
-#' each site was made, `arm_profile`, how each arm was made, and
-#' `liver_course`, the participants given a liver signal.
+#' each site was made; `arm_profile`, each arm's share of the randomization,
+#' what `arm_effects` makes of its rates (all adverse events, leaving early,
+#' liver signal), and which arms differ; and `liver_course`, the participants
+#' given a liver signal. Effects on a score, a lab test, an ECG measure or one
+#' event term are the rows of `arm_effects` themselves.
 #'
 #' @param run A `sim_data_run` from [ds_run()].
 #' @param table Table name, for example `"raw_ae"`, `"event_log"`,

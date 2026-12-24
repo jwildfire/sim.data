@@ -146,7 +146,8 @@ Rows you give replace all the rows of their table. An arm's chance is its weight
 over the sum of the weights: any weight above 0, up to 1,000,000. A new `visit_plan`
 needs its own `visit_forms` and `pk_samples` too, since those name the visits,
 and in place of a protocol's plan also `visit_labs`, `visit_ecgs` and
-`visit_scores`.
+`visit_scores` where the protocol has labs, ECGs or scores. A table with no rows
+will do: `data.frame()` in R, `[]` in a study file.
 Rows that do not fit together stop the run with one sentence that says what is
 wrong.
 
@@ -203,7 +204,9 @@ const run = await runStudy(db, engine, {
 - Not simulated: procedures, any difference between arms that you do not give
   (`arm_effects`), and the protocol's planned age and eligibility
   criteria. `run$notes` lists what the protocol asked for and did not get, and any
-  field of the file that sim.data does not know. It also gives the protocol
+  field of the file that sim.data does not know. One activity stands for one
+  thing: "Vital signs and ECG" with no domain is an ECG only, and a note names
+  it. To have both, list two activities. `run$notes` also gives the protocol
   file's own notes, marked as the file's own words. The notes describe the
   protocol as it was read, before anything you gave in `params` or `reference`
   replaced it.
@@ -294,8 +297,13 @@ await runStudy(db, engine, {
   first visit after first dose, so more of them are cut from then on: near the
   least value the mean is pushed up and near the largest it is pushed down, even
   when no change is asked for. NPI-X above does this, by a little under a point.
-  `run$notes` names each score whose mean lies that near a limit (within 2
-  standard deviations, `score_base_sd` and `score_sd` taken together).
+- A change, or an effect of an arm, that brings the mean near a limit is cut the
+  same way, so it comes out smaller than asked for. CIBIC+ above does this, by
+  very little. From 20 points down to 2, with a standard deviation of 6 and a
+  least value of 0, about 2.5 of the 18 points are lost.
+- `run$notes` names each score whose mean starts near a limit, and each whose
+  mean comes near one by its change or an arm's effect, with the arms. Near is
+  within 2 standard deviations, `score_base_sd` and `score_sd` taken together.
 - Scores come from the rater, not through a form: they add no row to
   Raw_DATAENT, Raw_DATACHG or Raw_QUERY. A study with none has no `Raw_QS`.
 
@@ -318,7 +326,7 @@ run <- ds_run(
     )
   )
 )
-ds_table(run, "arm_profile")   # how every arm was made
+ds_table(run, "arm_profile")   # each arm's share and rates, and which arms differ
 ```
 
 ```js
@@ -346,6 +354,15 @@ await runStudy(db, engine, {
 - On its own arm, more events are added to the ones there and fewer are taken
   away from them; the same people leave early, and more, or some of them stay.
 - Someone never dosed has no effect but that on `dropout`.
+- An effect on `ae` does not change the fatal adverse event of a death
+  (`death_rate`) or the event of a liver course (`liver_rate`), so `effect_times`
+  of 0 leaves those.
+- `arm_profile` has each arm's stretch of the randomization weights and what
+  `arm_effects` makes of its rates: all adverse events (`ae_times`), leaving early
+  (`dropout_rate`) and the liver signal (`liver_rate`). `made_to_differ` marks the
+  arms with any effect. An effect on a score, a lab test, an ECG measure or one
+  event term is not in it: read those in `arm_effects`, with
+  `ds_table(run, "arm_effects")`.
 - An effect is the same for everyone on the arm. Vital signs have none.
 - An effect on a rate that is 0 is refused: there is nothing to multiply.
 
