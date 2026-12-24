@@ -64,14 +64,16 @@ one_case <- function(c) {
   out <- list()
   for (d in c$digests) {
     if (!is.null(d$snapshot)) {
-      as_of <- d$snapshot$as_of
-      if (is.null(snaps[[as_of]])) snaps[[as_of]] <- ds_snapshot(r, as_of)
+      key <- paste(d$snapshot$as_of, d$snapshot$names)
+      if (is.null(snaps[[key]])) snaps[[key]] <- ds_snapshot(r, d$snapshot$as_of, names = d$snapshot$names)
+      snap <- snaps[[key]]
       if (is.null(d$snapshot$gsm)) {
-        # The tables the snapshot has.
-        out[[d$name]] <- list(n = length(snaps[[as_of]]), d = paste(names(snaps[[as_of]]), collapse = ","))
+        # The tables the snapshot has, each with its columns.
+        cols <- vapply(snap, function(x) paste(names(x), collapse = ","), "")
+        out[[d$name]] <- list(n = length(snap), d = paste0(names(snap), "(", cols, ")", collapse = ","))
         next
       }
-      df <- snaps[[as_of]][[d$snapshot$gsm]]
+      df <- snap[[d$snapshot$gsm]]
       DBI::dbWriteTable(con, "_parity_snap", df, temporary = TRUE, overwrite = TRUE)
     }
     res <- DBI::dbGetQuery(con, d$sql)

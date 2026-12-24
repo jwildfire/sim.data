@@ -55,11 +55,12 @@ engine_json <- function(wfs) {
   names(workflows) <- names(wfs$workflows)
 
   col_json <- function(c) {
-    list(name = c$name, type = c$type, gsm = c$gsm %||% NA_character_, internal = isTRUE(c$internal))
+    c(list(name = c$name, type = c$type, gsm = c$gsm %||% NA_character_, internal = isTRUE(c$internal)),
+      c[intersect("sql_gsm", names(c))])
   }
   tables <- unname(lapply(wfs$tables, function(tb) {
     c(list(name = tb$name, gsm = tb$gsm %||% tb$name, leaf = tb$leaf), if (isTRUE(tb$optional)) list(optional = TRUE),
-      list(columns = lapply(tb$columns, col_json)))
+      list(columns = lapply(tb$columns, col_json)), if (length(tb$only_gsm)) list(only_gsm = lapply(tb$only_gsm, col_json)))
   }))
   run_tables <- unname(lapply(wfs$run_tables, function(tb) {
     list(name = tb$name, leaf = tb$leaf, columns = lapply(tb$columns, function(c) list(name = c$name, type = c$type)))

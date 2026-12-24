@@ -517,7 +517,8 @@
           "name": "edc_site_id",
           "type": "VARCHAR",
           "gsm": "invid",
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(edc_site_id, '0X', 'SITE')"
         },
         {
           "name": "active_protocol_count",
@@ -831,7 +832,8 @@
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(invid, '0X', 'SITE')"
         },
         {
           "name": "country",
@@ -972,6 +974,33 @@
           "type": "DOUBLE",
           "gsm": null,
           "internal": true
+        }
+      ],
+      "only_gsm": [
+        {
+          "name": "lbresn",
+          "type": "DOUBLE",
+          "gsm": null,
+          "internal": false,
+          "sql_gsm": "rptresn"
+        },
+        {
+          "name": "lbresu",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "lbnrlo",
+          "type": "DOUBLE",
+          "gsm": null,
+          "internal": false
+        },
+        {
+          "name": "lbnrhi",
+          "type": "DOUBLE",
+          "gsm": null,
+          "internal": false
         }
       ]
     },
@@ -1254,7 +1283,8 @@
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(invid, '0X', 'SITE')"
         },
         {
           "name": "country",
@@ -1334,7 +1364,8 @@
           "name": "site_id",
           "type": "VARCHAR",
           "gsm": "invid",
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(site_id, '0X', 'SITE')"
         },
         {
           "name": "pending_sdr_visit_count",
@@ -1395,7 +1426,8 @@
           "name": "pi_number",
           "type": "VARCHAR",
           "gsm": "invid",
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(pi_number, '0X', 'SITE')"
         },
         {
           "name": "pi_first_name",
@@ -1480,7 +1512,8 @@
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(invid, '0X', 'SITE')"
         },
         {
           "name": "study_end_dt",
@@ -1770,7 +1803,8 @@
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(invid, '0X', 'SITE')"
         },
         {
           "name": "country",
@@ -1850,6 +1884,15 @@
           "gsm": null,
           "internal": true
         }
+      ],
+      "only_gsm": [
+        {
+          "name": "arm",
+          "type": "VARCHAR",
+          "gsm": null,
+          "internal": false,
+          "sql_gsm": "CASE WHEN enrollyn = 'Y' THEN (SELECT r.arm FROM raw_randomization r WHERE r.subjid = out_raw_subj.subjid) END"
+        }
       ]
     },
     {
@@ -1891,7 +1934,8 @@
           "name": "invid",
           "type": "VARCHAR",
           "gsm": null,
-          "internal": false
+          "internal": false,
+          "sql_gsm": "replace(invid, '0X', 'SITE')"
         }
       ]
     },
