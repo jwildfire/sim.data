@@ -144,7 +144,7 @@ ds_snapshots <- function(run, dates, engine_columns = TRUE, names = "sim.data") 
 snapshot_columns <- function(tb, names = "sim.data") {
   cols <- Filter(function(c) !isTRUE(c$internal), tb$columns)
   if (names != "gsm") return(lapply(cols, function(c) list(name = c$name, type = c$type, sql = c$name)))
-  lapply(c(cols, tb$only_gsm), function(c) {
+  lapply(c(cols, tb[["only_gsm"]]), function(c) {
     list(name = c$gsm %||% c$name, type = c$type, sql = c$sql_gsm %||% c$name)
   })
 }
@@ -156,7 +156,7 @@ help_gsm_names <- function() {
     now <- vapply(snapshot_columns(tb, "gsm"), `[[`, "", "name")[seq_along(was)]
     new <- was != now
     c(if (any(new)) paste0("* ", tb$gsm, ": ", paste0("`", was[new], "` is `", now[new], "`", collapse = ", "), "."),
-      vapply(tb$only_gsm, function(c) paste0("* ", tb$gsm, " also has `", c$name, "`. ", c$description), ""))
+      vapply(tb[["only_gsm"]], function(c) paste0("* ", tb$gsm, " also has `", c$name, "`. ", c$description), ""))
   }
   c("@section What differs with gsm's names:",
     unlist(lapply(ds_workflows()$tables, lines)),

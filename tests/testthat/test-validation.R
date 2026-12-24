@@ -286,6 +286,10 @@ test_that("what a table declares for gsm's names is checked", {
   expect_invalid(note("sql_gsm: ' Nota '"), gone("nota"))
   expect_invalid(only("{name: more, type: INTEGER}"), gone("more"))
   expect_invalid(only("{name: current_date, type: DATE}"), gone("current_date"))
+  expect_invalid(only("{name: more, type: INTEGER, sql_gsm: rep, internal: true}"), "rec: a column of only_gsm is there to be shown, so it takes no internal")
+  no_list <- "rec: the columns of table rec are not a list of \\{name, type\\}"
+  expect_invalid(with("steps:\n", "  only_gsm: {name: more, type: INTEGER, sql_gsm: rep}\nsteps:\n"), no_list)
+  expect_invalid(with("  columns:\n", "  columns: {name: more, type: INTEGER}\n  other:\n"), no_list)
   for (sql in c("REP", " rep ", "event_id", "'NULL'")) {
     expect_s3_class(ds_workflows(write_workflows(only(paste0("{name: more, type: VARCHAR, sql_gsm: ", sql, "}")))), "sim_data_workflows")
   }
@@ -305,4 +309,9 @@ test_that("what a table declares for gsm's names is checked", {
   expect_identical(names(g), c("parent", "Kind", "rep", "note", "more"))
   expect_identical(g$more, s$rep + 1L)
   expect_gt(nrow(g), 0)
+  # A key that only starts like only_gsm is not it.
+  f <- with("steps:\n", "  only_gsm_x:\n    - {name: more, type: INTEGER, sql_gsm: rep}\nsteps:\n")
+  x <- ds_run(workflows = ds_workflows(write_workflows(f)))
+  on.exit(ds_close(x), add = TRUE)
+  expect_identical(names(ds_snapshot(x, "2030-01-01", engine_columns = FALSE, names = "gsm")$rec), names(s))
 })

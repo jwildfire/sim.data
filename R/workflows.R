@@ -390,6 +390,9 @@ check_table <- function(tb, id, reference) {
     return(list(problems = sprintf("%s: table needs a lower case name", id), table = list()))
   }
   cols <- tb$columns
+  if (length(cols) && !(is.list(cols) && all(vapply(cols, is.list, logical(1))))) {
+    return(list(problems = sprintf("%s: the columns of table %s are not a list of {name, type}", id, tb$name), table = list()))
+  }
   if (!length(cols)) {
     problems <- c(problems, sprintf("%s: table %s has no columns", id, tb$name))
   }
@@ -416,10 +419,14 @@ check_table <- function(tb, id, reference) {
   }
   for (i in seq_along(cols)) cols[[i]]$type <- ty[[i]]
   tb$columns <- cols
-  if (!reference && !is.null(tb$only_gsm)) {
-    more <- check_table(list(name = tb$name, columns = tb$only_gsm), id, reference)
+  # By [[ ]]: `$` would also take a key that only starts like this one.
+  if (!reference && !is.null(tb[["only_gsm"]])) {
+    more <- check_table(list(name = tb$name, columns = tb[["only_gsm"]]), id, reference)
     problems <- c(problems, more$problems)
-    tb$only_gsm <- more$table$columns
+    tb[["only_gsm"]] <- more$table$columns
+    if (any(vapply(tb[["only_gsm"]], function(c) !is.null(c$internal), logical(1)))) {
+      problems <- c(problems, sprintf("%s: a column of only_gsm is there to be shown, so it takes no internal", id))
+    }
   }
   list(problems = problems, table = tb)
 }
@@ -434,7 +441,7 @@ check_gsm <- function(tb, known) {
   if (anyDuplicated(taken) || any(taken %in% c("event_id", "entered_dt"))) {
     problems <- c(problems, sprintf("%s: two columns of a snapshot with gsm's names have one name", tb$leaf))
   }
-  for (sql in lapply(c(tb$columns, tb$only_gsm), `[[`, "sql_gsm")) {
+  for (sql in lapply(c(tb$columns, tb[["only_gsm"]]), `[[`, "sql_gsm")) {
     if (is.null(sql)) next
     bad <- if (!is.character(sql) || length(sql) != 1L || !sql_one_expression(sql)) {
       "something other than one expression"

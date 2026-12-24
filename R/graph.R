@@ -50,7 +50,7 @@ ds_graph <- function(workflows = ds_workflows()) {
         run_only = isTRUE(w$table$run_only),
         optional = isTRUE(w$table$optional),
         columns = lapply(w$table$columns, graph_column),
-        only_gsm = lapply(w$table$only_gsm, graph_column)
+        only_gsm = lapply(w$table[["only_gsm"]], graph_column)
       ),
       steps = steps,
       yaml = w$yaml
