@@ -516,7 +516,7 @@
         {
           "name": "edc_site_id",
           "type": "VARCHAR",
-          "gsm": null,
+          "gsm": "invid",
           "internal": false
         },
         {
@@ -818,7 +818,7 @@
         {
           "name": "sfreas",
           "type": "VARCHAR",
-          "gsm": null,
+          "gsm": "sf_reason",
           "internal": false
         },
         {
@@ -1327,13 +1327,13 @@
         {
           "name": "study_id",
           "type": "VARCHAR",
-          "gsm": null,
+          "gsm": "studyid",
           "internal": false
         },
         {
           "name": "site_id",
           "type": "VARCHAR",
-          "gsm": null,
+          "gsm": "invid",
           "internal": false
         },
         {

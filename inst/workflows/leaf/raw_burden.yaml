@@ -12,7 +12,7 @@ table:
   name: raw_burden
   gsm: Raw_BURDEN
   columns:
-    - {name: edc_site_id, type: VARCHAR}
+    - {name: edc_site_id, type: VARCHAR, gsm: invid}
     - {name: active_protocol_count, type: INTEGER}
 steps:
   - name: sim.data::Sql
