@@ -1,6 +1,6 @@
 {
   "format": "datasim-engine/1",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "root": "study",
   "params": {
     "study_id": {

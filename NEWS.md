@@ -1,23 +1,42 @@
-# sim.data (development)
+# sim.data 0.7.0
+
+A study can now have ECGs and questionnaire scores, arms that differ, and sites
+that are picked to stand out. All data is still simulated. The same settings and
+seed give the same rows as in 0.6.0, but for some studies with a protocol: the
+first two points below say which.
+
+## Breaking changes
+
+- A study with a protocol that schedules ECGs is not the same study as in 0.6.0. It
+  has the new table Raw_EG, and the event log has one more row for each ECG result.
+  So `seq`, the running number of the event log, moves on for the rows after them.
+  Those rows are otherwise the same and in the same order, and no other table
+  changes. If you stored `seq`, do not match it with 0.6.0.
+- An activity of a protocol with no domain is first looked at for an ECG or a
+  score, by its name. Before, "12-lead ECG" that collects "Heart rate" was read as
+  vital signs. If nothing else asks for vital signs at that visit, the visit has
+  none now, and the rows that follow from them change too. A domain that is given
+  still counts.
+- Some workflows run on their own with `ds_run_workflow()` need more event
+  columns: `visit_schedule`, `visit`, `lab_panel` and `raw_lb` need `arm`, and
+  the last two `first_dose_dt`; `adverse_events` needs `arm`, `arm_ae_times` and
+  `arm_term_times`.
 
 ## Results by arm
 
-Everything here is off by default. A study that uses none of it keeps its rows,
-but for the ECGs a protocol schedules. README shows each, in R and in the
-browser.
+README shows each of these, in R and in the browser.
 
 - New raw table Raw_EG: QTcF, QTcB and heart rate at the visits named in the new
   reference table `visit_ecgs`, which stands under `protocol` in a study file. A
-  protocol that schedules ECGs now gets them. Its study has Raw_EG, and the event
-  log has one more line for each of its rows; no other table changes. `run$notes`
-  no longer lists an ECG as not simulated.
+  protocol that schedules ECGs now gets them, and `run$notes` no longer lists an
+  ECG as not simulated.
 - New raw table Raw_QS: questionnaire and rating scores from the new reference
   tables `scores` (mean, change over time, spread, limits, decimals), under
   `conduct` in a study file, and `visit_scores` (which visits), under `protocol`.
   A protocol's scores are listed in a note of their own, and are simulated once
   `scores` has settings for them. A protocol may ask for up to 20,000 scores,
-  counted at every visit, as for lab tests. Raw_EG and Raw_QS are sim.data's own: the
-  gsm.datasim schema it follows has neither.
+  counted at every visit, as for lab tests. Raw_EG and Raw_QS are sim.data's own:
+  the gsm.datasim schema it follows has neither.
 - New reference table `arm_effects`, under `conduct` in a study file: what one arm
   changes in the adverse events after first dose (all, or one term), in who
   leaves early, in the liver courses of `liver_rate`, and in the mean of a score,
@@ -32,22 +51,18 @@ browser.
 - A study file with `conduct.scores` or `conduct.arm_effects`, which study.builder
   can write, is no longer refused.
 - An ECG or a score of a protocol is known by the name of its activity, also
-  where the file gives it a domain of `null`. An activity with no domain at all is
-  first looked at for these two: "12-lead ECG" that collects "Heart rate" was read
-  as vital signs before.
-- `ds_workflows()` reads the package's own workflow files once a session (again
-  when one changes), so each `ds_run()` after the first starts about a second
-  sooner. A folder of your own is read every time, as before.
+  where the file gives it a domain of `null`.
+- `ds_workflows()` reads the package's own workflow files once a session, and again
+  when one changes. A folder of your own is read every time, as before.
 - For anyone who writes workflows: a leaf's table can be `optional: true`, which
   leaves it out of the snapshots of a study that has no row of it. In the browser
   `snapshot()` returns the names of the tables a snapshot has.
 
-## Breaking changes
+## Not in this release
 
-- Some workflows run on their own with `ds_run_workflow()` need more event
-  columns: `visit_schedule`, `visit`, `lab_panel` and `raw_lb` need `arm`, and
-  the last two `first_dose_dt`; `adverse_events` needs `arm`, `arm_ae_times` and
-  `arm_term_times`.
+- A protocol's planned age and eligibility criteria. Ages and criteria are the same
+  in every study, whatever its protocol.
+- Effects by arm on vital signs, and effects that differ from person to person.
 
 # sim.data 0.6.0
 

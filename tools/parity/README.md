@@ -13,8 +13,8 @@ with no adverse events, one that sets every parameter the others leave at its
 default and one at the limits of many parameters, a few text seeds made to break
 SQL, studies with their own arms, visits, labs or protocol, some with names
 made to break SQL or a page, and studies with sites made to differ, events before
-first dose, more high-grade labs and a liver signal), it runs the study in both
-engines and compares:
+first dose, more high-grade labs, a liver signal, ECGs, scores and arms that
+differ), it runs the study in both engines and compares:
 
 - every declared table (those of the run only as well), every reference table, `params` and `event_log`, with all
   their columns, and the names and types of those columns;
