@@ -19,13 +19,21 @@
 #'   the names the workflows of gsm's packages read (see [ds_snapshot()]).
 #'
 #' @section Names for gsm:
-#' With `names = "gsm"` the tables can go straight into the workflows of
-#' gsm.mapping (tried with 1.1.6 and 1.4.0) and into the metrics of gsm.kri.
-#' They have the same rows in the same order, and the same columns with the same
-#' types, but for the differences listed here.
+#' With `names = "gsm"` and `engine_columns = FALSE` the tables can go straight
+#' into the workflows of gsm.mapping (tried with 1.1.6 and 1.4.0), and the
+#' tables those make into the metrics of gsm.kri. They have the same rows in the
+#' same order, and the same columns with the same types, but for the differences
+#' listed here.
 #'
 #' Raw_SUBJ then shows each enrolled participant's treatment arm, so a caller who
 #' holds the treatment codes must hide its `arm`, as that of Raw_Randomization.
+#'
+#' `rs_dt` of Raw_OverallResponse, `visit_dt` of Raw_VISIT and `pkdat` of Raw_PK
+#' stay text, as gsm.datasim writes them. As `rs_dt` is text, gsm.mapping's
+#' Mapped_Death has the deaths but no progression (`pd_date` is blank), and there
+#' is no error. For the progressions with 1.1.6, make `rs_dt` a date first, with
+#' [as.Date()]; 1.4.0 finds none even then, as it looks for the response
+#' `Progressive Disease` and these tables say `PD`.
 #'
 #' gsm.mapping's `Ingest()` renames columns itself, so give it the default names.
 #'

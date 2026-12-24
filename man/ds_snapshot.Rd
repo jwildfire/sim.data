@@ -40,13 +40,21 @@ every later one, apart from those date-dependent columns.
 }
 \section{Names for gsm}{
 
-With \code{names = "gsm"} the tables can go straight into the workflows of
-gsm.mapping (tried with 1.1.6 and 1.4.0) and into the metrics of gsm.kri.
-They have the same rows in the same order, and the same columns with the same
-types, but for the differences listed here.
+With \code{names = "gsm"} and \code{engine_columns = FALSE} the tables can go straight
+into the workflows of gsm.mapping (tried with 1.1.6 and 1.4.0), and the
+tables those make into the metrics of gsm.kri. They have the same rows in the
+same order, and the same columns with the same types, but for the differences
+listed here.
 
 Raw_SUBJ then shows each enrolled participant's treatment arm, so a caller who
 holds the treatment codes must hide its \code{arm}, as that of Raw_Randomization.
+
+\code{rs_dt} of Raw_OverallResponse, \code{visit_dt} of Raw_VISIT and \code{pkdat} of Raw_PK
+stay text, as gsm.datasim writes them. As \code{rs_dt} is text, gsm.mapping's
+Mapped_Death has the deaths but no progression (\code{pd_date} is blank), and there
+is no error. For the progressions with 1.1.6, make \code{rs_dt} a date first, with
+\code{\link[=as.Date]{as.Date()}}; 1.4.0 finds none even then, as it looks for the response
+\verb{Progressive Disease} and these tables say \code{PD}.
 
 gsm.mapping's \code{Ingest()} renames columns itself, so give it the default names.
 }
