@@ -454,9 +454,8 @@ export function readConfig(document, engine) {
 //   from: "study file", "protocol", "default" or "worked out";
 //   planned: what the protocol says; absent when it does not say it, as always
 //     for study_id, study_end and pk_samples;
-//   departs: "protocol" when value is not the planned one, "default" when
-//     nothing is planned and the file sets another value than the default,
-//     else null.
+//   departs: null when value is start; else "protocol" when the protocol says
+//     another value, "default" when nothing is planned, whatever the default is.
 // document is a parsed study file, or what readConfig() returned.
 export function settingsOf(document, engine) {
   const config = readConfig(document, engine);
@@ -495,7 +494,7 @@ export function settingsOf(document, engine) {
     const planned = name === "study_id" || name === "study_end" ? undefined : protocol?.params[name] || undefined;
     const sized = name === "n_participants" && protocol !== null && study.values.n_planned.value > 0;
     const from = set ? "study file" : Object.hasOwn(given, name) ? "protocol" : same(value, d.default) && !sized ? "default" : "worked out";
-    const changed = value !== null && !same(value, planned ?? d.default) && (planned !== undefined || !same(value, start));
+    const changed = value !== null && !same(value, start);
     return {
       name, group: d.group, kind: "setting", label: d.label ?? null, unit: d.unit ?? null, value, start, from,
       ...(planned !== undefined && { planned }), departs: !changed ? null : planned === undefined ? "default" : "protocol",
@@ -508,7 +507,7 @@ export function settingsOf(document, engine) {
     const byPlan = protocol !== null && Object.hasOwn(protocol.reference, r.id);
     // A protocol without arms says nothing of them, and none has PK samples.
     const planned = byPlan && (start.length > 0 || (r.id !== "arms" && r.id !== "pk_samples"));
-    const changed = !sameRows(value, start) && (planned || !sameRows(value, referenceTable(engine, r.id)));
+    const changed = !sameRows(value, start);
     return {
       name: r.id, group: r.group, kind: "table", label: r.label ?? null, unit: null, value: value.length, start: start.length,
       from: Object.hasOwn(config.reference, r.id) ? "study file" : byPlan ? "protocol" : "default",

@@ -65,13 +65,13 @@ test_that("the list says where a value comes from, what it was, and what it depa
     expect_identical(got, lapply(list(value = value, start = start, from = from, planned = planned, departs = departs), as.character), info = name)
   }
   x <- ds_settings(fixture("study_changed-settings.yaml"))
-  # Not a change: the study's own id, and values that are the planned or the default ones.
+  # Not a change: the study's own id, and values that the study has without the file's line.
   row("study_id", "changed-settings", "changed-settings", "study file")
   row("indication", "Gout", "Gout", "study file", "Gout")
   row("visit_gap_days", "28", "28", "study file")
   row("arms", 3, 3, "study file", 3)
-  # Without it, enough are screened for the 90 planned.
-  row("n_participants", "100", "120", "study file")
+  # The default, and without it enough are screened for the 90 planned.
+  row("n_participants", "100", "120", "study file", NA, "default")
   row("phase", "P3", "P2", "study file", "P2", "protocol")
   row("visit_ecgs", 0, 2, "study file", 2, "protocol")
   # The protocol names no therapeutic area, and the study record then has none.
@@ -117,7 +117,7 @@ test_that("the list says where a value comes from, what it was, and what it depa
   # A protocol says nothing of PK samples, nor of arms when it names none.
   pk <- ds_reference("pk_samples", shared)
   x <- ds_settings(file(pk_samples = pk), shared)
-  row("pk_samples", nrow(pk), 0, "study file")
+  row("pk_samples", nrow(pk), 0, "study file", NA, "default")
   x <- ds_settings(file(pk_samples = pk[1:2, ]), shared)
   row("pk_samples", 2, 0, "study file", NA, "default")
   p$arms <- NULL
@@ -127,6 +127,45 @@ test_that("the list says where a value comes from, what it was, and what it depa
   p$participants <- 900000
   x <- ds_settings(c(file(), list(conduct = list(n_participants = 50))), shared)
   row("n_participants", "50", NA, "study file", NA, "default")
+})
+
+test_that("a default in the file departs where the study would have another value without it", {
+  p <- jsonlite::read_json(fixture("protocol_small.json"))
+  departs <- function(conduct = list(), ..., file = p, findings = list()) {
+    x <- ds_settings(list(format = "study.portfolio/study/1", id = "a", origin = "simulated", seed = 1,
+      protocol = list(file = file, ...), conduct = conduct, findings = findings), shared)
+    x <- x[!is.na(x$departs), ]
+    stats::setNames(x$departs, x$name)
+  }
+  # A protocol alone, or none, changes nothing.
+  expect_length(departs(), 0)
+  expect_length(departs(file = NULL), 0)
+  # The study would run to the last visit.
+  expect_identical(departs(list(months = 12)), c(months = "default"))
+  expect_identical(departs(list(study_end = "months")), c(study_end = "default"))
+  # 90 are planned, which needs 120.
+  expect_identical(departs(list(n_participants = 100)), c(n_participants = "default"))
+  expect_length(departs(list(n_participants = 120)), 0)
+  p$participants <- 900000
+  expect_identical(departs(list(n_participants = 100)), c(n_participants = "default"))
+  p$participants <- 90
+  # The rows of the package over a protocol that says nothing of them, or something else.
+  pk <- ds_reference("pk_samples", shared)
+  expect_identical(departs(pk_samples = pk), c(pk_samples = "default"))
+  expect_identical(departs(visit_plan = ds_reference("visit_plan", shared), visit_forms = list(), visit_labs = list(),
+    visit_ecgs = list(), visit_scores = list()),
+    c(visit_ecgs = "protocol", visit_forms = "protocol", visit_labs = "protocol", visit_plan = "protocol"))
+  p$arms <- NULL
+  expect_identical(departs(arms = ds_reference("arms", shared)), c(arms = "default"))
+  # The protocol names no therapeutic area, and the study record then has none.
+  expect_identical(departs(therapeutic_area = "Oncology"), c(therapeutic_area = "default"))
+  # Defaults that the study has anyway, with a protocol and without one.
+  expect_length(departs(list(dropout_rate = 0.15, screen_fail_rate = 0.25), visit_gap_days = 28, findings = list(ie_violation_rate = 0.05)), 0)
+  expect_length(departs(list(months = 12, study_end = "months", n_participants = 100, enroll_months = 6), pk_samples = pk,
+    therapeutic_area = "Oncology", findings = list(ie_violation_rate = 0.05), file = NULL), 0)
+  # An enrollment that is cut to the length of the study, written out or not.
+  expect_identical(departs(list(months = 3), file = NULL), c(months = "default"))
+  expect_identical(departs(list(months = 3, enroll_months = 3), file = NULL), c(months = "default"))
 })
 
 test_that("a long number that R reads a little off is no change, and one that differs in 15 digits is", {

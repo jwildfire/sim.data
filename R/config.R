@@ -312,10 +312,11 @@ follow_links <- function(file, folder) {
 #'   ends the study or which PK samples are taken, and its name is not the study's
 #'   id, so `study_end`, `pk_samples` and `study_id` have none. Nor has `arms` when
 #'   the protocol names no arms;
-#' * `departs`: `protocol` when the value is not the planned one; `default` when
-#'   nothing is planned and the file sets a value that is not the default. Tables
-#'   are compared row by row. A value written in the file that is the same anyway
-#'   does not depart, nor does one that is worked out.
+#' * `departs`: whether the file changes the value, so that it is not `start`:
+#'   `protocol` when the protocol says another; `default`, which stands for nothing
+#'   planned, when the protocol says none or there is no protocol. So a default
+#'   written in the file departs where the study would have another value without
+#'   it. Tables are compared row by row.
 #' @seealso [ds_config()], which reads and checks the file.
 #' @export
 #' @examples
@@ -356,7 +357,7 @@ ds_settings <- function(config, workflows = ds_workflows()) {
     sized <- nm == "n_participants" && !is.null(protocol) && study$values$n_planned > 0
     from <- if (set) "study file" else if (nm %in% names(given)) "protocol" else
       if (same(value, d$default) && !sized) "default" else "worked out"
-    changed <- !is.null(value) && !same(value, planned %||% d$default) && (!is.null(planned) || !same(value, start))
+    changed <- !is.null(value) && !same(value, start)
     list(value = text(value), start = text(start), from = from, planned = text(planned),
       departs = if (!changed) NA_character_ else if (is.null(planned)) "default" else "protocol")
   })
@@ -369,7 +370,7 @@ ds_settings <- function(config, workflows = ds_workflows()) {
     by_plan <- id %in% names(protocol$reference)
     # A protocol without arms says nothing of them, and none has PK samples.
     planned <- by_plan && (nrow(start) > 0L || !id %in% c("arms", "pk_samples"))
-    changed <- !same_rows(value, start) && (planned || !same_rows(value, rows(workflows)))
+    changed <- !same_rows(value, start)
     list(
       value = text(nrow(value)), start = text(nrow(start)),
       from = if (id %in% names(config$reference)) "study file" else if (by_plan) "protocol" else "default",

@@ -2737,7 +2737,7 @@
         "start": "120",
         "from": "study file",
         "planned": null,
-        "departs": null
+        "departs": "default"
       },
       {
         "name": "n_sites",

@@ -147,12 +147,41 @@ if (!given.length) {
   }
   // A protocol says nothing of PK samples, nor of arms when it names none.
   const silent = settingsOf(study({ protocol: { file: protocol({}), arms: [{ arm_name: "A", arm_weight: 1 }], pk_samples: referenceTable(engine, "pk_samples") } }), engine);
-  for (const [name, departs] of [["arms", "default"], ["pk_samples", null]]) {
+  for (const name of ["arms", "pk_samples"]) {
     const x = silent.find((r) => r.name === name);
-    listIs.push(x.start === 0 && !("planned" in x) && x.departs === departs);
+    listIs.push(x.start === 0 && !("planned" in x) && x.departs === "default");
   }
   if (listIs.includes(false)) bad++;
   console.log((listIs.includes(false) ? "DIFFERENT " : "equal     ") + "the list of settings in JavaScript: " + listIs.join(", "));
+  // What departs, by the same cases as in tests/testthat/test-config.R.
+  const small = (more) => ({ ...JSON.parse(fs.readFileSync(path.join(FIXTURES, "protocol_small.json"), "utf8")), ...more });
+  const rowsOf = (id) => referenceTable(engine, id);
+  const none = { visit_forms: [], visit_labs: [], visit_ecgs: [], visit_scores: [] };
+  const planned = { visit_plan: "protocol", visit_forms: "protocol", visit_labs: "protocol", visit_ecgs: "protocol" };
+  const rate = { ie_violation_rate: 0.05 };
+  for (const [what, file, conduct, more, findings, want] of [
+    ["a protocol alone", small(), {}, {}, {}, {}],
+    ["nothing", null, {}, {}, {}, {}],
+    ["the default months over a protocol", small(), { months: 12 }, {}, {}, { months: "default" }],
+    ["study_end over a protocol", small(), { study_end: "months" }, {}, {}, { study_end: "default" }],
+    ["the default n_participants over a plan", small(), { n_participants: 100 }, {}, {}, { n_participants: "default" }],
+    ["the n_participants that a plan needs", small(), { n_participants: 120 }, {}, {}, {}],
+    ["n_participants over a plan for too many", small({ participants: 900000 }), { n_participants: 100 }, {}, {}, { n_participants: "default" }],
+    ["the default PK samples over a protocol", small(), {}, { pk_samples: rowsOf("pk_samples") }, {}, { pk_samples: "default" }],
+    ["the default visits over a protocol", small(), {}, { visit_plan: rowsOf("visit_plan"), ...none }, {}, planned],
+    ["the default arms over a protocol without arms", small({ arms: undefined }), {}, { arms: rowsOf("arms") }, {}, { arms: "default" }],
+    ["the default area over a protocol without one", small(), {}, { therapeutic_area: "Oncology" }, {}, { therapeutic_area: "default" }],
+    ["defaults over a protocol", small(), { dropout_rate: 0.15, screen_fail_rate: 0.25 }, { visit_gap_days: 28 }, rate, {}],
+    ["defaults without a protocol", null, { months: 12, study_end: "months", n_participants: 100, enroll_months: 6 },
+      { pk_samples: rowsOf("pk_samples"), therapeutic_area: "Oncology" }, rate, {}],
+    ["an enrollment cut to the study", null, { months: 3 }, {}, {}, { months: "default" }],
+    ["the same enrollment written out", null, { months: 3, enroll_months: 3 }, {}, {}, { months: "default" }],
+  ]) {
+    const list = settingsOf(study({ protocol: { file, ...more }, conduct, findings }), engine);
+    const got = Object.fromEntries(list.filter((x) => x.departs !== null).map((x) => [x.name, x.departs]));
+    if (!isDeepStrictEqual(got, want)) bad++;
+    console.log((isDeepStrictEqual(got, want) ? "equal     " : "DIFFERENT ") + "what departs with " + what + ": " + JSON.stringify(got));
+  }
   // Rows are written there with only the columns that hold something. The
   // sites that outliers picks are in the run's tables, never in a file.
   const given = {

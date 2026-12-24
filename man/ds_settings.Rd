@@ -30,10 +30,11 @@ protocol says, else the default, or what is worked out then;
 ends the study or which PK samples are taken, and its name is not the study's
 id, so \code{study_end}, \code{pk_samples} and \code{study_id} have none. Nor has \code{arms} when
 the protocol names no arms;
-\item \code{departs}: \code{protocol} when the value is not the planned one; \code{default} when
-nothing is planned and the file sets a value that is not the default. Tables
-are compared row by row. A value written in the file that is the same anyway
-does not depart, nor does one that is worked out.
+\item \code{departs}: whether the file changes the value, so that it is not \code{start}:
+\code{protocol} when the protocol says another; \code{default}, which stands for nothing
+planned, when the protocol says none or there is no protocol. So a default
+written in the file departs where the study would have another value without
+it. Tables are compared row by row.
 }
 }
 \description{
