@@ -80,7 +80,9 @@ From the last to the first:
 
 A \code{protocol} given here stands in for the study file's whole protocol part:
 the protocol file it names, and every setting and table under \code{protocol}. The
-file's id, seed, \code{conduct} and \code{findings} stay. A note of the run says so.
+file's id, seed, \code{conduct} and \code{findings} stay. A note of the run says so, and
+another says when the file still sets how many are screened or how long the
+study runs.
 }
 
 \examples{

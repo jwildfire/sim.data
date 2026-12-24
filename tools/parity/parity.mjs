@@ -276,6 +276,12 @@ const CASES = [
     name: "config-nothing-to-stand-in-for", params: {}, protocol: protocolFiles[2],
     config: study({ protocol: { study_id: "case-1" }, conduct: { n_sites: 2, n_participants: 12, screen_fail_rate: 0.1 } }),
   },
+  // What the file still sets of the size and the length is said in the notes.
+  ...[[{}, { months: 9 }], [{ study_end: "last_visit" }, { months: 9 }], [{ months: 7 }, { months: 9 }], [{}, { study_end: "months" }],
+    [{ n_participants: 9 }, { study_end: "last_visit" }]].map(([params, conduct], i) => ({
+    name: "config-size-and-length-" + (i + 1), params, protocol: protocolFiles[2],
+    config: study({ conduct: { n_sites: 2, n_participants: 12, ...conduct } }),
+  })),
   {
     name: "config-names-a-lost-file", params: {}, protocol: protocolFiles[2],
     config: study({ protocol: { file: "gone.json", phase: "P9" }, conduct: { n_sites: 2, n_participants: 12 } }),

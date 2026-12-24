@@ -461,7 +461,9 @@ export function configOf(run) {
 function studySettings(shipped, { params = {}, reference = {}, protocol = null, config = null }, sized = true) {
   const declared = shipped.params || {};
   const notes = [];
-  if (config !== null && protocol !== null) {
+  const standsIn = config !== null && protocol !== null;
+  const said = params;
+  if (standsIn) {
     config = withoutProtocolPart(config, shipped);
     if (config.leftOut) {
       notes.push("The protocol given in the call stands in for the study file's whole protocol part: " +
@@ -486,6 +488,17 @@ function studySettings(shipped, { params = {}, reference = {}, protocol = null, 
       const size = plannedSize(values, declared.n_participants.max);
       values.n_participants.value = size.n;
       notes.push(size.note);
+    }
+    if (standsIn) {
+      // What the file says of the size and the length still holds, and the
+      // protocol's own notes say otherwise.
+      const fromFile = (nm) => [config.params, params].every((x) => Object.hasOwn(x, nm)) && !Object.hasOwn(said, nm);
+      if (fromFile("n_participants")) notes.push("The study file sets n_participants, so " + values.n_participants.value + " are screened.");
+      const set = ["months", "study_end"].find(fromFile);
+      if (set && !Object.hasOwn(said, "months") && values.study_end.value === "months") {
+        notes.push("The study file sets " + set + ", so the study ends at " + values.months.value +
+          " months, also when the protocol's last visit is later.");
+      }
     }
     const on = Object.entries(values).filter(([nm, v]) => declared[nm].group === "findings" && typeof v.value === "number" && v.value > 0);
     if (on.length) {

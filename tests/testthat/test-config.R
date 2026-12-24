@@ -116,6 +116,10 @@ test_that("a protocol given in the call stands in for the file's whole protocol 
     expect_setequal(ds_table(r, "raw_visit")$foldername, p$reference$visit_plan$visit_name)
     expect_match(r$notes, said, all = FALSE)
     expect_true(all(p$notes %in% r$notes))
+    # How many are screened is the file's, and so is the length, if it says one.
+    expect_match(r$notes, if (identical(f, whole)) "^The study file sets n_participants, so 60 are screened\\.$" else
+      "^The study file sets n_participants, so 25 are screened\\.$", all = FALSE)
+    expect_false(any(grepl("sets months", r$notes)))
     expect_identical(r$params$n_sites, if (identical(f, whole)) 6L else 3L)
     expect_identical(r$params$dropout_rate, if (identical(f, whole)) 0.1 else 0.3)
     expect_identical(r$params$ie_violation_rate, if (identical(f, whole)) 0.1 else if (identical(f, gone)) 0.5 else 0.05)
@@ -131,6 +135,34 @@ test_that("a protocol given in the call stands in for the file's whole protocol 
   s <- study_settings(list(), list(), other, shared, ds_config(study_file("protocol: {study_id: small-1}", "conduct: {n_sites: 2}")))
   expect_false(any(grepl("stands in", s$notes)))
   expect_identical(s$values$study_id, "small-1")
+})
+
+test_that("a run says when the study file still sets the size or the length beside a protocol in the call", {
+  protocol <- fixture("protocol_small.json")
+  notes <- function(file, params = list(), protocol. = protocol) {
+    n <- study_settings(params, list(), protocol., shared, ds_config(file))$notes
+    n[startsWith(n %||% character(), "The study file sets")]
+  }
+  size <- "The study file sets n_participants, so 30 are screened."
+  length <- "The study file sets months, so the study ends at 9 months, also when the protocol's last visit is later."
+  f <- study_file("conduct: {n_participants: 30, months: 9}")
+  expect_identical(notes(f), c(size, length))
+  # Not what the call sets itself, nor what the file does not say.
+  expect_identical(notes(f, list(n_participants = 40)), length)
+  expect_identical(notes(f, list(months = 7)), size)
+  expect_identical(notes(f, list(study_end = "last_visit")), size)
+  expect_length(notes(study_file("conduct: {n_sites: 2}")), 0)
+  expect_length(notes(study_file("conduct: {study_end: last_visit}")), 0)
+  # Without a number, the study ends at the default one.
+  g <- study_file("conduct: {study_end: months}")
+  expect_identical(notes(g), "The study file sets study_end, so the study ends at 12 months, also when the protocol's last visit is later.")
+  expect_length(notes(g, list(study_end = "last_visit")), 0)
+  # A file that holds its own protocol, or none, is one study: nothing to say.
+  expect_length(notes(f, protocol. = NULL), 0)
+  # The file ds_write_config() writes holds every setting.
+  g <- file.path(withr_dir(), "all.yaml")
+  ds_write_config(f, g, shared)
+  expect_identical(notes(g), c(size, length))
 })
 
 test_that("a protocol study in a file with no number screens enough for the number planned", {
@@ -251,7 +283,8 @@ test_that("the plain words of YAML are read by the rules of YAML 1.2", {
 })
 
 test_that("a study written to a file and read again is the same, row for row", {
-  hostile <- ds_run(list(study_id = "hostile-1", n_participants = 30, n_sites = 3, dropout_rate = 1 / 3, product = "a\"b\\c: {#} '\u2028\u00e9\U0001F600\n- x"),
+  hostile <- ds_run(list(study_id = "hostile-1", n_participants = 30, n_sites = 3, dropout_rate = 1 / 3, indication = "a line\n",
+      product = "a\"b\\c: {#} '\u2028\u00e9\U0001F600\n- x"),
     seed = "00012", protocol = fixture("protocol_hostile.json"))
   plain <- ds_run(list(study_id = "plain-1", n_participants = 25, n_sites = 2, enroll_months = 12), seed = 9)
   on.exit({

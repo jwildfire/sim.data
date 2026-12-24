@@ -42,7 +42,9 @@
 #'
 #' A `protocol` given here stands in for the study file's whole protocol part:
 #' the protocol file it names, and every setting and table under `protocol`. The
-#' file's id, seed, `conduct` and `findings` stay. A note of the run says so.
+#' file's id, seed, `conduct` and `findings` stay. A note of the run says so, and
+#' another says when the file still sets how many are screened or how long the
+#' study runs.
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
@@ -164,7 +166,9 @@ not_workflows <- "`workflows` must come from ds_workflows()."
 study_settings <- function(params, reference, protocol, workflows, config = NULL, sized = TRUE) {
   if (!inherits(workflows, "sim_data_workflows")) stop(not_workflows, call. = FALSE)
   notes <- NULL
-  if (!is.null(protocol) && !is.null(config)) {
+  stands_in <- !is.null(protocol) && !is.null(config)
+  said <- names(params)
+  if (stands_in) {
     without <- without_protocol_part(config, workflows)
     if (without$said) {
       notes <- paste(
@@ -194,6 +198,19 @@ study_settings <- function(params, reference, protocol, workflows, config = NULL
       size <- planned_size(values, declared$n_participants$max)
       values$n_participants <- size$n
       notes <- c(notes, size$note)
+    }
+    if (stands_in) {
+      # What the file says of the size and the length still holds, and the
+      # protocol's own notes say otherwise.
+      from_file <- setdiff(intersect(names(config$params), names(params)), said)
+      if ("n_participants" %in% from_file) {
+        notes <- c(notes, paste0("The study file sets n_participants, so ", limit_text(values$n_participants), " are screened."))
+      }
+      set <- intersect(c("months", "study_end"), from_file)
+      if (length(set) && !"months" %in% said && identical(values$study_end, "months")) {
+        notes <- c(notes, paste0("The study file sets ", set[1L], ", so the study ends at ", limit_text(values$months),
+          " months, also when the protocol's last visit is later."))
+      }
     }
     notes <- c(notes, planted_errors(values, declared))
   }
