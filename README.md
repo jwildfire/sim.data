@@ -741,8 +741,8 @@ appends the rows and the event workflow that calls it.
   60ed676, Raw_VS included). No mapping reads Raw_ConMeds. gsm.mapping is
   not on CRAN, so the package does not use it and CI does not install it.
   `tools/gsm-mapping-check.R` is a local check for a machine that has
-  gsm.mapping 1.3.0.9000 from its dev branch (it stops at once with any
-  other version): it compares the kept list with it and runs all its
+  gsm.mapping. With 1.3.0.9000, from its dev branch, it compares the kept list
+  with it and runs all its
   mapping workflows on full snapshots of the default study with seeds 1 and
   2 and on a mid-study snapshot of a larger study. Of the 27 mappings, 26
   run there; the Consents mapping needs `gsm.endpoints`, and is reported as
@@ -753,7 +753,10 @@ appends the rows and the event workflow that calls it.
   mapping counts a progression only for the response 'Progressive Disease'
   and a death in Raw_STUDCOMP only for 'DEATH'; gsm.datasim and sim.data
   write 'PD' and 'Death', so there Mapped_Death holds the deaths of
-  Raw_Death only, and the check expects that.
+  Raw_Death only, and the check expects that. With that version, 1.1.6 or
+  1.4.0 it also gives the tables of `ds_snapshot(names = "gsm")` straight to
+  the mapping workflows and, with the folder of a study.builder checkout,
+  runs study.builder's own layers on them. It stops with any other version.
 - The raw tables follow the schema of the raw tables gsm.datasim writes (its
   dev branch, 2.2.0.9000 at commit 284398e): every table, column name, order
   and type, coded value set, date format and key.
