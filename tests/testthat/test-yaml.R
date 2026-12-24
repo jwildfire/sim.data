@@ -324,5 +324,5 @@ test_that("a file that is not read stops with one sentence and the class sim_dat
   closed <- yaml_file("a: 1")
   Sys.chmod(closed, "000")
   skip_if(file.access(closed, 4) == 0, "every file can be read here")
-  expect_identical(said(ds_read_document(closed)), "The study file could not be read: cannot open the connection")
+  expect_identical(said(ds_read_document(closed)), "The study file could not be read: it cannot be opened.")
 })

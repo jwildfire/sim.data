@@ -487,7 +487,10 @@ read_file <- function(path, what, as_written) {
   }
   if (file.size(path) > most_json) stop("The ", what, " file is larger than 10 MB.", call. = FALSE)
   fail <- function(e) stop(unread, brief(trim_ends(conditionMessage(e)), 1000L), call. = FALSE)
-  bytes <- tryCatch(suppressWarnings(readBin(path, "raw", file.size(path))), error = fail)
+  # R says why in the language of the session.
+  bytes <- tryCatch(suppressWarnings(readBin(path, "raw", file.size(path))), error = function(e) {
+    stop(unread, "it cannot be opened.", call. = FALSE)
+  })
   if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
   if (!validUTF8(rawToChar(bytes))) stop(unread, "it is not UTF-8 text.", call. = FALSE)
   # A mark some editors put in front of UTF-8 text.
