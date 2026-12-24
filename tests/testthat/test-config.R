@@ -1,5 +1,8 @@
 fixture <- function(name) test_path("fixtures", name)
 whole <- fixture("study_all-parts.yaml")
+# Loaded once: that is most of the time a small file takes to read.
+shared <- ds_workflows()
+ds_config <- function(config) sim.data::ds_config(config, shared)
 
 # A study file with the lines given after its head, in a folder of its own.
 study_file <- function(..., name = "study.yaml", head = c("format: study.portfolio/study/1", "id: small-1", "origin: simulated", "seed: 5")) {
@@ -65,7 +68,7 @@ test_that("a study file holds a whole study", {
   expect_identical(st$protocol_title, x$protocol$params$study_title)
   expect_setequal(ds_table(r, "raw_randomization")$arm, c("Placebo", "Low dose"))
   # The arguments of the call win over the file.
-  x <- study_settings(list(n_sites = 2, months = 9), list(arms = list(list(arm_name = "One", arm_weight = 1))), NULL, ds_workflows(), x)
+  x <- study_settings(list(n_sites = 2, months = 9), list(arms = list(list(arm_name = "One", arm_weight = 1))), NULL, shared, x)
   expect_identical(x$values$n_sites, 2L)
   expect_identical(x$values$months, 9L)
   expect_identical(x$values$study_end, "months")
@@ -76,9 +79,9 @@ test_that("the seed of the file is used unless the call gives one", {
   f <- study_file("conduct: {n_participants: 12, n_sites: 2}")
   quoted <- study_file("conduct: {n_participants: 12, n_sites: 2}",
     head = c("format: study.portfolio/study/1", "id: small-1", "origin: simulated", "seed: '5'"))
-  a <- ds_run(config = f)
-  b <- ds_run(config = quoted)
-  one <- ds_run(config = f, seed = 1)
+  a <- ds_run(config = f, workflows = shared)
+  b <- ds_run(config = quoted, workflows = shared)
+  one <- ds_run(config = f, seed = 1, workflows = shared)
   on.exit(lapply(list(a, b, one), ds_close))
   expect_same_study(a, b)
   expect_identical(a$seed, "5")
@@ -87,7 +90,7 @@ test_that("the seed of the file is used unless the call gives one", {
 })
 
 test_that("a protocol given in the call takes the place of the file's", {
-  s <- study_settings(list(), list(), fixture("protocol_full.json"), ds_workflows(), ds_config(whole))
+  s <- study_settings(list(), list(), fixture("protocol_full.json"), shared, ds_config(whole))
   expect_identical(s$values$study_title, ds_protocol(fixture("protocol_full.json"))$params$study_title)
   expect_identical(s$values$phase, "Phase 3")
   expect_identical(s$values$study_id, "demo-301")
@@ -96,7 +99,7 @@ test_that("a protocol given in the call takes the place of the file's", {
 test_that("a protocol study in a file with no number screens enough for the number planned", {
   f <- study_file("protocol: {file: p.json}", "conduct: {screen_fail_rate: 0.1}")
   file.copy(fixture("protocol_small.json"), file.path(dirname(f), "p.json"))
-  s <- study_settings(list(), list(), NULL, ds_workflows(), ds_config(f))
+  s <- study_settings(list(), list(), NULL, shared, ds_config(f))
   expect_identical(s$values$n_participants, 100L)
   expect_match(s$notes, "so 100 are screened\\.$", all = FALSE)
 })
@@ -224,7 +227,7 @@ test_that("a study written to a file and read again is the same, row for row", {
     for (name in c("study.yaml", "study.json")) {
       f <- file.path(dir, paste0(r$params$study_id, "-", name))
       expect_identical(ds_write_config(r, f), f)
-      again <- ds_run(config = f)
+      again <- ds_run(config = f, workflows = shared)
       expect_same_study(r, again)
       expect_length(again$notes, 0)
       ds_close(again)
@@ -245,7 +248,7 @@ test_that("a study written to a file and read again is the same, row for row", {
   # A study read from a file is written in full too.
   f <- file.path(dir, "from-config.yaml")
   ds_write_config(whole, f)
-  s <- function(config) study_settings(list(), list(), NULL, ds_workflows(), ds_config(config))
+  s <- function(config) study_settings(list(), list(), NULL, shared, ds_config(config))
   expect_equal(s(f)$values, s(whole)$values, tolerance = 0)
   expect_identical(s(f)$workflows, s(whole)$workflows)
 })
@@ -278,7 +281,7 @@ test_that("writing over a study file keeps the parts of other tools", {
 
 test_that("a study whose id a study file cannot hold is not written", {
   r <- structure(list(params = list(study_id = "DS-001")), class = "sim_data_run")
-  r$workflows <- ds_workflows()
+  r$workflows <- shared
   f <- file.path(withr_dir(), "study.yaml")
   expect_error(ds_write_config(r, f), "this study's is DS-001. Run it with another study_id, such as ds-001.", fixed = TRUE)
   expect_false(file.exists(f))
