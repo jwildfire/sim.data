@@ -9,7 +9,8 @@
 #'     `reads`, `appends`, `creates`, `calls` (the ids), `table` (for a leaf:
 #'     its name, gsm name, whether it is kept with the run and in no snapshot
 #'     (`run_only`), whether only a study that has rows of it has it in its
-#'     snapshots (`optional`), and columns), `steps` (each step's `name` (its
+#'     snapshots (`optional`), its columns, and those that only snapshots with
+#'     gsm's names have (`only_gsm`)), `steps` (each step's `name` (its
 #'     output), `kind` (`Sql` or `Call`), `when`, and for an Sql step its
 #'     `sql`, for a Call step its parameters) and `yaml` (the file text);
 #'   * `edges`: one entry per Call step: `from`, `to`, `step` and the Call
@@ -48,12 +49,8 @@ ds_graph <- function(workflows = ds_workflows()) {
         gsm = w$table$gsm %||% NA_character_,
         run_only = isTRUE(w$table$run_only),
         optional = isTRUE(w$table$optional),
-        columns = lapply(w$table$columns, function(c) {
-          list(
-            name = c$name, type = c$type, gsm = c$gsm %||% NA_character_,
-            internal = isTRUE(c$internal)
-          )
-        })
+        columns = lapply(w$table$columns, graph_column),
+        only_gsm = lapply(w$table$only_gsm, graph_column)
       ),
       steps = steps,
       yaml = w$yaml
@@ -81,6 +78,10 @@ ds_graph <- function(workflows = ds_workflows()) {
     )
   })
   list(nodes = nodes, edges = edges, reference = unname(reference))
+}
+
+graph_column <- function(c) {
+  list(name = c$name, type = c$type, gsm = c$gsm %||% NA_character_, internal = isTRUE(c$internal))
 }
 
 call_params <- function(p) {

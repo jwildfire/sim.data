@@ -947,7 +947,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1057,7 +1058,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1191,7 +1193,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1241,7 +1244,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1285,7 +1289,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1323,7 +1328,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1385,7 +1391,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1441,7 +1448,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1521,7 +1529,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1589,7 +1598,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1639,7 +1649,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1707,7 +1718,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1781,7 +1793,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1849,7 +1862,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1941,6 +1955,32 @@
             "gsm": null,
             "internal": true
           }
+        ],
+        "only_gsm": [
+          {
+            "name": "lbresn",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "lbresu",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "lbnrlo",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "lbnrhi",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          }
         ]
       },
       "steps": [
@@ -1997,7 +2037,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2065,7 +2106,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2133,7 +2175,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2195,7 +2238,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2281,7 +2325,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2349,7 +2394,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2417,7 +2463,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2497,7 +2544,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2577,7 +2625,8 @@
             "gsm": "Country",
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2645,7 +2694,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2761,7 +2811,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -3045,6 +3096,14 @@
             "gsm": null,
             "internal": true
           }
+        ],
+        "only_gsm": [
+          {
+            "name": "arm",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          }
         ]
       },
       "steps": [
@@ -3107,7 +3166,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -3211,7 +3271,8 @@
             "gsm": "visit",
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -3315,7 +3376,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {

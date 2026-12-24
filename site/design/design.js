@@ -488,22 +488,27 @@ function detailView() {
     d.appendChild(el("h4", { text: `Table ${n.table.name}` + (n.table.gsm ? `, returned as ${n.table.gsm}` : n.table.run_only ? ", kept with the run" : "") }));
     if (n.table.optional) d.appendChild(el("p", { text: ONLY_SOME }));
     const t = el("table", { class: "cols" });
-    t.appendChild(el("thead", null, el("tr", null, el("th", { text: "Column" }), el("th", { text: "Type" }), el("th", { text: "Name in snapshots" }), el("th", { text: "Note" }))));
+    t.appendChild(el("thead", null, el("tr", null, el("th", { text: "Column" }), el("th", { text: "Type" }), el("th", { text: "Name for gsm" }), el("th", { text: "Note" }))));
     const tb = el("tbody");
-    for (const c of arr(n.table.columns)) {
-      tb.appendChild(
-        el("tr", null,
-          el("td", null, code(c.name)),
-          el("td", { text: c.type || "" }),
-          el("td", null, c.internal || n.table.run_only ? "" : code(c.gsm || c.name)),
-          el("td", { text: c.internal ? "internal, left out of snapshots" : "" })),
-      );
+    // The default snapshot has the columns under their own names; one with gsm's
+    // names has them under the third column's, and those of only_gsm as well.
+    const own = arr(n.table.columns);
+    const added = arr(n.table.only_gsm);
+    const row = (c, gsm, note) => tb.appendChild(
+      el("tr", null, el("td", null, code(c.name)), el("td", { text: c.type || "" }), el("td", null, gsm ? code(gsm) : ""), el("td", { text: note })),
+    );
+    for (const c of own) {
+      const x = c.internal && added.find((a) => a.name === c.name);
+      if (x) row(c, x.gsm || x.name, "internal, only in snapshots with gsm's names");
+      else if (c.internal) row(c, "", "internal, left out of snapshots");
+      else row(c, n.table.run_only ? "" : c.gsm || c.name, "");
     }
+    for (const c of added) if (!own.some((o) => o.name === c.name)) row(c, c.gsm || c.name, "made for snapshots with gsm's names");
     t.appendChild(tb);
     d.appendChild(el("div", { class: "table-wrap" }, t));
     d.appendChild(el("p", { class: "hint", text: n.table.run_only
       ? "This table is kept with the run and is in no snapshot. The engine adds event_id to it."
-      : "The engine adds event_id and entered_dt to every table." }));
+      : "The engine adds event_id and entered_dt to every table. A snapshot has the columns under their own names. With names = \"gsm\" it has them under the names for gsm, and site ids start with SITE and not with 0X." }));
   }
 
   d.appendChild(el("h4", { text: `Steps (${n.steps.length})` }));
@@ -556,7 +561,7 @@ function tablesView() {
       const internal = cols.filter((c) => c.internal).length;
       const colText =
         `${cols.length - internal} columns` +
-        (internal ? ` (and ${internal} internal, kept out of snapshots)` : "") +
+        (internal ? ` (and ${internal} internal, kept out of the default snapshots)` : "") +
         ", appended by ";
       li.appendChild(el("p", null, colText, wfLink(n.id), "."));
       if (t.optional) li.appendChild(el("p", { text: ONLY_SOME }));

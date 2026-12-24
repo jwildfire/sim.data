@@ -27,6 +27,9 @@ test_that("ds_graph covers every workflow", {
   for (e in json_edges) expect_false(any(grepl("^from\\.", names(e))))
   leaf <- g$nodes[[which(ids == "raw_ae")]]
   expect_equal(leaf$table$gsm, "Raw_AE")
+  expect_identical(leaf$table$only_gsm, list())
+  lab <- g$nodes[[which(ids == "raw_lb")]]$table
+  expect_identical(vapply(lab$only_gsm, `[[`, "", "name"), c("lbresn", "lbresu", "lbnrlo", "lbnrhi"))
   flagged <- function(key) ids[vapply(g$nodes, function(n) isTRUE(n$table[[key]]), logical(1))]
   expect_setequal(flagged("optional"), c("raw_eg", "raw_qs"))
   expect_setequal(flagged("run_only"), c("arm_profile", "liver_course", "site_profile"))
