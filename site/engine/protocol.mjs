@@ -190,7 +190,7 @@ export function readProtocol(protocol, engine) {
   if (arms.length > 1) notes.push("The protocol gives no randomization ratio, so every arm has the same weight.");
 
   // The study record.
-  const params = { therapeutic_area: "", months: 0 };
+  const params = { therapeutic_area: "", study_end: "last_visit" };
   const studyId = text(protocol, "name").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (studyId) params.study_id = studyId;
   const missing = [];

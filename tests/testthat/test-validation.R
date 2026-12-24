@@ -182,3 +182,21 @@ test_that("a parameter or a column with an unknown key is refused", {
   f[["leaf/rec.yaml"]] <- sub("{name: note, type: VARCHAR}", "{name: note, type: VARCHAR, description: A note, or none}", rec_leaf, fixed = TRUE)
   expect_invalid(f, "rec: column note has an unknown key 'or none'")
 })
+
+test_that("the values, at_most and work_out of a parameter are checked when declared", {
+  with_kids <- function(more) {
+    f <- ok_files()
+    f[["study/study.yaml"]] <- sub("n_kids: {type: integer, default: 3}", more, f[["study/study.yaml"]], fixed = TRUE)
+    f
+  }
+  expect_invalid(with_kids("n_kids: {type: integer, default: 3, values: [3]}"), "n_kids lists values, so it must be a string")
+  expect_invalid(with_kids("n_kids: {type: string, default: a, values: [b, c]}"), "n_kids lists values, so it must be a string")
+  expect_invalid(with_kids("n_kids: {type: integer, default: 3, at_most: nope}"), "the at_most of parameter n_kids must be another number parameter")
+  expect_invalid(with_kids("n_kids: {type: integer, default: 3, work_out: {sql: SELECT 1}}"), "the work_out of parameter n_kids needs sql, and when")
+  end <- "end_by: {type: string, default: a, values: [a, b]}\n    n_kids: {type: integer, default: 3, work_out: {when: {end_by: b}, sql: %s}}"
+  expect_invalid(with_kids(sprintf(end, "SELECT random()")), "the work_out of parameter n_kids uses random")
+  wf <- ds_workflows(write_workflows(with_kids(sprintf(end, "SELECT 5"))))
+  r <- ds_run(list(end_by = "b"), workflows = wf)
+  on.exit(ds_close(r))
+  expect_equal(r$params$n_kids, 5)
+})

@@ -125,6 +125,7 @@ export function resolveParams(params, declared, sums = []) {
     } else if (type === "string") {
       if (typeof v !== "string") throw new Error("Parameter " + nm + " must be a string.");
       if (!storable(v)) throw new Error("Parameter " + nm + " holds a character that cannot be stored.");
+      if (d.values && !d.values.includes(v)) throw new Error("Parameter " + nm + " must be " + d.values.join(" or ") + ".");
     } else {
       throw new Error("Parameter " + nm + " has unknown type '" + type + "'.");
     }
@@ -132,11 +133,47 @@ export function resolveParams(params, declared, sums = []) {
     if (problem) throw new Error("Parameter " + nm + " " + problem);
     out[nm] = { type, value: v };
   }
+  const isGiven = (nm) => Object.hasOwn(params, nm);
+  const isWorkedOut = (nm) => workedOut(declared[nm], (other) => out[other].value);
+  for (const [nm, d] of Object.entries(declared)) {
+    if (isGiven(nm) && isWorkedOut(nm)) {
+      const [[other, value]] = Object.entries(d.work_out.when);
+      throw new Error("Parameter " + nm + " is worked out when " + other + " is " + value + ", so give one of the two, not both.");
+    }
+    // A default is cut to the other parameter; a value given is not moved.
+    const most = d.at_most;
+    if (!most || !out[most] || isWorkedOut(most) || out[nm].value <= out[most].value) continue;
+    if (isGiven(nm)) {
+      throw new Error("Parameter " + nm + " (" + out[nm].value + ") must be at most " + most + " (" + out[most].value + ").");
+    }
+    out[nm].value = out[most].value;
+  }
   for (const s of sums) {
     // The margin keeps shares such as 0.7 and 0.3 from failing on rounding.
     if (s.params.reduce((a, nm) => a + out[nm].value, 0) > s.max + 1e-9) {
       throw new Error("Parameters " + s.params.join(" and ") + " must add up to at most " + s.max + ".");
     }
+  }
+  return out;
+}
+
+// R: is_worked_out(). Whether the parameter declared as `d` is worked out by
+// its SELECT, given the values of the others (valueOf).
+function workedOut(d, valueOf) {
+  if (!d.work_out) return false;
+  const [[other, value]] = Object.entries(d.work_out.when);
+  return valueOf(other) === value;
+}
+
+// R: over_params(). The parameters `given` over those of `base`. The last one
+// to speak of the study's length decides it.
+function overParams(base, given, declared) {
+  const out = { ...base, ...given };
+  for (const [nm, d] of Object.entries(declared)) {
+    if (!d.work_out) continue;
+    const [[other, value]] = Object.entries(d.work_out.when);
+    if (Object.hasOwn(given, nm) && !Object.hasOwn(given, other)) delete out[other];
+    if (!Object.hasOwn(given, nm) && Object.hasOwn(given, other) && given[other] === value) delete out[nm];
   }
   return out;
 }
@@ -277,13 +314,13 @@ export function referenceTable(engine, id) {
   return ref.rows.map((r) => Object.fromEntries(ref.columns.map((c, i) => [c.name, value(r[i], c.type)])));
 }
 
-// R: fill_zero_params(). A parameter that declares `zero` (a SELECT) is
-// worked out by it when it is given as 0.
-async function fillZeroParams(run, declared) {
+// R: work_out_params(). A parameter that declares `work_out` is worked out
+// by its SELECT when the parameter named in `when` has the value given there.
+async function workOutParams(run, declared) {
   for (const [nm, d] of Object.entries(declared)) {
-    if (!d.zero || run.params[nm] !== 0) continue;
+    if (!workedOut(d, (other) => run.params[other])) continue;
     const type = d.type === "integer" ? "INTEGER" : "DOUBLE";
-    await run.db.exec("UPDATE params SET " + nm + " = CAST((" + d.zero + ") AS " + type + ")");
+    await run.db.exec("UPDATE params SET " + nm + " = CAST((" + d.work_out.sql + ") AS " + type + ")");
     run.params[nm] = (await run.db.query("SELECT " + nm + " AS v FROM params")).rows[0].v;
   }
 }
@@ -353,7 +390,7 @@ async function newRun(db, shipped, { params = {}, seed = 1, reference = {}, maxD
   await db.exec("CREATE TABLE params AS SELECT " + (lit.length ? lit.join(", ") : "1 AS no_params"));
   // The checks come first: they are what says that a plan cannot be followed.
   await checkReference(db, engine);
-  await fillZeroParams(run, engine.params || {});
+  await workOutParams(run, engine.params || {});
   return run;
 }
 
@@ -384,7 +421,7 @@ export async function runStudy(db, engine, options = {}) {
     const p = isReadProtocol(options.protocol) ? options.protocol : readProtocol(options.protocol, engine);
     given = {
       ...options,
-      params: { ...p.params, ...namedList(options.params === undefined ? {} : options.params, "params") },
+      params: overParams(p.params, namedList(options.params === undefined ? {} : options.params, "params"), engine.params || {}),
       reference: { ...p.reference, ...namedList(options.reference ?? {}, "reference") },
     };
     notes = p.notes;

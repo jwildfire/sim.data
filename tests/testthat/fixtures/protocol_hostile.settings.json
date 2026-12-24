@@ -1,7 +1,7 @@
 {
   "params": {
     "therapeutic_area": "",
-    "months": 0,
+    "study_end": "last_visit",
     "study_id": "DROP-TABLE-raw-visit",
     "phase": "P2' OR '1'='1",
     "indication": "O'Hara; {{seed}} \\ %s $1",

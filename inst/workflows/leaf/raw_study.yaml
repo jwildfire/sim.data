@@ -52,7 +52,7 @@ steps:
           CAST(NULL AS DATE) AS act_fpfv,
           ev.start_dt AS est_fpfv,
           CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 AS est_lplv,
-          CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1 AS est_lpfv,
+          CAST(ev.start_dt + to_months(ev.enroll_months) AS DATE) - 1 AS est_lpfv,
           CAST(ev.start_dt + to_months(ev.months) AS DATE) + 29 AS db_lock_dt,
           ev.therapeutic_area,
           CASE WHEN ev.indication <> '' THEN ev.indication

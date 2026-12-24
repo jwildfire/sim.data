@@ -28,7 +28,7 @@ visits_of <- function(r) {
 }
 
 test_that("visits fall on their study day, within their window", {
-  r <- ds_run(list(n_participants = 150, n_sites = 6, months = 0), seed = 4, reference = by_day)
+  r <- ds_run(list(n_participants = 150, n_sites = 6, study_end = "last_visit"), seed = 4, reference = by_day)
   on.exit(ds_close(r))
   v <- visits_of(r)
   dosed <- v[!is.na(v$at), ]
@@ -55,14 +55,14 @@ test_that("visits fall on their study day, within their window", {
   expect_equal(d$sdrgend_dt, wk8$dt[match(d$subjid, wk8$subjid)])
 })
 
-test_that("a study runs for its months, or to the last visit when months is 0", {
+test_that("a study ends by its months or at the last visit", {
   ended <- function(...) {
     r <- ds_run(list(n_participants = 120, n_sites = 5, ...), seed = 4, reference = by_day)
     on.exit(ds_close(r))
     x <- ds_table(r, "raw_studcomp")
     list(months = r$params$months, cut = sum(x$compreas == "Study Terminated by Sponsor"), last = max(visits_of(r)$dt))
   }
-  whole <- ended(months = 0)
+  whole <- ended(study_end = "last_visit")
   expect_equal(whole$cut, 0)
   # Six months of enrollment, then up to 87 days: nine months hold them.
   expect_equal(whole$months, 9L)
@@ -71,14 +71,14 @@ test_that("a study runs for its months, or to the last visit when months is 0", 
   expect_gt(short$cut, 0)
   expect_lte(short$last, as.Date("2024-06-30"))
   # The same for a plan by visit gaps.
-  r <- ds_run(list(n_participants = 80, n_sites = 5, months = 0, start_dt = "2023-11-30"), seed = 4)
+  r <- ds_run(list(n_participants = 80, n_sites = 5, study_end = "last_visit", start_dt = "2023-11-30"), seed = 4)
   on.exit(ds_close(r))
   expect_false("Study Terminated by Sponsor" %in% ds_table(r, "raw_studcomp")$compreas)
 })
 
 test_that("a plan with no visit before day 1 has no screening visit", {
   p <- plan(visnam = c("Day 1", "Day 8"), visit_day = c(1, 8))
-  r <- ds_run(list(n_participants = 30, n_sites = 3, months = 0), reference = p)
+  r <- ds_run(list(n_participants = 30, n_sites = 3, study_end = "last_visit"), reference = p)
   on.exit(ds_close(r))
   v <- visits_of(r)
   expect_true(all(v$enrolled))
@@ -108,8 +108,8 @@ test_that("a plan that ends on the day of first dose ends everyone then", {
     plan(visnam = c("Screen", "Dose"), visit_day = c(-7, 1))
   )
   for (p in plans) {
-    for (months in c(12, 0)) {
-      r <- ds_run(list(n_participants = 300, n_sites = 8, months = months, death_rate = 0.2, dropout_rate = 0.4),
+    for (end in c("months", "last_visit")) {
+      r <- ds_run(list(n_participants = 300, n_sites = 8, study_end = end, death_rate = 0.2, dropout_rate = 0.4),
                   reference = p)
       s <- ds_table(r, "raw_subj")
       s <- s[s$enrollyn == "Y", ]

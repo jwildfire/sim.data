@@ -131,7 +131,7 @@ const CASES = [
     name: "at-limits",
     seed: 5,
     params: {
-      n_participants: 30, n_sites: 1, months: 1, enroll_months: 240, visit_gap_days: 1, entry_lag_mean: 365,
+      n_participants: 30, n_sites: 1, months: 1, visit_gap_days: 1, entry_lag_mean: 365,
       ae_rate: 3, conmed_prob: 1, query_rate: 2, pd_rate: 1, death_rate: 0.5, dropout_rate: 0.5,
     },
     as_of: ["2024-01-31", "2099-12-31"],
@@ -163,7 +163,7 @@ const CASES = [
   {
     name: "visits-by-day",
     seed: 13,
-    params: { n_participants: 50, n_sites: 3, months: 0, enroll_months: 3 },
+    params: { n_participants: 50, n_sites: 3, study_end: "last_visit", enroll_months: 3 },
     reference: byDay([
       { visnam: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visnam: "Run-in; --", visit_day: -3, visit_after: 9 },
       { visnam: "Day 1", visit_day: 1 }, { visnam: "Also day 1", visit_day: 1 },
@@ -172,7 +172,7 @@ const CASES = [
     ]),
     as_of: ["2024-05-31"],
   },
-  { name: "to-the-last-visit", seed: 14, params: { n_participants: 20, n_sites: 2, months: 0, visit_gap_days: 21 }, as_of: ["2024-12-31"] },
+  { name: "to-the-last-visit", seed: 14, params: { n_participants: 20, n_sites: 2, study_end: "last_visit", visit_gap_days: 21 }, as_of: ["2024-12-31"] },
   ...protocolFiles.map((protocol) => ({
     name: path.basename(protocol), seed: 601, params: { n_participants: 40, n_sites: 4 }, protocol, as_of: ["2024-06-30"],
   })),
@@ -307,6 +307,7 @@ function rangeCases() {
     bad.push({ [nm]: d.min - step }, { [nm]: d.max + step });
   }
   bad.push({ death_rate: 0.6, dropout_rate: 0.5 }, { death_rate: 0.9 });
+  bad.push({ months: 8, enroll_months: 9 }, { enroll_months: 13 }, { study_end: "never" }, { study_end: "last_visit", months: 9 });
   return bad.map((params, i) => ({ name: "range-" + (i + 1), seed: 1, params, error: true }));
 }
 

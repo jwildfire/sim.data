@@ -146,7 +146,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
     problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, tables))
   }
   # SQL that runs before the workflows: the checks of reference tables and
-  # the `zero` of parameters.
+  # the `work_out` of parameters.
   bad_select <- function(sql) {
     c(
       if (!grepl("^\\s*(select|with)\\b", sql, ignore.case = TRUE)) "something other than SELECT",
@@ -172,12 +172,19 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
     problems <- c(problems, check_params(study_meta$Params), check_param_sums(study_meta$ParamSums, study_meta$Params))
     declared <- study_meta$Params
     for (nm in names(declared)) {
-      zero <- if (is.list(declared[[nm]])) declared[[nm]]$zero
-      if (is.null(zero)) next
+      rule <- if (is.list(declared[[nm]])) declared[[nm]]$work_out
+      if (is.null(rule)) next
+      other <- names(rule$when)
+      if (length(other) != 1L || !is.character(rule$sql) || !isTRUE(rule$when[[1]] %in% declared[[other]]$values)) {
+        problems <- c(problems, sprintf(
+          "study: the work_out of parameter %s needs sql, and when: the one value of another parameter that turns it on", nm
+        ))
+        next
+      }
       bad <- c(if (!isTRUE(declared[[nm]]$type %in% c("integer", "number"))) "a type other than integer or number",
-               bad_select(zero))
+               bad_select(rule$sql))
       if (length(bad)) {
-        problems <- c(problems, sprintf("study: the zero of parameter %s uses %s", nm, paste(bad, collapse = ", ")))
+        problems <- c(problems, sprintf("study: the work_out of parameter %s uses %s", nm, paste(bad, collapse = ", ")))
       }
     }
   }
@@ -212,7 +219,7 @@ print.sim_data_workflows <- function(x, ...) {
 workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot")
 
 param_types <- c("integer", "number", "date", "string")
-param_keys <- c("type", "default", "min", "max", "zero", "description")
+param_keys <- c("type", "default", "min", "max", "values", "at_most", "work_out", "description")
 column_keys <- c("name", "type", "gsm", "internal", "description")
 reference_column_keys <- c("name", "type", "optional", "number_rows", "description")
 
@@ -246,6 +253,15 @@ check_params <- function(p) {
       next
     }
     problems <- c(problems, check_limits(nm, d))
+    if (!is.null(d$values) && !(identical(d$type %||% "string", "string") && isTRUE(d$default %in% d$values))) {
+      problems <- c(problems, sprintf("study: parameter %s lists values, so it must be a string with its default among them", nm))
+    }
+    if (!is.null(d$at_most) && !(isTRUE(d$at_most %in% names(p)) && d$type %in% c("integer", "number") &&
+                                 identical(p[[d$at_most]]$type, d$type) && isTRUE(d$default <= p[[d$at_most]]$default))) {
+      problems <- c(problems, sprintf(
+        "study: the at_most of parameter %s must be another number parameter of its type, with a default no smaller", nm
+      ))
+    }
   }
   if (any(names(p) %in% c(event_cols, "event_dt", "no_params"))) {
     problems <- c(problems, "study: parameters may not be named event_id, parent_id, event_type, rep or event_dt")

@@ -1,7 +1,7 @@
 {
   "params": {
     "therapeutic_area": "",
-    "months": 0,
+    "study_end": "last_visit",
     "study_id": "Example-12",
     "phase": "P2",
     "indication": "Gout",

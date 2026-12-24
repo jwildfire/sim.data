@@ -97,7 +97,7 @@ checks:
     SELECT 'To reach the last planned visit the study would have to run for more than 240 months. '
            || 'Plan it earlier, or give months.' AS problem
     FROM params q
-    WHERE q.months = 0
+    WHERE q.study_end = 'last_visit'
       AND CAST(q.start_dt + to_months(240) AS DATE) <
           CAST(q.start_dt + to_months(q.enroll_months) AS DATE)
           + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)
@@ -108,14 +108,12 @@ checks:
            || ' days to open and screening up to ' || e.screen_days || ' days, but enrollment lasts '
            || e.enroll_days || ' days. Make enroll_months'
            || CASE WHEN e.capped THEN ' and months' ELSE '' END || ' longer.' AS problem
-    FROM (SELECT least(90, q.enroll_for * 15) AS open_days,
+    FROM (SELECT least(90, q.enroll_months * 15) AS open_days,
                  (SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0
                   ORDER BY p.visit_n LIMIT 1) AS screen_days,
-                 CAST(q.start_dt + to_months(q.enroll_for) AS DATE) - q.start_dt AS enroll_days,
-                 q.months <> 0 AND q.months <= q.enroll_months AS capped
-          FROM (SELECT start_dt, months, enroll_months,
-                       CASE WHEN months = 0 THEN enroll_months ELSE least(enroll_months, months) END AS enroll_for
-                FROM params) q) e
+                 CAST(q.start_dt + to_months(q.enroll_months) AS DATE) - q.start_dt AS enroll_days,
+                 q.study_end = 'months' AND q.months <= q.enroll_months AS capped
+          FROM params q) e
     WHERE e.open_days + e.screen_days >= e.enroll_days
   - >-
     SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem

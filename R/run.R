@@ -42,7 +42,7 @@ ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = 
   notes <- NULL
   if (!is.null(protocol)) {
     if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
-    params <- over(protocol$params, params, "`params` must be a named list.")
+    params <- over_params(protocol$params, params, workflows)
     reference <- over(protocol$reference, reference %||% list(), "`reference` must be a named list.")
     notes <- protocol$notes
   }
@@ -140,6 +140,22 @@ over <- function(base, given, not_named) {
   base
 }
 
+# The parameters `given` over those of `base`. The last one to speak of the
+# study's length decides it: `months` given over a protocol, which asks for
+# study_end last_visit, ends the study by months.
+over_params <- function(base, given, workflows) {
+  out <- over(base, given, "`params` must be a named list.")
+  declared <- workflows$workflows[[root_id(workflows)]]$meta$Params
+  for (nm in names(declared)) {
+    when <- declared[[nm]]$work_out$when
+    if (is.null(when)) next
+    other <- names(when)
+    if (nm %in% names(given) && !other %in% names(given)) out[[other]] <- NULL
+    if (!nm %in% names(given) && identical(given[[other]], when[[1]])) out[[nm]] <- NULL
+  }
+  out
+}
+
 new_run <- function(params, seed, workflows, con, max_depth, verbose) {
   if (!inherits(workflows, "sim_data_workflows")) {
     stop("`workflows` must come from ds_workflows().", call. = FALSE)
@@ -196,7 +212,7 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
   ))
   # The checks come first: they are what says that a plan cannot be followed.
   check_reference(con, workflows)
-  fill_zero_params(run, meta$Params)
+  work_out_params(run, meta$Params)
   started <- TRUE
   run
 }
@@ -242,6 +258,9 @@ resolve_params <- function(params, declared, sums = list()) {
       string = {
         if (!is.character(v)) stop("Parameter ", nm, " must be a string.", call. = FALSE)
         if (!storable(v)) stop("Parameter ", nm, " holds a character that cannot be stored.", call. = FALSE)
+        if (length(d$values) && !v %in% d$values) {
+          stop("Parameter ", nm, " must be ", paste(d$values, collapse = " or "), ".", call. = FALSE)
+        }
         v
       },
       stop("Parameter ", nm, " has unknown type '", type, "'.", call. = FALSE)
@@ -249,6 +268,23 @@ resolve_params <- function(params, declared, sums = list()) {
     problem <- range_problem(v, d$min, d$max)
     if (!is.null(problem)) stop("Parameter ", nm, " ", problem, call. = FALSE)
     out[[nm]] <- v
+  }
+  for (nm in names(declared)) {
+    if (nm %in% names(params) && is_worked_out(declared[[nm]], out)) {
+      when <- declared[[nm]]$work_out$when
+      stop("Parameter ", nm, " is worked out when ", names(when), " is ", when[[1]], ", so give one of the two, not both.",
+        call. = FALSE
+      )
+    }
+    # A default is cut to the other parameter; a value given is not moved.
+    most <- declared[[nm]]$at_most
+    if (is.null(most) || is.null(out[[most]]) || is_worked_out(declared[[most]], out) || out[[nm]] <= out[[most]]) next
+    if (nm %in% names(params)) {
+      stop("Parameter ", nm, " (", limit_text(out[[nm]]), ") must be at most ", most, " (", limit_text(out[[most]]), ").",
+        call. = FALSE
+      )
+    }
+    out[[nm]] <- out[[most]]
   }
   for (s in sums) {
     nms <- as.character(unlist(s$params))
@@ -259,6 +295,13 @@ resolve_params <- function(params, declared, sums = list()) {
     }
   }
   out
+}
+
+# Whether the parameter declared as `d` is worked out by its SELECT, given the
+# values of the others (see work_out_params()).
+is_worked_out <- function(d, values) {
+  when <- d$work_out$when
+  !is.null(when) && identical(values[[names(when)]], when[[1]])
 }
 
 # What is wrong with a value outside its declared limits (either may be
@@ -306,14 +349,14 @@ param_literal <- function(v) {
   }
 }
 
-# A parameter that declares `zero` (a SELECT) is worked out by it when it is
-# given as 0, from the other parameters and the reference tables.
-fill_zero_params <- function(run, declared) {
+# A parameter that declares `work_out` is worked out by its SELECT, from the
+# other parameters and the reference tables, when the parameter named in
+# `when` has the value given there.
+work_out_params <- function(run, declared) {
   for (nm in names(declared)) {
-    zero <- declared[[nm]]$zero
-    if (is.null(zero) || run$params[[nm]] != 0) next
+    if (!is_worked_out(declared[[nm]], run$params)) next
     type <- if (declared[[nm]]$type == "integer") "INTEGER" else "DOUBLE"
-    DBI::dbExecute(run$con, paste0("UPDATE params SET ", nm, " = CAST((", trimws(zero), ") AS ", type, ")"))
+    DBI::dbExecute(run$con, paste0("UPDATE params SET ", nm, " = CAST((", trimws(declared[[nm]]$work_out$sql), ") AS ", type, ")"))
     run$params[[nm]] <- DBI::dbGetQuery(run$con, paste0("SELECT ", nm, " AS v FROM params"))$v[[1]]
   }
   invisible(NULL)

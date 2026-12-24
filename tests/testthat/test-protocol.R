@@ -19,7 +19,8 @@ test_that("a protocol's visits, labs, arms and facts are read", {
   expect_identical(plan$visnam[plan$ends_treatment], "Week 6")
   expect_identical(p$reference$arms$arm_name, c("Placebo", "Low dose", "High dose"))
   expect_identical(p$params$n_planned, 90L)
-  expect_identical(p$params$months, 0L)
+  expect_identical(p$params$study_end, "last_visit")
+  expect_null(p$params$months)
   labs <- p$reference$lab_tests
   at <- function(v) labs$lbtstnam[match(p$reference$visit_labs$lab_n[p$reference$visit_labs$lab_visit == v], labs$lb_test_n)]
   expect_setequal(at("Week 2"), c("Alanine Aminotransferase", "Uric Acid", "Sodium Concentration in Urine"))
@@ -68,7 +69,7 @@ test_that("a study follows its protocol, and what the caller gives wins", {
     protocol = p, reference = list(arms = data.frame(arm_name = "Drug", arm_weight = 1))
   )
   on.exit(ds_close(own), add = TRUE)
-  expect_identical(own$params$months, 6L)
+  expect_identical(own$params[c("study_end", "months")], list(study_end = "months", months = 6L))
   expect_setequal(ds_table(own, "raw_randomization")$arm, "Drug")
   expect_identical(ds_table(own, "raw_study")$therapeutic_area, "Rheumatology")
 })
@@ -243,7 +244,7 @@ test_that("a plan too far away is refused with the sentence about it", {
   expect_error(ds_run(protocol = json_file(small_text('"day": 71', '"day": 36500'))),
                "^To reach the last planned visit the study would have to run for more than 240 months\\.")
   expect_error(
-    ds_run(list(months = 0), reference = list(visit_plan = within(ds_reference("visit_plan"), visit_gaps[8] <- 1e8))),
+    ds_run(list(study_end = "last_visit"), reference = list(visit_plan = within(ds_reference("visit_plan"), visit_gaps[8] <- 1e8))),
     "^The visit Follow-up is planned more than 100 years from first dose\\.$"
   )
 })

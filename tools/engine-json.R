@@ -80,7 +80,9 @@ engine_json <- function(wfs) {
     c(
       list(type = d$type %||% "string", default = d$default),
       d[intersect(c("min", "max"), names(d))],
-      if (!is.null(d$zero)) list(zero = trimws(d$zero)),
+      if (!is.null(d$values)) list(values = list_field(d$values)),
+      if (!is.null(d$at_most)) list(at_most = d$at_most),
+      if (!is.null(d$work_out)) list(work_out = list(when = d$work_out$when, sql = trimws(d$work_out$sql))),
       list(description = if (is.character(d$description)) d$description else "")
     )
   })

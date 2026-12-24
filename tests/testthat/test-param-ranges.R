@@ -73,7 +73,8 @@ whole <- function(params, workflows = wfs) {
 }
 
 # The value of a limit in its own type. The other of two parameters with a
-# limit on their sum is 0 when one is at its maximum.
+# limit on their sum is 0 when one is at its maximum, and the longest
+# enrollment goes with the longest study.
 at_limit <- function(nm, which) {
   i <- match(nm, limits$name)
   v <- limits[[which]][[i]]
@@ -81,6 +82,7 @@ at_limit <- function(nm, which) {
   names(p) <- nm
   if (which == "max" && nm == "death_rate") p$dropout_rate <- 0
   if (which == "max" && nm == "dropout_rate") p$death_rate <- 0
+  if (which == "max" && nm == "enroll_months") p$months <- p$enroll_months
   p
 }
 
@@ -152,7 +154,7 @@ test_that("the study is whole with many parameters at a limit together", {
     busy <- c(all_at("max"), f, list(screen_fail_rate = 0))
     # The shortest study with the longest gaps, lags and enrollment period,
     # and the other way round.
-    short <- list(months = 1, enroll_months = 240, visit_gap_days = 365, entry_lag_mean = 365)
+    short <- list(months = 1, visit_gap_days = 365, entry_lag_mean = 365)
     long <- list(months = 240, enroll_months = 1, visit_gap_days = 1, entry_lag_mean = 0)
     expect_equal(whole(utils::modifyList(busy, short)), character(), info = paste("short", fate[[1]], fate[[2]]))
     expect_equal(whole(utils::modifyList(busy, long)), character(), info = paste("long", fate[[1]], fate[[2]]))
@@ -163,4 +165,25 @@ test_that("the study is whole with many parameters at a limit together", {
     expect_equal(whole(list(start_dt = d, months = 1)), character(), info = d)
   }
   expect_equal(whole(list(start_dt = "2100-12-31", months = 240, enroll_months = 240)), character())
+})
+
+test_that("enrollment is no longer than the study", {
+  p <- function(...) resolve_params(list(...), wfs$workflows$study$meta$Params)
+  both <- "^Parameter enroll_months \\(9\\) must be at most months \\(8\\)\\.$"
+  expect_error(p(months = 8, enroll_months = 9), both)
+  expect_error(ds_run(list(months = 8, enroll_months = 9)), both)
+  # A default is cut to the study; a value given never is, nor is it moved.
+  expect_error(p(enroll_months = 13), "^Parameter enroll_months \\(13\\) must be at most months \\(12\\)\\.$")
+  expect_identical(p(months = 3)$enroll_months, 3L)
+  expect_identical(p(months = 9)$enroll_months, 6L)
+  expect_identical(p(months = 8, enroll_months = 8)$enroll_months, 8L)
+  # A study that runs to its last visit is as long as its enrollment needs.
+  expect_identical(p(study_end = "last_visit", enroll_months = 20)$enroll_months, 20L)
+})
+
+test_that("study_end takes two values, and months goes with one of them", {
+  expect_error(ds_run(list(study_end = "never")), "^Parameter study_end must be months or last_visit\\.$")
+  expect_error(ds_run(list(months = 0)), "^Parameter months must be from 1 to 240\\.$")
+  expect_error(ds_run(list(study_end = "last_visit", months = 9)),
+               "^Parameter months is worked out when study_end is last_visit, so give one of the two, not both\\.$")
 })

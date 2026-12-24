@@ -26,7 +26,7 @@
 #' counts.
 #'
 #' The study runs until the last participant enrolled has had the last planned
-#' visit. Give `months` in `params` to stop it earlier.
+#' visit (`study_end` is `last_visit`). Give `months` to end it by its length.
 #'
 #' @param protocol A path to a JSON or YAML file, or the protocol already read
 #'   into a list.
@@ -166,7 +166,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   }
 
   # The study record.
-  params <- list(therapeutic_area = "", months = 0L)
+  params <- list(therapeutic_area = "", study_end = "last_visit")
   study_id <- gsub("^-|-$", "", gsub("[^A-Za-z0-9]+", "-", protocol_text(p, "name")))
   if (nzchar(study_id)) params$study_id <- study_id
   facts <- c(phase = "phase", indication = "indication", study_title = "title")
