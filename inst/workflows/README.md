@@ -283,8 +283,9 @@ steps:
 - `ds_snapshot(names = "gsm")` reads three keys, and so does the browser engine: `gsm`
   (a column's name there), `sql_gsm` (an expression for its value there; without one it
   is the column itself) and the table's `only_gsm` (columns only that snapshot has;
-  without `sql_gsm` each is the internal column of its name). The expression is over
-  `out_<table>` and may read other tables. The default snapshot reads none of the three.
+  without `sql_gsm` each is the internal column of its name). It is one expression, with
+  one value for a row, over `out_<table>`, and may read other tables. The default
+  snapshot reads none of the three.
   Every column that holds a site id needs the `sql_gsm` of `invid` in `raw_visit`.
 - Every row must set `event_id` (normally `ev.event_id`) and `entered_dt`, the day
   the row reached the database, on or after the event's `event_dt`. Events carry

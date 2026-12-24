@@ -19,7 +19,7 @@
 #'   and is in no snapshot;
 #' * the names and SQL a table declares for snapshots with gsm's names (`gsm`,
 #'   `sql_gsm` and `only_gsm`, see [ds_snapshot()]) are names, each once in the
-#'   table, and expressions over known tables;
+#'   table, and SQL that is one expression over known tables;
 #' * a table marked `optional: true` is left out of the snapshots of a run that
 #'   has no row of it, at any date;
 #' * only a leaf appends to its own table, always with
@@ -434,7 +434,7 @@ check_gsm <- function(tb, known) {
   }
   for (sql in lapply(c(tb$columns, tb$only_gsm), `[[`, "sql_gsm")) {
     if (is.null(sql)) next
-    bad <- if (!is.character(sql) || length(sql) != 1L || length(sql_split(sql)) != 1L) {
+    bad <- if (!is.character(sql) || length(sql) != 1L || !sql_one_expression(sql)) {
       "something other than one expression"
     } else {
       c(sql_forbidden(sql), setdiff(sql_tables(sql), known))

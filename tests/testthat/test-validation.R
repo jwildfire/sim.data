@@ -275,6 +275,9 @@ test_that("what a table declares for gsm's names is checked", {
   expect_invalid(note("sql_gsm: 'note || random()'"), "rec: a sql_gsm uses random\\(\\)")
   expect_invalid(note("sql_gsm: (SELECT max(x) FROM gone)"), "rec: a sql_gsm uses gone")
   expect_invalid(note("sql_gsm: 'note; DROP TABLE rec'"), "rec: a sql_gsm uses something other than one expression")
+  for (sql in c("rep, note", "*", "out_rec.*", "unnest([1, 2])", "note -- hi", "note AS y", "note;")) {
+    expect_invalid(note(paste0("sql_gsm: '", sql, "'")), "rec: a sql_gsm uses something other than one expression")
+  }
   expect_invalid(note("sql_gsm: 5"), "rec: a sql_gsm uses something other than one expression")
   only <- function(col) with("steps:\n", paste0("  only_gsm:\n    - ", col, "\nsteps:\n"))
   expect_invalid(only("{name: note, type: VARCHAR}"), "rec: two columns of a snapshot with gsm's names have one name")
