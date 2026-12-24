@@ -62,7 +62,8 @@ as in 0.8.0, and a snapshot without the new argument is the same as before.
 
 - A workflow file could make DuckDB in R read a file or fetch an extension by ways that
   the check of its text does not see, such as a file name after a comma in `FROM`. 0.8.0
-  did this too, in its steps. See "Breaking changes".
+  did this too, in its steps, and the versions before it have the same check. See
+  "Breaking changes".
 - `ds_workflows()` names the file and the table when `columns` is not a list. It stopped
   with R's own words.
 - The Design page called the unit and the normal range of a lab result left out of
