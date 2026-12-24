@@ -1,3 +1,87 @@
+# sim.data 0.8.0
+
+You can now see everything a study file sets in one list, next to what its protocol
+says and what the study would have without each line. Every setting has a plain
+label. This is what a settings page needs to draw itself. All data is still
+simulated, and no simulated row changed: the same settings and seed give the same
+rows as in 0.7.0. A few YAML files that 0.7.0 read are now refused, as the first
+point below says.
+
+## Breaking changes
+
+- In a YAML study or protocol file, a whole number that starts with a zero is
+  refused, such as `012`, `08`, `-08` or `00`, as a value and as a name, also in the
+  parts of other tools. Readers do not read it alike: 0.7.0 took `012` for the number
+  12 and `08` for a text. To keep your study, write what 0.7.0 made of it: without
+  the zero when all its digits are 0 to 7 (`seed: 12` for `seed: 012`), and in quotes
+  when it has an 8 or a 9 (`seed: "08"` for `seed: 08`). An id such as `007` needs
+  quotes. `0`, `0.5`, `08:30` and dates are read as before, and so is JSON. A file
+  that `ds_write_config()` made has the quotes already. One that it wrote over still
+  has such a number where you wrote one in the parts of other tools.
+- Error sentences that your code may have matched:
+  - `ds_protocol()` and `ds_run()` say "There is no protocol file called
+    trial.json." and no longer "There is no protocol file at" with the whole path.
+  - A name in a YAML file that is null or `~` was refused before too, with R's own
+    words ("Empty character vector used as a list name"). Now the sentence names
+    the line. Write another name, or put it in quotes: `"null"`.
+  - So does a new sentence for a text or a list that stands right after a closing
+    `]` or `}`, inside another list. Put a comma between the two.
+  - A file that may not be opened gives "The study file could not be read: it
+    cannot be opened." Before, it gave R's own words and a warning with the path.
+- An error for a file that is not there or cannot be read now has the class
+  `sim_data_unread`, and no longer `simpleError`. It is still an `error`, so
+  `tryCatch(error = )` and `try()` work as before.
+
+## The settings of a study file
+
+README's "One file for a study" shows these, in R and in the browser.
+
+- New function `ds_settings()`, and `settingsOf()` in the browser engine: one row for
+  each setting and each table you can fill, in the package's order, for a study file.
+  Nothing is simulated. Both give the same rows; in R every value is a text. Each row
+  has the name, group, kind (`setting` or `table`), label and unit, and:
+  - `value`: what the run is given. For a table it is the number of rows. It is empty
+    where only the run can work it out, such as `months` up to the last visit.
+  - `start`: the value the study would have without this line of the file.
+  - `from`: where the value comes from: `study file`, `protocol`, `default`, or
+    `worked out` from the other settings.
+  - `planned`: what the protocol says, when it says it.
+  - `departs`: whether the file changes the value, so that it is not `start`.
+    `protocol` when the protocol says another value, `default` when nothing is
+    planned. A default written in the file does not depart when the study has it
+    anyway. It does when the study would have another value without it, such as
+    `months: 12` over a protocol that runs to its last visit.
+- `ds_params()` has two more columns, `label` and `unit`, and `ds_params(tables =
+  TRUE)` has `label`. They come last. The columns of a table have both too:
+  `ds_workflows()$reference$arms$columns`. The browser's `engine.json` has them too.
+- For anyone who writes workflows: a parameter, a reference table and its columns can
+  have a `label`, and a parameter and a column a `unit`. Each is one line of at most
+  60 characters. Workflows without them still load.
+
+## Reading a file
+
+- New function `ds_read_document()`: a whole study, protocol or workflow file as a
+  list, with the parts of other tools, for packages that read the same files. It
+  checks nothing in it, so it reads a study of public data too. A list stays a list:
+  `[1]` is `list(1)`.
+- New class `sim_data_unread` for the error of a file that is not there or cannot be
+  read, from `ds_read_document()`, `ds_config()`, `ds_protocol()` and `ds_run()`. A
+  caller can so tell it from a study file with a wrong setting in it.
+
+## Not in this release
+
+- A page that shows the settings. This version has the list such a page reads.
+- A protocol's planned age and eligibility criteria. Ages and criteria are the same
+  in every study, whatever its protocol.
+- Effects by arm on vital signs, and effects that differ from person to person.
+
+## Fixed
+
+- `seed: 08` in a YAML file was the text "08" in R and could be the number 8 in the
+  browser, which is another study. It is refused now, as the first point says.
+- An error for a protocol file that is not there no longer shows the folder it was
+  looked for in.
+
 # sim.data 0.7.0
 
 A study can now have ECGs and questionnaire scores, arms that differ, and sites
