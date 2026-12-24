@@ -32,6 +32,10 @@ and \code{{}} an empty list with names. No list becomes a vector or a data frame
 \item The values of a YAML file are those of YAML 1.2: \code{yes} and \code{no} are texts, and
 so is a date. A YAML file is plain YAML; what is refused, and how large a file
 may be, is in \code{\link[=ds_config]{ds_config()}}. The file runs no code.
+\item How long a text is, is not checked: \code{\link[=ds_config]{ds_config()}} refuses one of more than
+10,000 characters in the parts it uses. A JSON text may escape a NUL or half
+of a surrogate pair, which cannot be stored. Each comes back as U+FFFF, which
+stands for no character and is refused by the functions that check.
 \item The file is JSON when its name ends in \code{.json}, else YAML. A protocol file is
 YAML when its name ends in \code{.yaml} or \code{.yml}, else JSON.
 \item Another reader can give other values, or vectors for lists. So a caller who

@@ -262,6 +262,17 @@ test_that("ds_read_document() gives a whole file as it stands, and lists stay li
   expect_identical(flow$meta$Appends, list("site_traits"))
 })
 
+test_that("ds_read_document() leaves long texts and what cannot be stored to its caller", {
+  head <- c("format: study.portfolio/study/1", "id: a", "origin: simulated", "seed: 1")
+  long <- yaml_file(c(head, paste("protocol: {study_title:", strrep("t", 10001), "}")))
+  expect_identical(nchar(ds_read_document(long)$protocol$study_title), 10001L)
+  expect_error(ds_config(long, shared), "^The study file holds a text of more than 10,000 characters\\.$")
+  odd <- yaml_file('{"format": "study.portfolio/study/1", "id": "a", "origin": "simulated", "seed": 1,
+    "protocol": {"study_title": "a\\ud800b\\u0000c"}}', "study.json")
+  expect_identical(utf8ToInt(ds_read_document(odd)$protocol$study_title), c(97L, 0xffffL, 98L, 0xffffL, 99L))
+  expect_error(ds_config(odd, shared), "^The study file holds a character that cannot be stored\\.$")
+})
+
 test_that("a file that is not read stops with one sentence and the class sim_data_unread", {
   said <- function(expr) {
     e <- expect_no_warning(tryCatch(expr, error = identity))
