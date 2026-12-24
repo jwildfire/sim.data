@@ -335,6 +335,12 @@ const CASES = [
       { effect_arm: "Placebo", effect_on: "dropout", effect_times: 0 },
     ] },
   },
+  ...[["few", 1, []], ["many", 13, [{ trait_site: 2 }, { trait_site: 5, size: 3 }]], ["many", 2, [{ trait_site: 1 }, { trait_site: 2 }]]].map(
+    ([outliers, n_sites, site_traits], i) => ({
+      name: "outliers-" + (i + 1), seed: 32 + i, params: { n_participants: 60, n_sites, outliers }, reference: { site_traits }, as_of: ["2024-08-31"],
+    })),
+  { name: "outliers-other", seed: 1, params: { outliers: "Many" }, error: true },
+  { name: "outliers-number", seed: 1, params: { outliers: 1 }, error: true },
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],

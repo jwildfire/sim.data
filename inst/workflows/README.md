@@ -201,6 +201,9 @@ run seed, an id and a draw name:
 | `u_int(id, draw, lo, hi)` | an INTEGER from lo to hi, both included; NULL when hi < lo |
 | `u_norm(id, draw, mean, sd)` | about normal (sum of twelve uniforms minus six), within 6 sd |
 | `u_date(id, draw, d0, d1)` | a DATE from d0 to d1, both included; NULL when d1 < d0 |
+| `arm_draw(id)` | the draw that picks the arm of the participant with that event id |
+
+`ramp(days, full)` draws nothing: it goes from 0 on day 0 to 1 after `full` days.
 
 - The id is normally `ev.event_id`. The draw name says what is drawn: `'grade'`,
   `'onset_day'`. One name per quantity per event: a given id and name yield one
@@ -366,7 +369,10 @@ checks:
 puts its factors on the site's event (`ae_factor`, `pd_factor`, `pd_last_dt`,
 `lag_factor`),
 or into a column that is there already (`site_lag_factor`,
-`lab_high_grade_rate`), so they reach everything below the site. To add a trait:
+`lab_high_grade_rate`), so they reach everything below the site. When the
+parameter `outliers` asks for it, `study` first adds rows for sites the caller
+gave none: the one place where a workflow inserts into a reference table. To add
+a trait:
 
 1. Add an optional column to `site_traits` and its limits to the checks.
 2. Add it to `site_profile`, so that the run records it.
@@ -376,6 +382,23 @@ or into a column that is there already (`site_lag_factor`,
 Weigh a factor per event and by the event's own day and draws, never by a count
 or by a draw of the site: then a trait at one site moves nothing at another, and
 one that changes on some day moves nothing before that day.
+
+### Effects of arms
+
+`arm_effects` is the same for arms: one row per effect, empty as shipped, read
+where the thing it changes is drawn. The arm of a participant is `ev.arm` from
+`participant_record` down; before that, `arm_draw()` and `arm_profile` give it
+(see `site`). To add an effect:
+
+1. Add its name to the checks of `arm_effects`, with what `effect_of` may be.
+2. Read it where the value is made, with `coalesce(..., 0)` for something added
+   or `coalesce(..., 1)` for something multiplied, by `ev.arm`.
+3. For a result that changes over time, multiply what is added by
+   `ramp(ev.event_dt - ev.first_dose_dt, <days>)`, which is 0 up to first dose.
+
+Keep the draws as they are, and change only what they are compared with or added
+to: then an effect on one arm moves nothing on another, and a larger effect keeps
+the events of a smaller one.
 
 ## YAML pitfalls
 

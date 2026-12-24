@@ -3,9 +3,14 @@ meta:
   ID: study
   Description: >-
     The study. Writes the study record, then opens the sites; each site
-    screens its participants.
+    screens its participants. With outliers set to few or many it first fills
+    site_traits for sites it picks at random, among those the caller gave no
+    row: one site in ten or three in ten, rounded up. Each gets one trait of
+    six in turn, from a random one on, with a random size: few adverse events
+    written down, many deviations, slow data entry, many adverse events, many
+    high-grade labs, few deviations written down.
   Reads: [ev, geography, site_traits, visit_plan]
-  Appends: []
+  Appends: [site_traits]
   Calls: [arm_profile, raw_study, site]
   Params:
     study_id: {group: protocol, type: string, default: DS-001, description: "Study identifier, the studyid of every table."}
@@ -65,6 +70,7 @@ meta:
     pd_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
     lab_high_grade_rate: {group: conduct, type: number, default: 0.005, min: 0, max: 1, description: "Share of lab results of grade 3 or higher, of the tests that have a grade and a result of their own; one in five of them is grade 4."}
     liver_rate: {group: conduct, type: number, default: 0, min: 0, max: 1, description: "Share of dosed participants whose ALT, AST and total bilirubin rise together after first dose, with a related adverse event; about a third show the levels of Hy's law at a visit."}
+    outliers: {group: conduct, type: string, default: none, values: [none, few, many], description: "Sites that stand out, picked at random: none, few (one in ten) or many (three in ten). They fill site_traits, where a row of your own wins."}
     consent_withdrawal_share: {group: conduct, type: number, default: 0.4, min: 0, max: 1, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
     anticancer_prob: {group: conduct, type: number, default: 0.5, min: 0, max: 1, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
     burden_missing_rate: {group: findings, type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
@@ -104,6 +110,31 @@ steps:
     output: study_record
     params:
       workflow: raw_study
+  - name: sim.data::Sql
+    output: outlying_sites
+    params:
+      when: "outliers <> 'none'"
+      sql: |
+        INSERT INTO site_traits BY NAME
+        SELECT
+          t.site AS trait_site,
+          CASE t.trait WHEN 0 THEN u_int(t.site_id, 'outlier_size', 20, 40) / 100.0
+                       WHEN 3 THEN u_int(t.site_id, 'outlier_size', 25, 35) / 10.0 END AS ae_factor,
+          CASE t.trait WHEN 1 THEN u_int(t.site_id, 'outlier_size', 30, 45) / 10.0
+                       WHEN 5 THEN u_int(t.site_id, 'outlier_size', 5, 25) / 100.0 END AS pd_factor,
+          CASE t.trait WHEN 4 THEN u_int(t.site_id, 'outlier_size', 5, 9) END AS lab_factor,
+          CASE t.trait WHEN 2 THEN u_int(t.site_id, 'outlier_size', 25, 40) / 10.0 END AS lag_factor
+        FROM (
+          SELECT s.site, s.site_id, (s.place + u_int(ev.event_id, 'outlier_trait', 0, 5)) % 6 AS trait
+          FROM ev
+          CROSS JOIN (
+            SELECT n.site, n.site_id, row_number() OVER (ORDER BY u(n.site_id, 'outlier'), n.site) AS place
+            FROM (SELECT CAST(r.i AS INTEGER) AS site, e.event_id || '/site:' || CAST(r.i AS VARCHAR) AS site_id
+                  FROM ev e, LATERAL (SELECT unnest(range(1, e.n_sites + 1)) AS i) r) n
+            WHERE NOT EXISTS (SELECT 1 FROM site_traits x WHERE x.trait_site = n.site)
+          ) s
+          WHERE s.place <= ceil(ev.n_sites * CASE ev.outliers WHEN 'few' THEN 1 ELSE 3 END / 10.0)
+        ) t
   - name: sim.data::Call
     output: how_the_arms_were_made
     params:

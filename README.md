@@ -90,6 +90,7 @@ largest `n_participants` takes minutes and gigabytes of memory.
 | `pd_rate` | 0.25 | 0 to 1 | Protocol deviations per enrolled participant per 30 days on study |
 | `lab_high_grade_rate` | 0.005 | 0 to 1 | Share of lab results of grade 3 or higher, of tests with a grade and a result of their own |
 | `liver_rate` | 0 | 0 to 1 | Share of dosed participants whose ALT, AST and bilirubin rise together |
+| `outliers` | none | `none`, `few` or `many` | Sites that stand out, picked at random (see "Unusual sites") |
 | `consent_withdrawal_share` | 0.4 | 0 to 1 | Share of those leaving early who withdraw consent; the rest are lost to follow-up |
 | `anticancer_prob` | 0.5 | 0 to 1 | Chance of new anticancer therapy before leaving early or dying |
 | `burden_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_BURDEN row |
@@ -413,6 +414,33 @@ const run = await runStudy(db, engine, {
   from onset to entry. A high factor (from about 3) can have a site still
   entering data after database lock, when Raw_STUDY already says Closed. A high
   `entry_lag_mean` does the same.
+
+### Sites that stand out, picked for you
+
+`outliers = "few"` makes one site in ten stand out and `"many"` three in ten,
+rounded up; `"none"` is the default. It is a short way to fill `site_traits`.
+
+```r
+run <- ds_run(list(n_sites = 20, outliers = "many"))
+subset(ds_table(run, "site_profile"), made_to_differ)
+```
+
+```js
+await runStudy(db, engine, { params: { n_sites: 20, outliers: "many" }, seed: 1 });
+```
+
+- Each site picked gets one trait, in turn from a random one on: 20 to 40% of its
+  adverse events written down, 3 to 4.5 times the deviations, 2.5 to 4 times the
+  days to data entry, 2.5 to 3.5 times the adverse events, 5 to 9 times the
+  high-grade labs, or 5 to 25% of its deviations written down.
+- The sites of `few` are among those of `many`, with the same trait and size.
+- A row of your own in `site_traits` wins: that site is not picked, even if the
+  row leaves everything as usual.
+- `site_profile` has what each site got.
+- A study file holds the setting, not the sites it picks. `ds_write_config()`
+  and `configOf()` write it so, and the same seed picks the same sites again.
+- A trait shows only as far as the study has events to count: with few
+  participants a site, a metric may miss a site picked, or flag another.
 
 ### Events before first dose
 

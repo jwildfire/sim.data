@@ -94,6 +94,11 @@ function namedList(x, what) {
   return x;
 }
 
+// R: either(). The texts a parameter may be, in words: "a or b", "a, b or c".
+function either(x) {
+  return x.length < 3 ? x.join(" or ") : x.slice(0, -1).join(", ") + " or " + x.at(-1);
+}
+
 // R: resolve_params(). Returns { name: { type, value } } in declared order.
 // Accepts and rejects the same values as R, with the same messages: numbers
 // must be numbers (not text), finite, and whole for integers; dates must be
@@ -127,7 +132,7 @@ export function resolveParams(params, declared, sums = []) {
     } else if (type === "string") {
       if (typeof v !== "string") throw new Error("Parameter " + nm + " must be a string.");
       if (!storable(v)) throw new Error("Parameter " + nm + " holds a character that cannot be stored.");
-      if (d.values && !d.values.includes(v)) throw new Error("Parameter " + nm + " must be " + d.values.join(" or ") + ".");
+      if (d.values && !d.values.includes(v)) throw new Error("Parameter " + nm + " must be " + either(d.values) + ".");
     } else {
       throw new Error("Parameter " + nm + " has unknown type '" + type + "'.");
     }
@@ -659,8 +664,9 @@ async function sqlStep(frame, st) {
     addTrace(frame, step, "Sql", null, s, n);
     total += n;
   }
-  // The rows of the study: a table kept with the run does not count.
-  if (frame.trace && !(run.engine.run_tables || []).some((t) => t.leaf === frame.workflow)) run.rows += total;
+  // The rows of the study: a table kept with the run does not count, nor do
+  // the rows of site_traits that outliers adds.
+  if (frame.trace && run.engine.tables.some((t) => t.leaf === frame.workflow)) run.rows += total;
   return total;
 }
 

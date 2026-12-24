@@ -22,6 +22,10 @@ browser.
   leaves early, in the liver courses of `liver_rate`, and in the mean of a score,
   a lab test, QTcF or heart rate. No row of a participant on another arm changes.
   The run-only table `arm_profile` says how each arm was made.
+- New parameter `outliers` (`none`, `few` or `many`; default `none`), under
+  `conduct` in a study file: picks sites at random and fills `site_traits` for
+  them. A row of your own there wins. A study file holds the setting and not the
+  sites picked.
 - A study file with `conduct.scores` or `conduct.arm_effects`, which study.builder
   can write, is no longer refused.
 - An ECG or a score of a protocol is known by the name of its activity, also

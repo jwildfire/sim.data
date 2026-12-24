@@ -378,7 +378,7 @@ resolve_params <- function(params, declared, sums = list()) {
         if (!is.character(v)) stop("Parameter ", nm, " must be a string.", call. = FALSE)
         if (!storable(v)) stop("Parameter ", nm, " holds a character that cannot be stored.", call. = FALSE)
         if (length(d$values) && !v %in% d$values) {
-          stop("Parameter ", nm, " must be ", paste(d$values, collapse = " or "), ".", call. = FALSE)
+          stop("Parameter ", nm, " must be ", either(d$values), ".", call. = FALSE)
         }
         v
       },
@@ -421,6 +421,12 @@ resolve_params <- function(params, declared, sums = list()) {
 is_worked_out <- function(d, values) {
   when <- d$work_out$when
   !is.null(when) && identical(values[[names(when)]], when[[1]])
+}
+
+# The texts a parameter may be, in words: "a or b", "a, b or c".
+either <- function(x) {
+  last <- length(x)
+  if (last < 3L) paste(x, collapse = " or ") else paste(paste(x[-last], collapse = ", "), "or", x[[last]])
 }
 
 # What is wrong with a value outside its declared limits (either may be
