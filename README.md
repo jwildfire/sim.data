@@ -227,7 +227,10 @@ const run = await runStudy(db, engine, {
 A study has ECGs at the visits you name in `visit_ecgs`, or that its protocol
 schedules: an activity whose name says ECG, EKG or electrocardiogram. One that is
 worn or goes on (Holter, telemetry, 24-hour, a patch) or that puts on or takes off
-electrodes is left out, and listed in `run$notes`. A study has none otherwise.
+electrodes is left out, and listed in `run$notes`. But if the file gives it no
+domain, and its words name a vital sign or a lab test, such as a heart rate, it is
+read as vital signs or lab tests, as before, and not listed. A study has no ECG
+otherwise.
 
 ```r
 run <- ds_run(reference = list(visit_ecgs = data.frame(ecg_visit = c("Screening", "VISIT 1", "VISIT 3"))))
@@ -280,7 +283,7 @@ await runStudy(db, engine, {
 | Column | Left out | Meaning |
 |---|---|---|
 | `score_name` | needed | its name in Raw_QS (`qststnam`) |
-| `score_base`, `score_base_sd` | needed, `score_sd` | mean before treatment, and its spread between participants |
+| `score_base`, `score_base_sd` | needed, `score_sd` | mean before treatment, before results are cut at a limit, and its spread between participants |
 | `score_change` | 0 | mean change from there |
 | `score_day` | the last visit it is measured at | study day on which the change is complete: a straight line from first dose, then flat |
 | `score_sd` | needed | standard deviation of a participant's change |
@@ -293,17 +296,20 @@ await runStudy(db, engine, {
   another, as the first does, and you give your own. Rows of a score with no
   settings are not used, and `run$notes` lists the scores a protocol measures.
 - Everyone who has the visit has the score, people who fail screening too.
-- Results are cut at `score_min` and `score_max`. The spread grows with the
-  first visit after first dose, so more of them are cut from then on: near the
-  least value the mean is pushed up and near the largest it is pushed down, even
-  when no change is asked for. NPI-X above does this, by a little under a point.
+- Results are cut at `score_min` and `score_max`, when you give them. So near the
+  least value the mean is pushed up, and near the largest it is pushed down, at
+  every visit: also before first dose, where it is then not `score_base` itself,
+  and when no change is asked for. The spread grows with the first visit after
+  first dose, so more results are cut from then on. NPI-X above rises by a little
+  under a point for that reason.
 - A change, or an effect of an arm, that brings the mean near a limit is cut the
-  same way, so it comes out smaller than asked for. CIBIC+ above does this, by
+  same way, so it can come out smaller than asked for. CIBIC+ above does this, by
   very little. From 20 points down to 2, with a standard deviation of 6 and a
   least value of 0, about 2.5 of the 18 points are lost.
 - `run$notes` names each score whose mean starts near a limit, and each whose
-  mean comes near one by its change or an arm's effect, with the arms. Near is
-  within 2 standard deviations, `score_base_sd` and `score_sd` taken together.
+  full change, with an arm's effect, would bring it near one, with the arms. It
+  goes by the full change, also when the study ends before that. Near is within 2
+  standard deviations, `score_base_sd` and `score_sd` taken together.
 - Scores come from the rater, not through a form: they add no row to
   Raw_DATAENT, Raw_DATACHG or Raw_QUERY. A study with none has no `Raw_QS`.
 
@@ -316,7 +322,8 @@ run <- ds_run(
   list(liver_rate = 0.02),
   reference = list(
     arms = data.frame(arm_name = c("Placebo", "Drug"), arm_weight = c(1, 1)),
-    scores = data.frame(score_name = "ADAS-Cog (11)", score_base = 24, score_sd = 6.5, score_change = 2.5),
+    scores = data.frame(score_name = "ADAS-Cog (11)", score_base = 24, score_sd = 6.5,
+                        score_change = 2.5, score_min = 0, score_max = 70),
     arm_effects = data.frame(
       effect_arm   = "Drug",
       effect_on    = c("score", "ae", "ae", "dropout", "liver"),
@@ -326,7 +333,7 @@ run <- ds_run(
     )
   )
 )
-ds_table(run, "arm_profile")   # each arm's share and rates, and which arms differ
+ds_table(run, "arm_profile")   # each arm's share and rates, and which arms have an effect
 ```
 
 ```js

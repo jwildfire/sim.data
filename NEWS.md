@@ -17,9 +17,13 @@ first three points below say which.
   vital signs. An activity can lose vital signs or lab tests this way: if nothing
   else asks for them at that visit, the visit has none now, and the rows that
   follow from them change too. One activity stands for one thing, so "Vital signs
-  and ECG" is now an ECG only. `run$notes` names each such activity, but not an
-  ECG that names only a heart rate, since Raw_EG has one. List two activities to
-  have both. A domain that is given still counts.
+  and ECG" is now an ECG only. `run$notes` names each ECG or score with no domain
+  whose words also name vital signs or lab tests, at a visit where no other
+  activity gives any. It goes by a list of words, such as "blood pressure" or
+  "serum", and by the lab tests of `lab_catalog`. It does not name an ECG that
+  names only a heart rate, since Raw_EG has one: such a visit then has no vital
+  signs at all if nothing else asks for them. List two activities to have both. A
+  domain that is given still counts.
 - A study that gives its own `visit_plan` in place of a protocol's now needs its
   own `visit_ecgs` when the protocol has an ECG at a visit that this plan does not
   have, and its own `visit_scores` when it has a score at one. Tables with no rows
@@ -53,12 +57,12 @@ README shows each of these, in R and in the browser.
   The fatal event of a death and the event of a liver course are not among those
   that an effect on adverse events changes. The run-only table `arm_profile` has
   each arm's share of the randomization and what the effects make of its rates
-  (all adverse events, leaving early, liver signal), and marks the arms that
-  differ. The other effects are the rows of `arm_effects` themselves.
+  (all adverse events, leaving early, liver signal), and marks the arms that have
+  any effect. The other effects are the rows of `arm_effects` themselves.
 - `run$notes` names each score whose mean starts within 2 standard deviations of
-  its least or largest value, or comes there by its change or an arm's effect. A
-  mean there is pushed away from the limit, so a change comes out smaller than
-  asked for.
+  its least or largest value, or would come there by its full change or an arm's
+  effect. A mean there is pushed away from the limit at every visit, also before
+  first dose, so a change can come out smaller than asked for.
 - New parameter `outliers` (`none`, `few` or `many`; default `none`), under
   `conduct` in a study file: picks sites at random and fills `site_traits` for
   them. A row of your own there wins. A study file holds the setting and not the
