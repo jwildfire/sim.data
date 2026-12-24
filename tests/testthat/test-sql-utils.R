@@ -87,7 +87,8 @@ test_that("one expression is told from a list, a star and what would take in the
   }
   for (sql in c(
     "", " ", "-- hi", "rep, note", "f(a, b), c", "*", "out_rec.*", "* EXCLUDE (rep)", "(*)", "COLUMNS('r.*')", "unnest([1, 2])",
-    "1 + unlist([1, 2])", "note -- hi", "note /* hi", "note || 'x", "$$note", "note AS y", "(note) AS y", "note;", "note; DROP TABLE rec", "(note", "note)"
+    "1 + unlist([1, 2])", "(SELECT x FROM query('SELECT 1 AS x'))", "(SELECT note FROM QUERY_TABLE('rec'))",
+    "note -- hi", "note /* hi", "note || 'x", "$$note", "note AS y", "(note) AS y", "note;", "note; DROP TABLE rec", "(note", "note)"
   )) {
     expect_false(one(sql), info = sql)
   }

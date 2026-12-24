@@ -114,14 +114,15 @@ sql_split <- function(sql) {
 
 # Whether SQL text can stand as one column of a SELECT: one expression, with one
 # value for a row. Not so a list of columns, a star, a name after AS, unnest(),
-# or a quote or comment that would take in what follows.
+# query(), whose SQL is in a text that is not read here, or a quote or comment
+# that would take in what follows.
 sql_one_expression <- function(sql) {
   s <- tolower(sql_strip(paste(sql, "AS x")))
   if (!endsWith(s, " as x")) return(FALSE)
   s <- substring(s, 1L, nchar(s) - 5L)
   if (!nzchar(trimws(s))) return(FALSE)
   s <- gsub("\\bcount\\s*\\(\\s*\\*\\s*\\)", "", s, perl = TRUE)
-  if (grepl("(^|[(,.])\\s*\\*|\\b(unnest|unlist|generate_subscripts|columns)\\s*\\(", s, perl = TRUE)) return(FALSE)
+  if (grepl("(^|[(,.])\\s*\\*|\\b(unnest|unlist|generate_subscripts|columns|query|query_table)\\s*\\(", s, perl = TRUE)) return(FALSE)
   # What is in brackets may have commas and AS.
   while (!identical(s, inner <- gsub("\\([^()]*\\)|\\[[^][]*\\]|\\{[^{}]*\\}", " ", s))) s <- inner
   !grepl("[],;(){}[]|\\bas\\b", s, perl = TRUE)
