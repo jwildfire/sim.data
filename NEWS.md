@@ -13,6 +13,10 @@ by default: the same settings and seed give the same rows as in 0.5.0.
   `raw_pd` need `lag_factor`, for deviations. `adverse_event` also needs
   `sae_late_prob`: it now draws `entry_lag` and `sae_entry_lag` itself, and does
   not use values its events carry.
+- `raw_conmeds` run on its own leaves `entered_dt` empty when `ae_entered_dt` is
+  empty. Before, it used the medication's own lag.
+- A data frame or a row for a reference table that has the same column twice is
+  refused. Before, the second one was dropped without a word.
 
 ## Unusual sites and planted signals
 
@@ -26,8 +30,9 @@ README's "Unusual sites and planted signals" shows these, in R and in the browse
 - An event such a site does not write down is kept in `ds_table()` with an empty
   `entered_dt`, and is in no snapshot. No row has an empty `entered_dt`
   otherwise.
-- New parameter `lab_high_grade_rate` (default 0.005): the share of lab results
-  of grade 3 or higher.
+- New parameter `lab_high_grade_rate` (default 0.005): the share of results
+  of grade 3 or higher, among lab tests that have a grade and a result of their
+  own.
 - New parameter `ae_screen_rate` (default 0): adverse events between screening
   and first dose, never after a screen failure leaves.
 - New parameter `liver_rate` (default 0): the share of dosed participants whose

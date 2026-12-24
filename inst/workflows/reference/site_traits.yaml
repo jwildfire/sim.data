@@ -9,14 +9,16 @@ meta:
     ae_factor and pd_factor are for adverse events and protocol deviations.
     Below 1 the site writes down only that share of them; the others still
     happen and stay in the run's tables with no entry date, so no snapshot
-    shows them. Above 1 the site has that many times as many. pd_last_day is
+    shows them. Above 1 the site has that many times as many, for
+    deviations only of those drawn month by month (see deviations). pd_last_day is
     the last study day (1 is the first day of the study) on which pd_factor
     holds; empty, it holds throughout. lab_factor multiplies the chance that
     a lab result is of grade 3 or higher (lab_high_grade_rate), up to
     certainty. lag_factor multiplies the days from
-    an activity to its entry, for all but serious adverse events. Each factor is weighed per event and by the
-    event's own draws, so a later table could give a site another row from
-    some day on without moving anything before that day.
+    an activity to its entry, for all but serious adverse events. Each factor
+    is weighed per event and by the event's own draws, so a later table could
+    give a site another row from some day on without moving anything before
+    that day.
 table:
   name: site_traits
   replace: true

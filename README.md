@@ -63,8 +63,8 @@ A value outside its range stops the run with a message that names the range, in 
 and in the browser; nothing is moved to the nearest limit. `death_rate` and
 `dropout_rate` must add up to at most 1. The largest values of `n_participants`,
 `n_sites`, `months`, `visit_gap_days` and `entry_lag_mean`, and the range of
-`start_dt`, are ceilings, each tried out, not limits of the method: the largest
-`n_participants` takes minutes and gigabytes of memory.
+`start_dt`, are ceilings, each tried out on its own, not limits of the method: the
+largest `n_participants` takes minutes and gigabytes of memory.
 
 | Parameter | Default | Range | What it is |
 |---|---|---|---|
@@ -88,7 +88,7 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 | `dropout_rate` | 0.15 | 0 to 1 | Share of enrolled participants who leave early |
 | `ie_violation_rate` | 0.05 | 0 to 1 | Share of enrolled participants enrolled despite a criterion not met |
 | `pd_rate` | 0.25 | 0 to 1 | Protocol deviations per enrolled participant per 30 days on study |
-| `lab_high_grade_rate` | 0.005 | 0 to 1 | Share of lab results of grade 3 or higher |
+| `lab_high_grade_rate` | 0.005 | 0 to 1 | Share of lab results of grade 3 or higher, of tests with a grade and a result of their own |
 | `liver_rate` | 0 | 0 to 1 | Share of dosed participants whose ALT, AST and bilirubin rise together |
 | `consent_withdrawal_share` | 0.4 | 0 to 1 | Share of those leaving early who withdraw consent; the rest are lost to follow-up |
 | `anticancer_prob` | 0.5 | 0 to 1 | Chance of new anticancer therapy before leaving early or dying |
@@ -228,7 +228,7 @@ run <- ds_run(
     trait_site  = c(1, 2, 4),        # 0X001, 0X002 and 0X004
     size        = c(3.5, NA, NA),    # expects 3.5 times an ordinary site's participants
     ae_factor   = c(NA, 0.3, NA),    # writes down three adverse events in ten
-    pd_factor   = c(3, 0.1, NA),     # three times the deviations; one in ten written down
+    pd_factor   = c(3, 0.1, NA),     # three times the monthly deviations; one in ten written down
     pd_last_day = c(100, NA, NA),    # until study day 100
     lab_factor  = c(NA, NA, 3)       # three times the high-grade labs
   ))
@@ -252,12 +252,14 @@ const run = await runStudy(db, engine, {
 |---|---|---|---|
 | `size` | 0 to 100 | fewer participants | more participants |
 | `ae_factor` | 0 to 10 | the site writes down that share of its adverse events | that many times as many events |
-| `pd_factor` | 0 to 10 | the site writes down that share of its deviations | that many times as many deviations |
+| `pd_factor` | 0 to 10 | the site writes down that share of its deviations | that many times as many of the deviations drawn month by month |
 | `lab_factor` | 0 to 100 | fewer results of grade 3 or higher | more of them (up to all) |
 | `lag_factor` | 0 to 10 | forms entered sooner | forms entered later |
 
 - `pd_last_day` (1 to 36500) is the last study day on which `pd_factor` holds;
   day 1 is the first day of the study. Without it the factor holds throughout.
+- Above 1, `pd_factor` leaves deviations on eligibility and stratification as
+  they are. Below 1 it covers all of them.
 - An event a site does not write down still happened. It stays in the run's
   tables with no entry date: `ds_table(run, "raw_ae")` has it with an empty
   `entered_dt`. Its medications are kept in `raw_conmeds` the same way, and it
@@ -276,7 +278,9 @@ const run = await runStudy(db, engine, {
 - `size` sets an expected share, so the number at a site still varies by chance:
   of 12 sites, one of size 3.5 expects 3.5 / 14.5 of the participants.
 - `lag_factor` does not touch serious adverse events, which have their own days
-  from onset to entry.
+  from onset to entry. A high factor (from about 3) can have a site still
+  entering data after database lock, when Raw_STUDY already says Closed. A high
+  `entry_lag_mean` does the same.
 
 ### Events before first dose
 
@@ -290,9 +294,13 @@ not have one on record.
 ### High-grade labs
 
 `lab_high_grade_rate` is the share of results of grade 3 or higher, one in five
-of them grade 4, among tests that have a grade and a result of their own
-(neutrophils and lymphocytes follow leukocytes). Grades 1 and 2 keep their
-shares. `lab_factor` multiplies it at one site.
+of them grade 4, among tests that have a grade and a result of their own.
+`lab_factor` multiplies it at one site.
+
+- Neutrophils and lymphocytes follow leukocytes in value, but their own grade
+  never passes 1.
+- Grades 1 and 2 keep their shares up to a rate of 0.965 (times `lab_factor`).
+  Above that there is less room for them.
 
 ### A liver signal
 
@@ -310,6 +318,8 @@ shares. `lab_factor` multiplies it at one site.
   the event is: ALT and AST grade 2, 3 and 4 from 3, 5 and 20 times, bilirubin
   from 1.5, 3 and 10. Every other result keeps the usual scale, by its distance
   from the normal range, on which 2 times the limit of ALT is already grade 4.
+- A test of your own that `lab_tests` works out from one of the three (`lb_from`)
+  follows the course too.
 - The run-only table `liver_course` says who has one, with days and peaks.
 - The course is made for simulation, not taken from a source, and it does not
   depend on the arm or change whether a participant stays on treatment.
