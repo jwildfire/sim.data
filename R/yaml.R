@@ -24,6 +24,7 @@ yaml_refused <- c(
   tag = "a tag (!); write the value without it, or put a text that starts with ! in quotes.",
   merge = "a merge key (<<); write the names and values out.",
   name = "a name that is a list or a mapping; write a name as one text.",
+  null = "a name that is null or ~; write another name, or put it in quotes.",
   zero = "a whole number that starts with a zero, such as 012; put it in quotes, or write it without the zero.",
   question = "a ? in front of a name or a text; write it as name: value, or put the text in quotes.",
   percent = "a % at its start; take the line out.",
@@ -152,7 +153,7 @@ scan_yaml <- function(b) {
   flow <- 0L # how many are open
   start <- 0L # where the first thing after the last mark on a line stands: a name, if a : follows
   last <- 0L # the mark [ { or , when nothing has come after it yet
-  before <- "" # what a : here would make a name of: "merge", for a <<, or "name", for a list or mapping
+  before <- "" # what a : here would make a name of: "merge", for a <<, "null", or "name", for a list or mapping
   before_at <- 0L # where that ends
   begun <- ended <- FALSE # the document
   found <- function(problem, at = i) {
@@ -295,6 +296,10 @@ scan_yaml <- function(b) {
       before <- "merge"
       before_at <- from
       add[from] <- 1L
+    } else if (word %in% c(1L, 4L) && one_line && next_text[from + word] == first) {
+      if (is_name) return(found("null", from))
+      before <- "null"
+      before_at <- from
     } else if (one_line && zero_end[from] > 0L && next_text[zero_end[from]] == first) {
       return(found("zero", from))
     } else if (word > 0L && from + word <= n && b[from + word] >= 0x80L) {

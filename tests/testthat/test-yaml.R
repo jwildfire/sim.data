@@ -20,6 +20,7 @@ alias <- "an alias (*); write the value out, or put a text that starts with * in
 tag <- "a tag (!); write the value without it, or put a text that starts with ! in quotes."
 name <- "a name that is a list or a mapping; write a name as one text."
 question <- "a ? in front of a name or a text; write it as name: value, or put the text in quotes."
+null <- "a name that is null or ~; write another name, or put it in quotes."
 zero <- "a whole number that starts with a zero, such as 012; put it in quotes, or write it without the zero."
 percent <- "a % at its start; take the line out."
 document <- "the start of a second document; keep one document in a file."
@@ -90,6 +91,15 @@ test_that("a whole number that starts with a zero is refused, as a value and as 
   expect_error(ds_config(yaml_file(c("format: study.portfolio/study/1", "id: a", "origin: simulated", "seed: 08"))), paste("line 4 holds", zero), fixed = TRUE)
   expect_error(study("study: {code: 0123}"), paste("line 5 holds", zero), fixed = TRUE)
   expect_error(ds_protocol(yaml_file("participants: 090", "p.yaml"), shared), paste("The protocol file could not be read: line 1 holds", zero), fixed = TRUE)
+})
+
+test_that("a name that is null is refused wherever a name can stand", {
+  for (x in c("~", "null", "Null", "NULL", "~ ")) expect_refused(as_name(x), null)
+  expect_refused(c("a: {~}", "a: {b: 1, null}", "a: {null, b: 1}", "~:", "null:"), null)
+  # In quotes it is a name, and as a value it is none.
+  expect_identical(names(read_yaml("\"null\": 1", "'~': 2", "nullx: 3", "~x: 4", "\"\": 5", "a: {'~': 1}")), c("null", "~", "nullx", "~x", "", "a"))
+  expect_identical(read_yaml("a: [~, null]", "b:", "  - ~", "  - c: null # d", "e: {f: ~}", "g: ~"),
+    list(a = list(NULL, NULL), b = list(NULL, list(c = NULL)), e = list(f = NULL), g = NULL))
 })
 
 test_that("a line of % and a second document are refused", {

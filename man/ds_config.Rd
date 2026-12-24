@@ -71,7 +71,7 @@ near these limits can take up to half a minute to read or to write over.
 
 A YAML file is plain YAML: names, lists, texts, numbers, true, false, null and
 comments, in one document. Anchors, aliases, tags, merge keys and names that
-are lists are refused, with a sentence that says on which line. So is a
+are lists or null are refused, with a sentence that says on which line. So is a
 whole number that starts with a zero, such as \code{012}, which readers do not read
 alike. In quotes, all of these are only text. Plain words are read by the rules
 of YAML 1.2: \code{yes} and \code{no} are texts. Three rare line breaks (U+0085, U+2028,
