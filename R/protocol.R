@@ -464,6 +464,8 @@ file_name <- function(path) {
 }
 
 read_document <- function(path, what, as_written = FALSE) {
+  # Outside the tryCatch(): what goes wrong in finding the path is not the file's fault.
+  force(path)
   tryCatch(read_file(path, what, as_written), error = function(e) stop_unread(conditionMessage(e)))
 }
 

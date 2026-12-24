@@ -299,12 +299,19 @@ test_that("a file that is not read stops with one sentence and the class sim_dat
     expect_false(inherits(e, "sim_data_unread"))
   }
 
+  e <- expect_error(ds_read_document(no_such_path), "no_such_path")
+  expect_false(inherits(e, "sim_data_unread"))
+
   # The same from the functions that check what they read, and only for the file itself.
   expect_identical(said(ds_config(tagged, shared)), paste("The study file could not be read: line 2 holds", tag))
   expect_identical(said(ds_config("gone.yaml", shared)), "There is no study file called gone.yaml.")
   expect_identical(said(ds_protocol(tagged, shared)), paste("The protocol file could not be read: line 2 holds", tag))
   expect_identical(said(ds_protocol("gone.json", shared)), "There is no protocol file at gone.json.")
   expect_identical(said(study("protocol: {file: gone.json}")), "The study file names a protocol file that is not there: gone.json.")
+  for (file in c("../p.json", "https://x.example/p.json", "/etc/hosts", "")) {
+    e <- expect_error(study(paste0("protocol: {file: \"", file, "\"}")), "^The study file's protocol\\.file must name a file in the study file's own folder")
+    expect_false(inherits(e, "sim_data_unread"), info = file)
+  }
   e <- expect_error(study("conduct: {nowhere: 2}"), "^sim.data has no setting called nowhere")
   expect_false(inherits(e, "sim_data_unread"))
 
