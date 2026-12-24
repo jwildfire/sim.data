@@ -167,12 +167,20 @@ const run = await runStudy(db, engine, {
 - Lab tests are matched by name to the reference table `lab_catalog`. A test
   with a usual range gets results; a test without one is recorded with no
   result; a test whose answer is not a number, such as an HIV test, is left out.
+- The units and normal ranges in `lab_tests` and `lab_catalog` are generic adult
+  values written for simulation: one range for every participant, whatever their
+  sex or age, not from a cited source or a laboratory. They are not for clinical use.
 - Not simulated: ECG, questionnaires and other scores, procedures, and any
   difference between arms. `run$notes` lists what the protocol asked for and
-  did not get.
+  did not get. The notes describe the protocol as it was read, before anything
+  you gave in `params` or `reference` replaced it.
 - With visits before day 1, a participant is enrolled and randomized on the day
-  of first dose. Each visit moves in its own window, so visits whose windows
-  overlap can fall out of order.
+  of first dose. Screening leaves room for every other visit before day 1. Each
+  visit moves in its own window, so visits whose windows overlap can fall out of
+  order.
+- A protocol file is someone else's text. Its names are stored as text and never
+  run; a text of more than 10,000 characters, or one that holds a NUL or half of a
+  surrogate pair, is refused.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
 

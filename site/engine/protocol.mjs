@@ -3,7 +3,7 @@
 //   const { params, reference, notes } = readProtocol(protocol, engine);
 //
 // protocol is the parsed JSON document, engine the parsed engine.json (for
-// its lab catalogue). runStudy(db, engine, { protocol }) does it by itself.
+// its lab catalog). runStudy(db, engine, { protocol }) does it by itself.
 //
 // This is ds_protocol() of R/protocol.R in JavaScript: the same settings, the
 // same notes and the same error messages. Change both, and run
@@ -202,7 +202,7 @@ export function readProtocol(protocol, engine) {
   const catalog = labs.tables();
   say("Activities that are not simulated", unused);
   say("Lab tests left out, since their result is not a number", catalog.yesNo);
-  say("Lab tests recorded without a result, since the lab catalogue has no range for them", catalog.noRange);
+  say("Lab tests recorded without a result, since the lab catalog has no range for them", catalog.noRange);
   say("Lab activities left out, since the protocol does not say which tests they hold", catalog.noTests);
 
   const visitPlan = visits.map((v, i) => ({
@@ -273,7 +273,7 @@ function labReader(engine) {
   const testNumber = (test, panel) => {
     const i = lookUp(test, ["test", "yes_no"]);
     if (i < 0 && !/(^| )presence( |$)/.test(plain(test))) {
-      // Not in the catalogue: a test of its own with no range.
+      // Not in the catalog: a test of its own with no range.
       if (!extra.has(test)) extra.set(test, { n: 1001 + extra.size, battery: panel });
       return [extra.get(test).n];
     }

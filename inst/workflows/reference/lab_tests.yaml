@@ -16,7 +16,9 @@ meta:
     hematocrit, erythrocytes, mean corpuscular volume): its results carry a
     blank grade, as such results do in gsm.datasim. A test may be listed with
     no range at all (lb_lo to lb_max, lb_side and lb_dec empty): it is then
-    recorded as drawn, with no result and a blank grade.
+    recorded as drawn, with no result and a blank grade. Units and ranges are generic adult values written for
+    simulation, one range for every participant, not from a cited source or a
+    laboratory; they are not for clinical use.
 table:
   name: lab_tests
   replace: true

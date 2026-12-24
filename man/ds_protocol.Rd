@@ -11,7 +11,7 @@ ds_protocol(protocol, workflows = ds_workflows())
 into a list.}
 
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}, for
-its lab catalogue.}
+its lab catalog.}
 }
 \value{
 A \code{sim_data_protocol} object: a list with \code{params} (named list),
@@ -32,11 +32,18 @@ used of it:
 that ends treatment is the last one in a treatment epoch;
 \item its schedule: vital signs and lab tests are taken at the visits whose
 activities stand for them (\code{visit_forms}, \code{visit_labs}, \code{lab_tests}).
-Lab tests are matched by name to the reference table \code{lab_catalog};
+Lab tests are matched by name to the reference table \code{lab_catalog},
+whose units and ranges are generic adult values written for simulation:
+one range for every participant, not from a cited source or a
+laboratory, and not for clinical use;
 \item its arms, at equal weights, since the format holds no ratio (\code{arms});
 \item its name, phase, indication, title and planned number of participants,
 for the study record.
 }
+
+The notes describe the protocol itself, not what a caller of \code{\link[=ds_run]{ds_run()}}
+puts in its place. In a JSON file that gives a name twice, the last one
+counts.
 
 The study runs until the last participant enrolled has had the last planned
 visit. Give \code{months} in \code{params} to stop it earlier.

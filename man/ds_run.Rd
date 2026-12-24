@@ -47,7 +47,8 @@ reaches the last visit; anything given in \code{params} or \code{reference} wins
 A \code{sim_data_run} object: an environment holding the connection
 (\code{con}), the seed, the resolved parameters, the workflows, the step
 trace, the elapsed seconds and, with a protocol, \code{notes}: what the
-protocol asks for that is not simulated.
+protocol asks for that is not simulated. The notes are about the protocol
+as it was read, before anything in \code{params} or \code{reference} replaced it.
 }
 \description{
 Opens an in-memory DuckDB database, loads the random-draw macros with the

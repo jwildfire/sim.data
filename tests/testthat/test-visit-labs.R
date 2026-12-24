@@ -65,7 +65,7 @@ test_that("visit_labs that match nothing stop the run", {
   bad("^visit_labs lists lab tests at the visit Nowhere, which has no LB form", lab_visit = "Nowhere", lab_n = 1)
 })
 
-test_that("the lab catalogue agrees with lab_tests and can be used as lab_tests", {
+test_that("the lab catalog agrees with lab_tests and can be used as lab_tests", {
   cat <- ds_reference("lab_catalog")
   tests <- cat[cat$cat_kind == "test", ]
   own <- ds_reference("lab_tests")

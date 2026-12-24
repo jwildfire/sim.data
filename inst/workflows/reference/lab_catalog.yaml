@@ -12,7 +12,9 @@ meta:
     by, in lower case with spaces only, separated by |. Tests 1 to 30 are
     those of lab_tests, with the same units and ranges; the shares of
     leukocytes are lower here, so that five kinds of cell never add up to
-    more than the total. Glucose is the fasting range.
+    more than the total. Glucose is the fasting range. Units and ranges are generic adult values written for
+    simulation, one range for every participant, not from a cited source or a
+    laboratory; they are not for clinical use.
 table:
   name: lab_catalog
   columns:

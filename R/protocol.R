@@ -13,10 +13,17 @@
 #'   that ends treatment is the last one in a treatment epoch;
 #' * its schedule: vital signs and lab tests are taken at the visits whose
 #'   activities stand for them (`visit_forms`, `visit_labs`, `lab_tests`).
-#'   Lab tests are matched by name to the reference table `lab_catalog`;
+#'   Lab tests are matched by name to the reference table `lab_catalog`,
+#'   whose units and ranges are generic adult values written for simulation:
+#'   one range for every participant, not from a cited source or a
+#'   laboratory, and not for clinical use;
 #' * its arms, at equal weights, since the format holds no ratio (`arms`);
 #' * its name, phase, indication, title and planned number of participants,
 #'   for the study record.
+#'
+#' The notes describe the protocol itself, not what a caller of [ds_run()]
+#' puts in its place. In a JSON file that gives a name twice, the last one
+#' counts.
 #'
 #' The study runs until the last participant enrolled has had the last planned
 #' visit. Give `months` in `params` to stop it earlier.
@@ -24,7 +31,7 @@
 #' @param protocol A path to a JSON or YAML file, or the protocol already read
 #'   into a list.
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()], for
-#'   its lab catalogue.
+#'   its lab catalog.
 #'
 #' @return A `sim_data_protocol` object: a list with `params` (named list),
 #'   `reference` (named list of data frames) and `notes` (character).
@@ -184,7 +191,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   }
   if (length(catalog$no_range)) {
     notes <- c(notes, paste0(
-      "Lab tests recorded without a result, since the lab catalogue has no range for them (",
+      "Lab tests recorded without a result, since the lab catalog has no range for them (",
       length(catalog$no_range), "): ", listed(catalog$no_range), "."
     ))
   }
@@ -338,7 +345,7 @@ lab_reader <- function(workflows) {
   test_number <- function(test, panel) {
     i <- look_up(test, c("test", "yes_no"))
     if (is.na(i) && !grepl("(^| )presence( |$)", plain(test))) {
-      # Not in the catalogue: a test of its own with no range.
+      # Not in the catalog: a test of its own with no range.
       if (is.null(own[[test]])) {
         own[[test]] <<- list(n = 1001L + length(own), battery = panel)
         aside$no_range <<- c(aside$no_range, test)
