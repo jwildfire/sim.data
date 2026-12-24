@@ -24,7 +24,7 @@ never entered: it happened at a site that does not write everything down
 tables belong to the run and are in no snapshot either: \code{site_profile}, how
 each site was made; \code{arm_profile}, each arm's share of the randomization,
 what \code{arm_effects} makes of its rates (all adverse events, leaving early,
-liver signal), and which arms differ; and \code{liver_course}, the participants
+liver signal), and which arms have any effect; and \code{liver_course}, the participants
 given a liver signal. Effects on a score, a lab test, an ECG measure or one
 event term are the rows of \code{arm_effects} themselves.
 }
