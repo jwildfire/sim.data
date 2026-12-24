@@ -52,7 +52,7 @@ test_that("visits fall on their study day, within their window", {
   d <- ds_table(r, "raw_sdrgcomp")
   d <- d[d$subjid %in% done, ]
   wk8 <- v[v$visit == "Week 8", ]
-  expect_equal(d$sdrgend_dt, wk8$dt[match(d$subjid, wk8$subjid)])
+  expect_equal(d$treatment_end_dt, wk8$dt[match(d$subjid, wk8$subjid)])
 })
 
 test_that("a study ends by its months or at the last visit", {
