@@ -45,6 +45,11 @@ CREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS
        + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))
        AS DATE);
 
+-- arm_draw: the draw that picks a participant's arm, by the participant's event
+-- id. It is named by the randomization event, which a participant who is never
+-- enrolled does not have.
+CREATE OR REPLACE MACRO arm_draw(ds_id) AS u(CAST(ds_id AS VARCHAR) || '/enrollment:1/randomization:1', 'arm');
+
 -- plan_offset: the days from first dose at which a visit is planned. A visit
 -- with a study day has day 1 on the day of first dose and day -1 the day
 -- before it; there is no day 0. A visit without one is a whole number of

@@ -131,6 +131,7 @@ Lists are reference tables, and you can hand over your own rows for them:
 | `visit_ecgs` | the visits at which an ECG is taken; empty unless you fill it |
 | `scores` | the questionnaire and rating scores, with what they look like; empty unless you fill it |
 | `visit_scores` | which score is measured at which visit; empty means every score at every visit |
+| `arm_effects` | what an arm changes; empty means that every arm is alike |
 | `site_traits` | the sites made to differ from the others; empty unless you fill it |
 
 ```r
@@ -197,7 +198,8 @@ const run = await runStudy(db, engine, {
 - A score the protocol schedules, such as MMSE, is simulated once you give it
   settings ("Scores" below).
 - Not simulated: procedures, any
-  difference between arms, and the protocol's planned age and eligibility
+  difference between arms that you do not give (`arm_effects`), and the
+  protocol's planned age and eligibility
   criteria. `run$notes` lists what the protocol asked for and did not get, and any
   field of the file that sim.data does not know. It also gives the protocol
   file's own notes, marked as the file's own words. The notes describe the
@@ -290,9 +292,59 @@ await runStudy(db, engine, {
 - Scores come from the rater, not through a form: they add no row to
   Raw_DATAENT, Raw_DATACHG or Raw_QUERY. A study with none has no `Raw_QS`.
 
+## Differences between arms
+
+Every arm is alike unless `arm_effects` says otherwise, one row per effect.
+
+```r
+run <- ds_run(
+  list(liver_rate = 0.02),
+  reference = list(
+    arms = data.frame(arm_name = c("Placebo", "Drug"), arm_weight = c(1, 1)),
+    scores = data.frame(score_name = "ADAS-Cog (11)", score_base = 24, score_sd = 6.5, score_change = 2.5),
+    arm_effects = data.frame(
+      effect_arm   = "Drug",
+      effect_on    = c("score", "ae", "ae", "dropout", "liver"),
+      effect_of    = c("ADAS-Cog (11)", NA, "Nausea", NA, NA),
+      effect_add   = c(-3, NA, NA, NA, NA),      # 3 points less of a rise
+      effect_times = c(NA, 1.2, 2, 1.5, 5)       # times as often
+    )
+  )
+)
+ds_table(run, "arm_profile")   # how every arm was made
+```
+
+```js
+await runStudy(db, engine, {
+  reference: { arm_effects: [
+    { effect_arm: "Arm B", effect_on: "ae", effect_of: "Nausea", effect_times: 2 },
+    { effect_arm: "Arm B", effect_on: "lab", effect_of: "Creatinine", effect_add: 0.2 },
+  ] },
+  seed: 1,
+});
+```
+
+| `effect_on` | `effect_of` | Size | What it changes on the arm |
+|---|---|---|---|
+| `ae` | left out, or one term | `effect_times`, 0 to 10 | adverse events after first dose, all or those of one term (one of the ten terms of `ae_terms` drawn on study); one term's is on top of that of all |
+| `dropout` | | `effect_times`, 0 to 100 | the share who leave early (`dropout_rate`) |
+| `liver` | | `effect_times`, 0 to 100 | the share with a liver course (`liver_rate`) |
+| `score` | a score | `effect_add` | the mean change, in points, reached as the score's own change is |
+| `lab` | a lab test with a result of its own | `effect_add` | the mean result, in its unit, reached in a straight line over 28 days from first dose |
+| `ecg` | `QTcF Interval, Aggregate` or `ECG Mean Heart Rate` | `effect_add` | the same |
+
+- An effect on one arm changes no row of a participant on another. What is
+  counted over people follows: the visits waiting for review at a site
+  (Raw_SDRWORKLOAD).
+- On its own arm, more events are added to the ones there and fewer are taken
+  away from them; the same people leave early, and more, or some of them stay.
+- Someone never dosed has no effect but that on `dropout`.
+- An effect is the same for everyone on the arm. Vital signs have none.
+- An effect on a rate that is 0 is refused: there is nothing to multiply.
+
 ## Unusual sites and planted signals
 
-By default every site has the same rates and no participant has a drug effect,
+By default every site has the same rates and no arm has a drug effect,
 so any site or person that stands out does so by chance. These settings plant
 something to find. All are off by default.
 
@@ -401,8 +453,9 @@ of them grade 4, among tests that have a grade and a result of their own.
 - A test of your own that `lab_tests` works out from one of the three (`lb_from`)
   follows the course too.
 - The run-only table `liver_course` says who has one, with days and peaks.
-- The course is made for simulation, not taken from a source, and it does not
-  depend on the arm or change whether a participant stays on treatment.
+- The course is made for simulation, not taken from a source. It does not depend
+  on the arm, unless `arm_effects` says so, or change whether a participant
+  stays on treatment.
 
 It needs the three tests under the names of `lab_tests`. When no visit a week or
 more after first dose draws one of them, as in a protocol that lists no bilirubin,
@@ -480,9 +533,10 @@ const file = configOf(run);                              // an object to save as
   protocol file it names, and every setting and table there. The file's `id`,
   `seed`, `conduct` and `findings` stay, and `run$notes` says so. It also says
   when the file still sets how many are screened or how long the study runs.
-- This version does not simulate effects by arm yet. A file with
-  `conduct.arm_effects` is refused with a sentence that says
-  so.
+- `scores` and `arm_effects` stand under `conduct`, `visit_ecgs` and
+  `visit_scores` under `protocol`. An effect names an arm. So a file with
+  `arm_effects` does not go with a protocol in the call that has other arms: the
+  run stops with a sentence that names the arm it does not find.
 - `format`, `id`, `origin` and a `seed` must be there. The seed is a whole number
   or a text. A study whose `origin` is `public` uses real public data, so sim.data
   has nothing to make and says so.
@@ -661,13 +715,12 @@ appends the rows and the event workflow that calls it.
 
 ## Not in 0.6.0
 
-- Scores, and effects by arm: every arm has the same rates.
 - A protocol's planned age and eligibility criteria: ages and criteria are the same
   in every study.
 - Study results, such as outcomes by arm.
 - Lab result modeling beyond simple draws (each result is one draw with a
   grade share, and the related results of a sample follow it; no trends, and
-  no drug effect but the liver course above).
+  no drug effect but the liver course and `arm_effects` above).
 - Sites made to differ in screen failures, early departures or opening day.
 - Injected runs of identical vital signs.
 - Renaming to mapped names: tables come back with raw names only.

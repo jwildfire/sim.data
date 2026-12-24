@@ -242,7 +242,7 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
     end_dt = as.Date("2024-02-01") + c(7L * 28L, 60L, 60L),
     end_reason = c("completed", "death", "dropout"),
     study_end_dt = as.Date("2024-12-31"), entry_lag = 3L, site_lag_factor = 1,
-    enroll_lag = 20L, dose_lag = 2L
+    enroll_lag = 20L, dose_lag = 2L, arm = "Arm A"
   )
   r <- ds_run_workflow("visit_schedule", ev, seed = 2)
   on.exit(ds_close(r))
@@ -274,7 +274,7 @@ test_that("ds_run_workflow: visit writes what its forms list", {
     visit_name = "VISIT 1", visit_n = 2L, visit_gaps = 0L, visit_day = NA_integer_, ends_treatment = FALSE,
     event_dt = as.Date("2024-02-01"),
     first_dose_dt = as.Date("2024-02-01"), end_dt = as.Date("2024-08-20"), end_reason = "completed",
-    entry_lag = 0L, site_lag_factor = 1, study_end_dt = as.Date("2024-12-31")
+    entry_lag = 0L, site_lag_factor = 1, study_end_dt = as.Date("2024-12-31"), arm = "Arm A"
   )
   r <- ds_run_workflow("visit", ev, seed = 4)
   on.exit(ds_close(r))
@@ -291,7 +291,7 @@ test_that("ds_run_workflow: visit writes what its forms list", {
 test_that("ds_run_workflow: lab_panel writes one result per test", {
   ev <- data.frame(
     event_id = "p1/visit:1/lab_panel:LB", subjid = "S0001", study_id = "DS-X", visit_name = "Screening",
-    event_dt = as.Date("2024-01-10"), entry_lag = 2L
+    event_dt = as.Date("2024-01-10"), entry_lag = 2L, first_dose_dt = as.Date("2024-02-01"), arm = "Arm A"
   )
   r <- ds_run_workflow("lab_panel", ev, seed = 9)
   on.exit(ds_close(r))

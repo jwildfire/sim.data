@@ -6,11 +6,12 @@ meta:
     row of scores. A participant has a level of their own. Up to and on the
     day of first dose, and for someone never dosed, a result varies around it
     by a quarter of score_sd. After first dose it adds the mean change,
-    reached in a straight line on study day score_day, and a spread of its
-    own. The parts are weighed so that the change from any earlier result has
-    the standard deviation score_sd, before results are rounded and kept
-    within score_min and score_max.
-  Reads: [ev, visit_plan, visit_scores]
+    with what arm_effects adds to it on the participant's arm, reached in a
+    straight line on study day score_day, and a spread of its own. The parts
+    are weighed so that the change from any earlier result has the standard
+    deviation score_sd, before results are rounded and kept within score_min
+    and score_max.
+  Reads: [arm_effects, ev, visit_plan, visit_scores]
   Appends: [raw_qs]
   Calls: []
 table:
@@ -48,7 +49,9 @@ steps:
           SELECT
             ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS qs_dt, ev.score_name AS qststnam,
             ev.score_sd, ev.score_min, ev.score_max,
-            coalesce(ev.score_change, 0) AS score_change,
+            coalesce(ev.score_change, 0)
+              + coalesce((SELECT e.effect_add FROM arm_effects e WHERE e.effect_arm = ev.arm AND e.effect_on = 'score'
+                            AND e.effect_of = ev.score_name), 0) AS score_change,
             coalesce(ev.score_own, 0.5) AS own,
             coalesce(ev.score_dec, 0) AS score_dec,
             u_norm(ev.invid || '/' || ev.subjid || '/' || ev.score_name, 'score_level',

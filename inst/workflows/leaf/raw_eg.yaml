@@ -8,9 +8,11 @@ meta:
     and 15), and each visit varies around them (5 and 8), within 40 to 130
     and 340 to 600. QTcB is worked out from the other two: both formulas
     correct the same QT interval, so QTcB is QTcF times the sixth root of
-    heart rate over 60. The numbers are written for simulation, not taken
-    from a source. The heart rate is not tied to the pulse in Raw_VS.
-  Reads: [ev]
+    heart rate over 60. arm_effects can move an arm's mean heart rate or
+    QTcF, in a straight line over the first 28 days after first dose. The
+    numbers are written for simulation, not taken from a source. The heart
+    rate is not tied to the pulse in Raw_VS.
+  Reads: [arm_effects, ecg_measures, ev]
   Appends: [raw_eg]
   Calls: []
 table:
@@ -45,9 +47,17 @@ steps:
             ev.study_id AS studyid, ev.subjid, ev.visit_name AS visnam, ev.event_dt AS eg_dt, ev.ecg_n,
             ev.ecg_name AS egtstnam, ev.ecg_unit AS egresu,
             greatest(40, least(130, floor(
-              u_norm(ev.invid || '/' || ev.subjid, 'ecg_rate', 70, 8) + u_norm(ev.parent_id, 'ecg_rate', 0, 5) + 0.5))) AS heart_rate,
+              u_norm(ev.invid || '/' || ev.subjid, 'ecg_rate', 70, 8) + u_norm(ev.parent_id, 'ecg_rate', 0, 5)
+              + ramp(ev.event_dt - ev.first_dose_dt, 28)
+                * coalesce((SELECT e.effect_add FROM arm_effects e JOIN ecg_measures m ON m.ecg_name = e.effect_of
+                            WHERE e.effect_arm = ev.arm AND e.effect_on = 'ecg' AND m.ecg_n = 3), 0)
+              + 0.5))) AS heart_rate,
             greatest(340, least(600, floor(
-              u_norm(ev.invid || '/' || ev.subjid, 'ecg_qtcf', 410, 15) + u_norm(ev.parent_id, 'ecg_qtcf', 0, 8) + 0.5))) AS qtcf,
+              u_norm(ev.invid || '/' || ev.subjid, 'ecg_qtcf', 410, 15) + u_norm(ev.parent_id, 'ecg_qtcf', 0, 8)
+              + ramp(ev.event_dt - ev.first_dose_dt, 28)
+                * coalesce((SELECT e.effect_add FROM arm_effects e JOIN ecg_measures m ON m.ecg_name = e.effect_of
+                            WHERE e.effect_arm = ev.arm AND e.effect_on = 'ecg' AND m.ecg_n = 1), 0)
+              + 0.5))) AS qtcf,
             ev.event_id,
             ev.event_dt + ev.entry_lag AS entered_dt
           FROM ev

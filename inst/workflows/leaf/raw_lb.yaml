@@ -25,8 +25,11 @@ meta:
     Such a result of the three has the grade of the course's own scale, in
     multiples of the upper limit, as the adverse event of the course has:
     ALT and AST grade 1 above it, then 2, 3 and 4 from 3, 5 and 20 times;
-    bilirubin from 1.5, 3 and 10 times.
-  Reads: [ev, lab_tests, liver_course]
+    bilirubin from 1.5, 3 and 10 times. arm_effects can add to a measured
+    test on one arm: the sum is kept within the plausible limits and graded
+    by how far it lies beyond the normal range, and tests worked out from it
+    follow.
+  Reads: [arm_effects, ev, lab_tests, liver_course]
   Appends: [raw_lb]
   Calls: []
 table:
@@ -57,15 +60,15 @@ steps:
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,
           CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
-            WHEN r.lb_from IS NULL AND r.value = r.b_value THEN r.b_grade
-            -- Lifted by a liver course.
-            WHEN r.lb_from IS NULL AND r.value <= r.lb_hi THEN 0
-            WHEN r.lb_from IS NULL AND r.lbtstnam = 'Total Bilirubin'
+            -- Lifted by a liver course above the drawn result, with what the arm adds.
+            WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.value <= r.lb_hi THEN 0
+            WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.lbtstnam = 'Total Bilirubin'
               THEN CASE WHEN r.value < 1.5 * r.lb_hi THEN 1 WHEN r.value < 3 * r.lb_hi THEN 2
                         WHEN r.value < 10 * r.lb_hi THEN 3 ELSE 4 END
-            WHEN r.lb_from IS NULL
+            WHEN r.lb_from IS NULL AND r.value <> r.b_value
               THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2
                         WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END
+            WHEN r.lb_from IS NULL AND r.value = r.drawn THEN r.b_grade
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
               THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi
@@ -82,13 +85,20 @@ steps:
                         v.m_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))
                         * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value
           FROM (
-            -- m_value is what the base test reports: its drawn result, or the
-            -- level of a liver course when that is above it.
+            -- m_value is what the base test reports: that result, or the level of
+            -- a liver course when that is above it.
+            SELECT y.*,
+              CASE WHEN y.liver_level > 0
+                     THEN greatest(y.b_value, least(y.b_max, round(
+                            y.b_hi * y.liver_level * (0.92 + 0.16 * u(y.draw_id, 'liver_noise')), y.b_dec)))
+                   ELSE y.b_value END AS m_value
+            FROM (
+            -- What the arm adds to it, rounded by hand: versions of DuckDB
+            -- differ in how round() takes an exact half.
             SELECT w.*,
-              CASE WHEN w.liver_level > 0
-                     THEN greatest(w.b_value, least(w.b_max, round(
-                            w.b_hi * w.liver_level * (0.92 + 0.16 * u(w.draw_id, 'liver_noise')), w.b_dec)))
-                   ELSE w.b_value END AS m_value
+              CASE WHEN w.arm_adds = 0 THEN w.drawn
+                   ELSE least(w.b_max, greatest(w.b_min,
+                          floor((w.drawn + w.arm_adds) * pow(10, w.b_dec) + 0.5) / pow(10, w.b_dec))) END AS b_value
             FROM (
               -- The measured result of the base test (the row's own test, or
               -- lb_from), drawn on the base test's event id.
@@ -102,7 +112,7 @@ steps:
                            g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))
                   ELSE greatest(g.b_min,
                          g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))
-                END, g.b_dec) AS b_value
+                END, g.b_dec) AS drawn
               FROM (
                 SELECT d.*,
                   CASE WHEN u(d.draw_id, 'lb_grade') < 0.965 - d.high_grade_rate THEN 0
@@ -128,6 +138,9 @@ steps:
                       WHEN 'Total Bilirubin'
                         THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)
                     END AS liver_level,
+                    ramp(ev.event_dt - ev.first_dose_dt, 28)
+                      * coalesce((SELECT e.effect_add FROM arm_effects e WHERE e.effect_arm = ev.arm AND e.effect_on = 'lab'
+                                    AND e.effect_of = b.lab_name), 0) AS arm_adds,
                     b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                     b.lb_min AS b_min, b.lb_max AS b_max,
                     CASE WHEN ev.lb_from IS NULL THEN ev.event_id
@@ -140,5 +153,6 @@ steps:
                 ) d
               ) g
             ) w
+            ) y
           ) v
         ) r

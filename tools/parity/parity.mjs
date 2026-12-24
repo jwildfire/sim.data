@@ -311,6 +311,30 @@ const CASES = [
       madeAgain("scores", '"visits": [', '"visits": [ { "id": "v9", "name": "Week 4", "epoch": "Treatment", "day": 29 },')),
     reference: { scores: [{ score_name: "CIBIC+", score_base: 4, score_sd: 1, score_min: 1, score_max: 7 }] },
   },
+  // Arms that differ, each effect at once, alone and on a protocol.
+  {
+    name: "arm-effects", seed: 30, params: { n_participants: 90, n_sites: 4, liver_rate: 0.2, ae_rate: 1.1 }, as_of: ["2024-08-31"],
+    reference: {
+      arms: [{ arm_name: "Pla'cebo", arm_weight: 2 }, { arm_name: "Low", arm_weight: 1 }, { arm_name: "High; --", arm_weight: 3 }],
+      visit_ecgs: [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 3" }],
+      scores: [{ score_name: "It's", score_base: 24.5, score_sd: 0, score_change: 1 }],
+      arm_effects: [
+        { effect_arm: "High; --", effect_on: "ae", effect_times: 1.7 }, { effect_arm: "High; --", effect_on: "ae", effect_of: "Rash", effect_times: 3.3 },
+        { effect_arm: "High; --", effect_on: "dropout", effect_times: 2.5 }, { effect_arm: "Pla'cebo", effect_on: "liver", effect_times: 0 },
+        { effect_arm: "Pla'cebo", effect_on: "ae", effect_times: 0.3 }, { effect_arm: "Low", effect_on: "score", effect_of: "It's", effect_add: -0.5 },
+        { effect_arm: "Low", effect_on: "lab", effect_of: "Leukocytes", effect_add: -2.25 }, { effect_arm: "High; --", effect_on: "lab", effect_of: "Creatinine", effect_add: 0.125 },
+        { effect_arm: "Low", effect_on: "ecg", effect_of: "QTcF Interval, Aggregate", effect_add: 12.5 },
+        { effect_arm: "High; --", effect_on: "ecg", effect_of: "ECG Mean Heart Rate", effect_add: 7 },
+      ],
+    },
+  },
+  {
+    name: "arm-effects-on-a-protocol", seed: 31, params: { n_participants: 60, n_sites: 4 }, protocol: protocolFiles[0], as_of: ["2024-06-30"],
+    reference: { site_traits: [{ trait_site: 2, ae_factor: 2.2 }, { trait_site: 3, ae_factor: 0.4 }], arm_effects: [
+      { effect_arm: "High dose", effect_on: "ae", effect_times: 1.4 }, { effect_arm: "Low dose", effect_on: "ae", effect_of: "Nausea", effect_times: 0 },
+      { effect_arm: "Placebo", effect_on: "dropout", effect_times: 0 },
+    ] },
+  },
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
@@ -469,6 +493,13 @@ const CASES = [
     ...[[{ score_visit: "Week 1", score_name: "A" }], [{ score_visit: "Screening", score_name: "B" }], [{ score_visit: null, score_name: "A" }],
       [{ score_visit: "Screening", score_name: null }], [{ score_visit: "Screening", score_name: "A" }, { score_visit: "Screening", score_name: "A" }],
     ].map((visit_scores) => ({ scores: [{ score_name: "A", score_base: 4, score_sd: 1 }], visit_scores })),
+    ...[{ effect_arm: "Arm C" }, { effect_arm: null }, { effect_on: "visits" }, { effect_on: null }, { effect_times: null }, { effect_times: 10.5 },
+      { effect_times: -1 }, { effect_add: 1 }, { effect_on: "score", effect_add: 1 }, { effect_on: "lab", effect_times: null, effect_add: 1 },
+      { effect_on: "lab", effect_of: "Hematocrit", effect_times: null, effect_add: 1 }, { effect_on: "dropout", effect_of: "x" }, { effect_of: "Sepsis" },
+      { effect_on: "score", effect_of: "A", effect_times: null, effect_add: 1 }, { effect_on: "ecg", effect_of: "QTcB Interval, Aggregate", effect_times: null, effect_add: 1 },
+      { effect_on: "score", effect_of: "A", effect_times: null, effect_add: 2e6 }, { effect_on: "dropout", effect_times: 6.5 }, { effect_on: "liver" }, { effect_times: "2" }, { zz: 1 },
+    ].map((x) => ({ arm_effects: [{ effect_arm: "Arm B", effect_on: "ae", effect_times: 2, ...x }] })),
+    { arm_effects: ["ae", "ae"].map((effect_on) => ({ effect_arm: "Arm B", effect_on, effect_times: 2 })) },
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },

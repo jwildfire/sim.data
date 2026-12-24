@@ -6,7 +6,7 @@ meta:
     screens its participants.
   Reads: [ev, geography, site_traits, visit_plan]
   Appends: []
-  Calls: [raw_study, site]
+  Calls: [arm_profile, raw_study, site]
   Params:
     study_id: {group: protocol, type: string, default: DS-001, description: "Study identifier, the studyid of every table."}
     n_participants: {group: conduct, type: integer, default: 100, min: 0, max: 100000, description: Participants screened.}
@@ -104,6 +104,10 @@ steps:
     output: study_record
     params:
       workflow: raw_study
+  - name: sim.data::Call
+    output: how_the_arms_were_made
+    params:
+      workflow: arm_profile
   - name: sim.data::Call
     output: sites
     params:

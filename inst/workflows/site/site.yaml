@@ -9,13 +9,14 @@ meta:
     when site_traits gives a site a size, a second draw moves some of them
     (see site_profile).
     A participant's fate is drawn here: death (death_rate), leaving early
-    (dropout_rate) or completing. A third of those leaving early never start
+    (dropout_rate, or what arm_profile has for the participant's arm) or
+    completing. A third of those leaving early never start
     treatment (nonstarters) and leave within 28 days of enrollment, so
     nonstarters count inside dropout_rate. A share burden_missing_rate of
     sites has no active-protocol count on file (no Raw_BURDEN row), and a
     share sdr_missing_rate has no source data review workload on file (no
     Raw_SDRWORKLOAD row).
-  Reads: [ev, site_profile]
+  Reads: [arm_profile, ev, site_profile]
   Appends: []
   Calls: [site_profile, raw_site, raw_burden, raw_sdrworkload, participant]
 steps:
@@ -74,20 +75,31 @@ steps:
         # participant is enrolled on the day of first dose.
         enroll_lag: "u_int(ev.event_id, 'enroll_lag', coalesce(ev.screen_min, 1), coalesce(ev.screen_max, 28))"
         dose_lag: "CASE WHEN ev.screen_max IS NULL THEN u_int(ev.event_id, 'dose_lag', 0, 7) ELSE 0 END"
+        # The three entries that follow agree on who leaves early: the draw
+        # 'fate' lies past death_rate by less than the arm's dropout_rate.
         nonstarter: >-
-          u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
-          AND u(ev.event_id, 'nonstarter') < 1.0 / 3
+          u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'nonstarter') < 1.0 / 3
+          AND u(ev.event_id, 'fate') < ev.death_rate
+            + coalesce((SELECT a.dropout_rate FROM arm_profile a
+                        WHERE arm_draw(ev.event_id) * a.weight_all >= a.weight_from
+                          AND arm_draw(ev.event_id) * a.weight_all < a.weight_to), ev.dropout_rate)
         fate: >-
           CASE WHEN u(ev.event_id, 'fate') < ev.death_rate THEN 'death'
-               WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate THEN 'dropout'
+               WHEN u(ev.event_id, 'fate') < ev.death_rate
+                 + coalesce((SELECT a.dropout_rate FROM arm_profile a
+                             WHERE arm_draw(ev.event_id) * a.weight_all >= a.weight_from
+                               AND arm_draw(ev.event_id) * a.weight_all < a.weight_to), ev.dropout_rate)
+                 THEN 'dropout'
                ELSE 'completed' END
         # 0 in a plan that ends on the day of first dose, which leaves no day to draw.
         end_day: >-
-          CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
-                    AND u(ev.event_id, 'nonstarter') < 1.0 / 3
+          CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate
+                 + coalesce((SELECT a.dropout_rate FROM arm_profile a
+                             WHERE arm_draw(ev.event_id) * a.weight_all >= a.weight_from
+                               AND arm_draw(ev.event_id) * a.weight_all < a.weight_to), ev.dropout_rate)
+                 THEN ev.course_days
+               WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'nonstarter') < 1.0 / 3
                THEN coalesce(u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days)), 0)
-               WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
-               THEN coalesce(u_int(ev.event_id, 'end_day', 1, ev.course_days), 0)
-               ELSE ev.course_days END
+               ELSE coalesce(u_int(ev.event_id, 'end_day', 1, ev.course_days), 0) END
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)

@@ -17,6 +17,13 @@ browser.
   A protocol's scores are listed in a note of their own, and are simulated once
   `scores` has settings for them. Raw_EG and Raw_QS are sim.data's own: the
   gsm.datasim schema it follows has neither.
+- New reference table `arm_effects`, under `conduct` in a study file: what one arm
+  changes in the adverse events after first dose (all, or one term), in who
+  leaves early, in the liver courses of `liver_rate`, and in the mean of a score,
+  a lab test, QTcF or heart rate. No row of a participant on another arm changes.
+  The run-only table `arm_profile` says how each arm was made.
+- A study file with `conduct.scores` or `conduct.arm_effects`, which study.builder
+  can write, is no longer refused.
 - An ECG or a score of a protocol is known by the name of its activity, also
   where the file gives it a domain of `null`. An activity with no domain at all is
   first looked at for these two: "12-lead ECG" that collects "Heart rate" was read
@@ -24,6 +31,13 @@ browser.
 - For anyone who writes workflows: a leaf's table can be `optional: true`, which
   leaves it out of the snapshots of a study that has no row of it. In the browser
   `snapshot()` returns the names of the tables a snapshot has.
+
+## Breaking changes
+
+- Some workflows run on their own with `ds_run_workflow()` need more event
+  columns: `visit_schedule`, `visit`, `lab_panel` and `raw_lb` need `arm`, and
+  the last two `first_dose_dt`; `adverse_events` needs `arm`, `arm_ae_times` and
+  `arm_term_times`.
 
 # sim.data 0.6.0
 
