@@ -7,6 +7,12 @@ as in 0.8.0, and a snapshot without the new argument is the same as before.
 
 ## Breaking changes
 
+- The database that `ds_run()` and `ds_run_workflow()` open can no longer read or write
+  files, reach another host or load an extension of DuckDB. Your own SQL on `run$con`,
+  such as `COPY ... TO` or `read_csv()`, now stops with a "Permission Error", and this
+  cannot be turned back on. So does a step of your own workflows that reads a file by a
+  way that `ds_workflows()` does not see. Write files from R, or open the connection
+  yourself and give it as `con`: it keeps its own settings.
 - For anyone who writes workflows: `ds_workflows()` now reads the `gsm` name of a
   column. It refuses one that is not letters, digits and `_`, one that is `event_id` or
   `entered_dt`, and two columns of a table that would have one name there, in upper or
@@ -38,7 +44,7 @@ as in 0.8.0, and a snapshot without the new argument is the same as before.
   take `"gsm"` as a third argument. They always end with the engine's own two columns.
 - For anyone who writes workflows: a column can have `sql_gsm`, an SQL expression for
   its value in these tables, and a table can have `only_gsm`, columns that only they
-  have. `ds_workflows()` checks both. The guide to the workflow files has the rules.
+  have. Each value is cast to the type its column says. `ds_workflows()` checks both. The guide to the workflow files has the rules.
 - `ds_graph()` has these added columns as `only_gsm`, and the Design page shows each
   column's name for gsm next to its own.
 
@@ -54,6 +60,11 @@ as in 0.8.0, and a snapshot without the new argument is the same as before.
 
 ## Fixed
 
+- A workflow file could make DuckDB in R read a file or fetch an extension by ways that
+  the check of its text does not see, such as a file name after a comma in `FROM`. 0.8.0
+  did this too, in its steps. See "Breaking changes".
+- `ds_workflows()` names the file and the table when `columns` is not a list. It stopped
+  with R's own words.
 - The Design page called the unit and the normal range of a lab result left out of
   snapshots, and gave the name for gsm as the name in every snapshot.
 

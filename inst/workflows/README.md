@@ -192,7 +192,10 @@ approximate aggregates, window functions and list or string aggregates without
 (`read_csv()`, `FROM 'file'`, ...), session statements (`COPY`, `ATTACH`, `INSTALL`,
 `LOAD`, `PRAGMA`, `SET`, ...) or a function called by a quoted name. `ds_workflows()`
 refuses them. The check reads the text of the SQL, so it catches these common cases,
-not every possible one. Draw with the macros instead; each is a pure function of the
+not every possible one. In R, the database a run opens for itself, like that of the Demo
+page, also cannot read or write a file, reach another host or load an extension: such SQL
+stops with DuckDB's "Permission Error". A connection given to `ds_run()` as `con` keeps
+its own settings. Draw with the macros instead; each is a pure function of the
 run seed, an id and a draw name:
 
 | Macro | Gives |
@@ -285,10 +288,13 @@ steps:
   is the column itself) and the table's `only_gsm` (columns only that snapshot has;
   without `sql_gsm` each is the internal column of its name). The default snapshot reads
   none of the three. A `sql_gsm` is one expression, with one value for a row, over
-  `out_<table>`, and may read other tables. One that is only a name has to be a column of
-  the table, or the workflows are refused. A column that a longer expression misspells is
-  found when that snapshot is taken, with DuckDB's own words. It may use nothing that
-  "Drawing" above refuses, nor `query()`.
+  `out_<table>`, and may read other tables. `raw_x` has every row of the run, also those
+  entered after the snapshot's date; read `out_raw_x` for the rows entered by then. The
+  value is cast to the column's type, and one that cannot be cast stops the snapshot. A
+  `sql_gsm` that is only a name has to be a column of the table, or the workflows are
+  refused. A column that a longer expression misspells is found when that snapshot is
+  taken, with DuckDB's own words. It may use nothing that "Drawing" above refuses, nor
+  `query()`. A column of `only_gsm` takes no `internal`.
   Every column that holds a site id needs the `sql_gsm` of `invid` in `raw_visit`.
 - Every row must set `event_id` (normally `ev.event_id`) and `entered_dt`, the day
   the row reached the database, on or after the event's `event_dt`. Events carry

@@ -21,7 +21,7 @@
 #'   `sql_gsm` and `only_gsm`, see [ds_snapshot()]) are names, each once in the
 #'   table, and SQL that is one expression over known tables. One that is only a
 #'   name is a column of the table; a column that a longer one misspells is found
-#'   when the snapshot is taken;
+#'   when the snapshot is taken, and so is a value that is not of the column's type;
 #' * a table marked `optional: true` is left out of the snapshots of a run that
 #'   has no row of it, at any date;
 #' * only a leaf appends to its own table, always with
@@ -37,7 +37,9 @@
 #'   aggregates without `ORDER BY`, named windows, `LIMIT` or `DISTINCT ON`
 #'   without `ORDER BY`, file reads, session statements (`COPY`, `ATTACH`,
 #'   `SET`, ...) and functions called by a quoted name. The check reads the
-#'   text, so it is not a proof;
+#'   text, so it is not a proof: of the tables after `FROM` or `JOIN` it sees
+#'   the first only, not one after a comma. What reads a file past it stops in
+#'   the database [ds_run()] opens, which cannot reach files;
 #' * workr would not rewrite a parameter: no parameter text equals a meta
 #'   key, a step output, `lMeta`, `lData` or `lSpec`, or starts with
 #'   `expr(`.
