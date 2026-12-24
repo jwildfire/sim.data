@@ -22,6 +22,9 @@ for the raw tables as they stood on a date. A row with no \code{entered_dt} was
 never entered: it happened at a site that does not write everything down
 (see \code{site_traits} in \code{\link[=ds_reference]{ds_reference()}}), and no snapshot has it. Three
 tables belong to the run and are in no snapshot either: \code{site_profile}, how
-each site was made, \code{arm_profile}, how each arm was made, and
-\code{liver_course}, the participants given a liver signal.
+each site was made; \code{arm_profile}, each arm's share of the randomization,
+what \code{arm_effects} makes of its rates (all adverse events, leaving early,
+liver signal), and which arms differ; and \code{liver_course}, the participants
+given a liver signal. Effects on a score, a lab test, an ECG measure or one
+event term are the rows of \code{arm_effects} themselves.
 }
