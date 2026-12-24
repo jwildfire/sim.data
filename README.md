@@ -144,7 +144,8 @@ ds_run(reference = list(
 
 Rows you give replace all the rows of their table. An arm's chance is its weight
 over the sum of the weights: any weight above 0, up to 1,000,000. A new `visit_plan`
-needs its own `visit_forms` and `pk_samples` too, since those name the visits.
+needs its own `visit_forms` and `pk_samples` too, since those name the visits,
+and in place of a protocol's plan also `visit_labs`, `visit_ecgs` and `visit_scores`.
 Rows that do not fit together stop the run with one sentence that says what is
 wrong.
 
