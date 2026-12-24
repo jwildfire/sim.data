@@ -50,6 +50,36 @@ function compare(file, js, other, said) {
   for (const d of differs.slice(0, 10)) console.log("  " + d);
 }
 
+// What tests/testthat/test-protocol.R asks of ds_protocol(), asked of the
+// JavaScript reader: which activities are an ECG or a score, by their names,
+// and how many scores a protocol may ask for.
+function small() {
+  const read = (visits, activities) => settings({
+    format: "study.builder/protocol/1", name: "X", arms: ["A"], visits: visits.map((v, i) => ({ id: v, name: v, day: i + 1 })),
+    activities: activities.map((a, i) => ({ id: "a" + i, ...a })), schedule: Object.fromEntries(visits.map((v) => [v, activities.map((a, i) => "a" + i)])),
+  });
+  const pulse = { collects: ["Heart rate"] };
+  const weight = "Impact of Weight questionnaire";
+  const plain = "VISIT, DM, IE";
+  for (const [activity, ecg, score, vitals] of [
+    [{ name: "12-lead ECG", ...pulse }, true], [{ name: "12-lead ECG", ...pulse, domain: null }, true],
+    [{ name: weight }, false, weight], [{ name: weight, domain: null }, false, weight], [{ name: weight, domain: "QS" }, false, weight],
+    [{ name: "Checks", ...pulse }, false, undefined, true], [{ name: "12-lead ECG", domain: "VS" }, false, undefined, true],
+  ]) {
+    const { reference: r } = read(["v"], [activity]);
+    const same = r.visit_ecgs.length === (ecg ? 1 : 0) && r.visit_scores[0]?.score_name === score && r.visit_scores.length === (score ? 1 : 0) &&
+      r.visit_forms.map((f) => f.form).filter((f) => f !== "DS").join(", ") === plain + (vitals ? ", VS" : "");
+    if (!same) bad++;
+    console.log((same ? "equal     " : "DIFFERENT ") + "read by its name: " + JSON.stringify(activity));
+  }
+  const scores = Array.from({ length: 5000 }, (_, i) => ({ name: "Score " + i }));
+  const four = read(["v", "w", "x", "y"], scores);
+  const five = read(["v", "w", "x", "y", "z"], scores);
+  const limit = four.reference?.visit_scores.length === 20000 && five.error === "The protocol asks for more than 20,000 scores, counted at every visit.";
+  if (!limit) bad++;
+  console.log((limit ? "equal     " : "DIFFERENT ") + "20,000 scores, and no more");
+}
+
 const given = process.argv.slice(2);
 if (!given.length) {
   const dir = path.join(ROOT, "tests/testthat/fixtures");
@@ -59,6 +89,7 @@ if (!given.length) {
     const file = path.join(dir, f);
     compare(file, settings(read(file)), read(file.replace(/\.json$/, ".settings.json")), "in the kept settings");
   }
+  small();
 } else {
   const files = given.flatMap((f) =>
     fs.statSync(f).isDirectory()

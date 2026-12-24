@@ -422,8 +422,28 @@ const CASES = [
   ].map((conduct, i) => ({
     name: "config-unusual-" + (i + 1), params: {}, config: study({ conduct: { n_sites: 3, n_participants: 40, ...conduct } }), as_of: ["2024-06-30"], write: true,
   })),
-  // They stay when a protocol in the call stands in for the file's. This one
-  // is without a bilirubin after first dose, and the note says so.
+  // The settings of results by arm, each as alone as it can be; the study file
+  // study_results-by-arm.yaml, above, has them together.
+  ...[
+    { protocol: { visit_ecgs: [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 3" }] } },
+    { conduct: { scores: [{ score_name: "It's", score_base: 1 / 3, score_sd: 0.1 + 0.2, score_dec: 6, score_change: null }] } },
+    { protocol: { visit_scores: [{ score_visit: "VISIT 2", score_name: "A" }, { score_visit: "VISIT 2", score_name: "Not used" }] },
+      conduct: { scores: [{ score_name: "A", score_base: 4, score_sd: 1, score_min: 1 }] } },
+    { conduct: { arm_effects: [{ effect_arm: "Arm B", effect_on: "dropout", effect_times: 1 / 3 }, { effect_arm: "Arm A", effect_on: "lab", effect_of: "Platelets", effect_add: -20 }] } },
+    { protocol: { arms: [0.1, 0.2, 0.3, 0.7, 1.1].map((arm_weight, i) => ({ arm_name: "A" + i, arm_weight })) },
+      conduct: { arm_effects: [0, 1, 2, 3, 4].map((i) => ({ effect_arm: "A" + i, effect_on: "dropout", effect_times: i })) } },
+    { conduct: { outliers: "many" } }, { conduct: { outliers: "few", site_traits: [{ trait_site: 2, size: 2 }] } },
+    { conduct: { outliers: "none", scores: [], arm_effects: [] } },
+  ].map(({ protocol = {}, conduct = {} }, i) => ({
+    name: "config-by-arm-" + (i + 1), params: {}, config: study({ protocol, conduct: { n_sites: 4, n_participants: 40, ...conduct } }), as_of: ["2024-06-30"], write: true,
+  })),
+  // Effects of arms that the protocol in the call does not have.
+  {
+    name: "config-arms-of-another-protocol", params: {}, protocol: protocolFiles[0], error: true,
+    config: study({ conduct: { n_sites: 2, n_participants: 10, arm_effects: [{ effect_arm: "Arm B", effect_on: "dropout", effect_times: 2 }] } }),
+  },
+  // Unusual sites stay when a protocol in the call stands in for the file's.
+  // This one is without a bilirubin after first dose, and the note says so.
   {
     name: "config-unusual-beside-a-protocol", params: {}, protocol: protocolFiles[0], write: true, as_of: ["2024-03-31"],
     reference: { visit_labs: [{ lab_visit: "Screening", lab_name: "Total Bilirubin" }] },
@@ -453,7 +473,12 @@ const CASES = [
     { origin: "public" }, { origin: null }, { origin: ["public"] }, { format: null }, { format: "study.portfolio/study/2" },
     { conduct: JSON.parse("[".repeat(150) + "]".repeat(150)) }, { protocol: { file: 5 } }, { protocol: { file: { format: "nonsense" } } },
     { protocol: { file: { study: {}, usdmVersion: "3.0.0" } } }, { protocol: { arms: { a: 1 } } },
-    { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { arm_effects: [] } }, { protocol: { scores: 1 } }, { findings: { arm_effects: null } },
+    { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { scores: null } }, { protocol: { scores: [] } }, { findings: { arm_effects: null } },
+    { protocol: { arm_effects: [] } }, { protocol: { outliers: "few" } }, { conduct: { visit_ecgs: [] } }, { conduct: { visit_scores: [] } },
+    { conduct: { outliers: "some" } }, { conduct: { outliers: null } }, { conduct: { outliers: ["few"] } },
+    { conduct: { arm_effects: [{ effect_arm: "Gone", effect_on: "ae", effect_times: 2 }] } },
+    { conduct: { arm_effects: [{ effect_arm: "Arm A", effect_on: "score", effect_of: "A", effect_add: 2 }] } },
+    { protocol: { visit_ecgs: [{ ecg_visit: "Gone" }] } }, { protocol: { visit_scores: [{ score_visit: "Gone", score_name: "A" }] } },
     { protocol: { site_traits: [] } }, { findings: { site_traits: [] } }, { findings: { liver_rate: 0.1 } }, { protocol: { ae_screen_rate: 1 } },
     { conduct: { liver_rate: 1.01 } }, { conduct: { lab_high_grade_rate: "0.1" } }, { conduct: { ae_screen_rate: null } }, { conduct: { site_traits: null } },
     { conduct: { site_traits: { a: 1 } } }, { conduct: { site_traits: [{ trait_site: 11 }] } }, { conduct: { site_traits: [{ trait_site: 1, size: "2" }] } },

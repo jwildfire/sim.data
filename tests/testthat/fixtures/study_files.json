@@ -1269,6 +1269,293 @@
     "error": "sim.data makes simulated data, and this study uses public data."
   },
   {
+    "file": "study_results-by-arm.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "results-by-arm",
+      "origin": "simulated",
+      "seed": "0410",
+      "study": {
+        "title": "A study with a difference between its arms"
+      },
+      "protocol": {
+        "file": "protocol_full.json",
+        "visit_ecgs": [
+          {
+            "ecg_visit": "Baseline"
+          },
+          {
+            "ecg_visit": "Week 4"
+          }
+        ]
+      },
+      "conduct": {
+        "n_participants": 80,
+        "n_sites": 12,
+        "liver_rate": 0.10000000000000001,
+        "outliers": "few",
+        "scores": [
+          {
+            "score_name": "Symptom score",
+            "score_base": 10.5,
+            "score_sd": 4,
+            "score_change": 1,
+            "score_min": 0,
+            "score_max": 30,
+            "score_dec": 1
+          }
+        ],
+        "arm_effects": [
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "score",
+            "effect_of": "Symptom score",
+            "effect_add": -3
+          },
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "ae",
+            "effect_of": "Nausea",
+            "effect_times": 2.5
+          },
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "liver",
+            "effect_times": 3
+          },
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "lab",
+            "effect_of": "Creatinine",
+            "effect_add": 0.33333333333333331
+          },
+          {
+            "effect_arm": "Placebo",
+            "effect_on": "ecg",
+            "effect_of": "QTcF Interval, Aggregate",
+            "effect_add": 12
+          }
+        ]
+      }
+    },
+    "settings": {
+      "id": "results-by-arm",
+      "seed": "0410",
+      "params": {
+        "n_participants": 80,
+        "n_sites": 12,
+        "liver_rate": 0.10000000000000001,
+        "outliers": "few",
+        "study_id": "results-by-arm"
+      },
+      "reference": {
+        "visit_ecgs": [
+          {
+            "ecg_visit": "Baseline"
+          },
+          {
+            "ecg_visit": "Week 4"
+          }
+        ],
+        "scores": [
+          {
+            "score_name": "Symptom score",
+            "score_base": 10.5,
+            "score_sd": 4,
+            "score_change": 1,
+            "score_min": 0,
+            "score_max": 30,
+            "score_dec": 1
+          }
+        ],
+        "arm_effects": [
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "score",
+            "effect_of": "Symptom score",
+            "effect_add": -3
+          },
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "ae",
+            "effect_of": "Nausea",
+            "effect_times": 2.5
+          },
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "liver",
+            "effect_times": 3
+          },
+          {
+            "effect_arm": "Samplumab",
+            "effect_on": "lab",
+            "effect_of": "Creatinine",
+            "effect_add": 0.33333333333333331
+          },
+          {
+            "effect_arm": "Placebo",
+            "effect_on": "ecg",
+            "effect_of": "QTcF Interval, Aggregate",
+            "effect_add": 12
+          }
+        ]
+      },
+      "protocol": {
+        "params": {
+          "study_end": "last_visit",
+          "study_id": "MADE-UP-01",
+          "phase": "P2",
+          "indication": "Invented condition",
+          "study_title": "A Made-up Phase 2 Study of Samplumab in Adults with an Invented Condition",
+          "product": "Samplumab",
+          "therapeutic_area": "Invented medicine",
+          "n_planned": 90
+        },
+        "reference": {
+          "arms": [
+            {
+              "arm_n": 1,
+              "arm_name": "Placebo",
+              "arm_weight": 1
+            },
+            {
+              "arm_n": 2,
+              "arm_name": "Samplumab",
+              "arm_weight": 2
+            }
+          ],
+          "lab_tests": [
+            {
+              "lb_test_n": 8,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Creatinine",
+              "lb_unit": "mg/dL",
+              "lb_lo": 0.59999999999999998,
+              "lb_hi": 1.3,
+              "lb_side": "H",
+              "lb_dec": 2,
+              "lb_min": 0.20000000000000001,
+              "lb_max": 15,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            }
+          ],
+          "pk_samples": [],
+          "visit_ecgs": [],
+          "visit_forms": [
+            {
+              "form_visit": "Screening",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "DM"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "IE"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Baseline",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Baseline",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Baseline",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Week 4",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Week 4",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Week 4",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Week 4",
+              "form": "DS"
+            }
+          ],
+          "visit_labs": [
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Creatinine"
+            },
+            {
+              "lab_visit": "Baseline",
+              "lab_name": "Creatinine"
+            },
+            {
+              "lab_visit": "Week 4",
+              "lab_name": "Creatinine"
+            }
+          ],
+          "visit_plan": [
+            {
+              "visit_n": 1,
+              "visit_name": "Screening",
+              "visit_gaps": null,
+              "visit_day": -14,
+              "visit_before": 7,
+              "visit_after": 0,
+              "ends_treatment": false,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 2,
+              "visit_name": "Baseline",
+              "visit_gaps": null,
+              "visit_day": 1,
+              "visit_before": 0,
+              "visit_after": 0,
+              "ends_treatment": false,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 3,
+              "visit_name": "Week 4",
+              "visit_gaps": null,
+              "visit_day": 29,
+              "visit_before": 3,
+              "visit_after": 3,
+              "ends_treatment": true,
+              "if_left_early": null
+            }
+          ],
+          "visit_scores": [
+            {
+              "score_visit": "Baseline",
+              "score_name": "Symptom score"
+            },
+            {
+              "score_visit": "Week 4",
+              "score_name": "Symptom score"
+            }
+          ]
+        },
+        "notes": ["The protocol plans 90 participants. Unless it is given n_participants, a run screens enough to enroll about the number planned: a few more or fewer, by chance.", "In the protocol and not simulated: acronym, short_title, age, eligibility.", "Scores the protocol measures, each simulated only when the reference table scores has a row for it (1): Symptom score.", "The protocol file's own words: \"1 other timeline in the file is not simulated (Early Termination): the times within a visit, and what happens off the schedule.\""]
+      }
+    }
+  },
+  {
     "file": "study_seed-too-large.yaml",
     "document": {
       "format": "study.portfolio/study/1",

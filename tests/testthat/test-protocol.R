@@ -458,6 +458,14 @@ test_that("lists have a limit, and long ones are read quickly", {
   }))
   p$schedule$v5 <- as.list(paste0("b", 1:5))
   expect_error(ds_protocol(p), "^The protocol asks for more than 20,000 lab tests, counted at every visit\\.$")
+  # Scores too: 5,000 at a visit, at five visits.
+  p <- small_list()
+  n <- 5000 - length(p$activities)
+  p$activities <- c(p$activities, lapply(seq_len(n), function(i) list(id = paste0("s", i), name = paste("Score", i))))
+  for (v in names(p$schedule)[1:4]) p$schedule[[v]] <- as.list(paste0("s", seq_len(n)))
+  expect_equal(nrow(ds_protocol(p)$reference$visit_scores), 4 * n)
+  p$schedule[[5]] <- as.list(paste0("s", seq_len(n)))
+  expect_error(ds_protocol(p), "^The protocol asks for more than 20,000 scores, counted at every visit\\.$")
 })
 
 test_that("a NUL in a YAML file is refused too", {

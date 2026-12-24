@@ -145,7 +145,8 @@ ds_run(reference = list(
 Rows you give replace all the rows of their table. An arm's chance is its weight
 over the sum of the weights: any weight above 0, up to 1,000,000. A new `visit_plan`
 needs its own `visit_forms` and `pk_samples` too, since those name the visits,
-and in place of a protocol's plan also `visit_labs`, `visit_ecgs` and `visit_scores`.
+and in place of a protocol's plan also `visit_labs`, `visit_ecgs` and
+`visit_scores`.
 Rows that do not fit together stop the run with one sentence that says what is
 wrong.
 
@@ -199,9 +200,8 @@ const run = await runStudy(db, engine, {
   sex or age, not from a cited source or a laboratory. They are not for clinical use.
 - A score the protocol schedules, such as MMSE, is simulated once you give it
   settings ("Scores" below).
-- Not simulated: procedures, any
-  difference between arms that you do not give (`arm_effects`), and the
-  protocol's planned age and eligibility
+- Not simulated: procedures, any difference between arms that you do not give
+  (`arm_effects`), and the protocol's planned age and eligibility
   criteria. `run$notes` lists what the protocol asked for and did not get, and any
   field of the file that sim.data does not know. It also gives the protocol
   file's own notes, marked as the file's own words. The notes describe the
@@ -213,9 +213,9 @@ const run = await runStudy(db, engine, {
   order.
 - A protocol file is someone else's text. Its names are stored as text and never
   run. A text it uses of more than 10,000 characters is refused, and so are a list
-  of more than 5,000, more than 20,000 lab tests counted at every visit, and any
-  text that holds a NUL or half of a surrogate pair. The limits on the file are
-  those of a study file, below.
+  of more than 5,000, more than 20,000 lab tests or scores counted at every
+  visit, and any text that holds a NUL or half of a surrogate pair. The limits on
+  the file are those of a study file, below.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
 

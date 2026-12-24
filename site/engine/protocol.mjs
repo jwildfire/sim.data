@@ -240,11 +240,6 @@ export function readProtocol(protocol, engine) {
   const visitLabs = [];
   visits.forEach((v, i) => {
     for (const a of here[i]) if (!["VS", "LB", "AE", "EG", "QS"].includes(a.kind)) unused.add(a.name);
-    const scores = new Set(here[i].filter((a) => a.kind === "QS").map((a) => a.name));
-    for (const score_name of scores) {
-      rated.add(score_name);
-      visitScores.push({ score_visit: v.name, score_name });
-    }
     if (here[i].some((a) => a.kind === "EG")) visitEcgs.push({ ecg_visit: v.name });
     const drawn = new Set();
     for (const a of here[i]) if (a.domain === "LB") for (const n of labs.testsOf(a)) drawn.add(n);
@@ -259,6 +254,16 @@ export function readProtocol(protocol, engine) {
     if (i === ends || i === visits.length - 1) forms.push("DS");
     for (const form of forms) visitForms.push({ form_visit: v.name, form });
     for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_name: labs.nameOf(n) });
+  });
+  visits.forEach((v, i) => {
+    const scores = new Set(here[i].filter((a) => a.kind === "QS").map((a) => a.name));
+    if (visitScores.length + scores.size > 20000) {
+      throw new Error("The protocol asks for more than 20,000 scores, counted at every visit.");
+    }
+    for (const score_name of scores) {
+      rated.add(score_name);
+      visitScores.push({ score_visit: v.name, score_name });
+    }
   });
 
   // An arm is a name, or a name and its weight.

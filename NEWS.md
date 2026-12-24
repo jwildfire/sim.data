@@ -15,7 +15,8 @@ browser.
   tables `scores` (mean, change over time, spread, limits, decimals), under
   `conduct` in a study file, and `visit_scores` (which visits), under `protocol`.
   A protocol's scores are listed in a note of their own, and are simulated once
-  `scores` has settings for them. Raw_EG and Raw_QS are sim.data's own: the
+  `scores` has settings for them. A protocol may ask for up to 20,000 scores,
+  counted at every visit, as for lab tests. Raw_EG and Raw_QS are sim.data's own: the
   gsm.datasim schema it follows has neither.
 - New reference table `arm_effects`, under `conduct` in a study file: what one arm
   changes in the adverse events after first dose (all, or one term), in who
@@ -26,6 +27,8 @@ browser.
   `conduct` in a study file: picks sites at random and fills `site_traits` for
   them. A row of your own there wins. A study file holds the setting and not the
   sites picked.
+- The sentence for a setting with a list of values reads "must be none, few or
+  many" when there are three or more.
 - A study file with `conduct.scores` or `conduct.arm_effects`, which study.builder
   can write, is no longer refused.
 - An ECG or a score of a protocol is known by the name of its activity, also

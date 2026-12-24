@@ -61,6 +61,24 @@ test_that("a protocol's ECGs are taken where it has them", {
   expect_false("Raw_EG" %in% names(ds_snapshot(none, "2099-12-31")))
 })
 
+test_that("the kept protocol study without its ECGs is what it was before there were any", {
+  case <- frozen_cases$protocol
+  run <- function(...) ds_run(case$params, seed = case$seed, protocol = test_path("fixtures", case$protocol), ...)
+  without <- run(reference = list(visit_ecgs = ds_reference("visit_ecgs")))
+  with <- run()
+  on.exit({
+    ds_close(without)
+    ds_close(with)
+  })
+  # The digest of its event log as kept in 0.5.0.
+  expect_identical(as.list(frozen_digest(without$con, "event_log")), list(rows = 9638L, digest = "79d94f00208efbc0c509bc99c4edbc2f"))
+  # With them every row is there in the same order. seq, which counts the rows, moves on.
+  log <- function(r, where = "") DBI::dbGetQuery(r$con, paste("SELECT * EXCLUDE (seq) FROM event_log", where, "ORDER BY seq"))
+  expect_identical(log(with, "WHERE workflow <> 'raw_eg'"), log(without))
+  expect_equal(nrow(log(with, "WHERE workflow = 'raw_eg'")), nrow(ds_table(with, "raw_eg")))
+  for (t in setdiff(names(with$workflows$tables), "raw_eg")) expect_identical(ds_table(with, t), ds_table(without, t), info = t)
+})
+
 test_that("an ECG is known by the name of its activity", {
   kind <- function(name, domain = "") activity_kind(name, domain)
   yes <- c("ECG", "12-lead ECG (triplicate)", "Electrocardiogram", "Local EKG", "12-lead ECGs", "Triplicate ECGs",

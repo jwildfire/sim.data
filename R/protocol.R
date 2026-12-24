@@ -174,6 +174,11 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
       stop("The protocol asks for more than 20,000 lab tests, counted at every visit.", call. = FALSE)
     }
   }
+  scores <- list()
+  for (i in seq_along(visits)) {
+    scores[[i]] <- unique(vapply(activities[here[[i]][kind[here[[i]]] == "QS"]], `[[`, "", "name"))
+    if (sum(lengths(scores)) > 20000L) stop("The protocol asks for more than 20,000 scores, counted at every visit.", call. = FALSE)
+  }
   form <- lapply(seq_along(visits), function(i) {
     c(
       "VISIT", if (i == 1L) c("DM", "IE"), if ("VS" %in% domain[here[[i]]]) "VS", if (length(drawn[[i]])) "LB",
@@ -192,7 +197,6 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     list(name = name, weight = as.numeric(weight %||% 1), weighed = !is.null(weight))
   })
   ecg <- name[vapply(here, function(k) "EG" %in% kind[k], logical(1))]
-  scores <- lapply(here, function(k) unique(vapply(activities[k[kind[k] == "QS"]], `[[`, "", "name")))
 
   if (!length(arms)) {
     notes <- c(notes, "The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).")

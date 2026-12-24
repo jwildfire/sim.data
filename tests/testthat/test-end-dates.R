@@ -12,12 +12,16 @@ end_cases <- list(
   leavers = list(params = list(n_participants = 300, n_sites = 12, months = 9, death_rate = 0.2,
                                dropout_rate = 0.3), seed = 3),
   # Shorter than the treatment course, and records entered late.
-  short = list(params = list(months = 4, enroll_months = 2, entry_lag_mean = 8), seed = "s4")
+  short = list(params = list(months = 4, enroll_months = 2, entry_lag_mean = 8), seed = "s4"),
+  # One arm loses three times as many as the other.
+  by_arm = list(params = list(n_participants = 200, dropout_rate = 0.2), seed = 5, reference = list(
+    arm_effects = data.frame(effect_arm = "Arm B", effect_on = "dropout", effect_times = 3)
+  ))
 )
 end_dates <- as.Date(c("2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-06-30"))
 
 ends <- lapply(end_cases, function(cs) {
-  r <- ds_run(cs$params, seed = cs$seed)
+  r <- ds_run(cs$params, seed = cs$seed, reference = cs$reference %||% list())
   on.exit(ds_close(r))
   list(subj = ds_table(r, "raw_subj"),
        studcomp = ds_table(r, "raw_studcomp"), sdrgcomp = ds_table(r, "raw_sdrgcomp"),

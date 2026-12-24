@@ -1,0 +1,26 @@
+# SIMULATED DATA. Made up for sim.data's tests: a protocol with a score, ECGs at
+# visits of the file's own, effects by arm, and sites picked to stand out.
+format: study.portfolio/study/1
+id: results-by-arm
+origin: simulated
+seed: "0410"
+study:
+  title: A study with a difference between its arms
+protocol:
+  file: protocol_full.json
+  visit_ecgs:
+    - {ecg_visit: Baseline}
+    - {ecg_visit: Week 4}
+conduct:
+  n_participants: 80
+  n_sites: 12
+  liver_rate: 0.1
+  outliers: few
+  scores:
+    - {score_name: Symptom score, score_base: 10.5, score_sd: 4, score_change: 1, score_min: 0, score_max: 30, score_dec: 1}
+  arm_effects:
+    - {effect_arm: Samplumab, effect_on: score, effect_of: Symptom score, effect_add: -3}
+    - {effect_arm: Samplumab, effect_on: ae, effect_of: Nausea, effect_times: 2.5}
+    - {effect_arm: Samplumab, effect_on: liver, effect_times: 3}
+    - {effect_arm: Samplumab, effect_on: lab, effect_of: Creatinine, effect_add: 0.3333333333333333}
+    - {effect_arm: Placebo, effect_on: ecg, effect_of: "QTcF Interval, Aggregate", effect_add: 12}
