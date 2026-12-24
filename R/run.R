@@ -15,7 +15,10 @@
 #'   gives the same rows. A string is at most 10,000 characters long.
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
 #' @param con Optional DuckDB connection to use instead of a new in-memory
-#'   database. It must not already hold the run's tables.
+#'   database. It must not already hold the run's tables. The run's own database
+#'   cannot read or write files, reach another host or load an extension, and
+#'   that cannot be turned on again. A connection given here keeps its own
+#'   settings, so the SQL of the workflows can then do what they allow.
 #' @param max_depth Maximum depth of nested calls (the study workflow is
 #'   depth 1). A workflow that keeps calling itself stops with an error at
 #'   this depth.
@@ -307,6 +310,9 @@ new_run <- function(values, seed, workflows, con, max_depth, verbose) {
     # A run that does not start leaves no database open.
     started <- FALSE
     on.exit(if (!started) DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
+    # Before any SQL of a workflow: no file, no other host, no extension fetched.
+    # The database cannot turn this on again. The Demo page does the same.
+    DBI::dbExecute(con, "SET enable_external_access = false")
   }
 
   run <- new.env(parent = emptyenv())

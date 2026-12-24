@@ -29,7 +29,10 @@ gives the same rows. A string is at most 10,000 characters long.}
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}.}
 
 \item{con}{Optional DuckDB connection to use instead of a new in-memory
-database. It must not already hold the run's tables.}
+database. It must not already hold the run's tables. The run's own database
+cannot read or write files, reach another host or load an extension, and
+that cannot be turned on again. A connection given here keeps its own
+settings, so the SQL of the workflows can then do what they allow.}
 
 \item{max_depth}{Maximum depth of nested calls (the study workflow is
 depth 1). A workflow that keeps calling itself stops with an error at
