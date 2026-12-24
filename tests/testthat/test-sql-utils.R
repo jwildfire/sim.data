@@ -88,6 +88,7 @@ test_that("one expression is told from a list, a star and what would take in the
   for (sql in c(
     "", " ", "-- hi", "rep, note", "f(a, b), c", "*", "out_rec.*", "* EXCLUDE (rep)", "(*)", "COLUMNS('r.*')", "unnest([1, 2])",
     "1 + unlist([1, 2])", "(SELECT x FROM query('SELECT 1 AS x'))", "(SELECT note FROM QUERY_TABLE('rec'))",
+    "regexp_split_to_table('a b', ' ')", "(SELECT * FROM json_execute_serialized_sql(note))",
     "note -- hi", "note /* hi", "note || 'x", "$$note", "note AS y", "(note) AS y", "note;", "note; DROP TABLE rec", "(note", "note)"
   )) {
     expect_false(one(sql), info = sql)
