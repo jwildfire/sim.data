@@ -608,7 +608,9 @@ const list = settingsOf(config, engine);                 // every setting, and w
   or a text. A study whose `origin` is `public` uses real public data, so sim.data
   has nothing to make and says so.
 - The parts `study`, `build` and `source` belong to other tools. sim.data passes
-  over them.
+  over them. `ds_read_document("study.yaml")` gives the whole file as a list, with
+  those parts, and checks nothing in it: also a study of public data, a protocol
+  file or a workflow file (`what`).
 - The protocol file's path starts from the study file's folder and stays inside
   it. The browser engine opens no files: put the parsed protocol itself in
   `protocol.file`.

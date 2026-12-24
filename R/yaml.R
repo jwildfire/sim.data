@@ -62,7 +62,7 @@ checked_yaml <- function(bytes, what, unread) {
   }
   found <- scan_yaml(b)
   if (found$problem == "deep") too_deep(paste(what, "file"))
-  if (found$problem == "nul") stop("The ", if (what == "study") "study file" else what, " holds a character that cannot be stored.", call. = FALSE)
+  if (found$problem == "nul") stop("The ", what, if (what != "protocol") " file", " holds a character that cannot be stored.", call. = FALSE)
   if (nzchar(found$problem)) stop(unread, "line ", found$line, " holds ", yaml_refused[[found$problem]], call. = FALSE)
   as_utf8(with_tags(bytes, found$add))
 }

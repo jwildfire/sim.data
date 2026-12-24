@@ -390,7 +390,7 @@ also_names <- function(words, domain) {
 # The protocol as a list, from a file or as given.
 read_protocol_file <- function(protocol) {
   if (is.character(protocol) && length(protocol) == 1L && !is.na(protocol)) {
-    if (!file.exists(protocol) || dir.exists(protocol)) stop("There is no protocol file at ", protocol, ".", call. = FALSE)
+    if (!file.exists(protocol) || dir.exists(protocol)) stop_unread("There is no protocol file at ", protocol, ".")
     protocol <- read_document(protocol, "protocol")
   }
   if (is.list(protocol) && is.null(protocol[["format"]]) && is.list(protocol[["study"]]) &&
@@ -407,28 +407,90 @@ read_protocol_file <- function(protocol) {
   protocol
 }
 
-# A file as a list: YAML by its name, or JSON. `what` is the protocol or the
-# study, for messages, which name no path. The file may be anyone's. It runs
-# no code. Its size, its depth and how many values it holds have limits, which
+#' Read a study file, a protocol file or a workflow file as it stands
+#'
+#' Gives the whole file as a list, and judges nothing in it: not its format, its
+#' id, its seed or its settings, nor whether its data is public. The parts `study`,
+#' `build` and `source` of a study file are there too. For other packages that
+#' read the same files; [ds_config()] and [ds_protocol()] read with it and check
+#' what they read.
+#'
+#' * A list stays a list: `[1]` gives `list(1)`, `1` gives `1`, `[]` gives `list()`
+#'   and `{}` an empty list with names. No list becomes a vector or a data frame.
+#' * The values of a YAML file are those of YAML 1.2: `yes` and `no` are texts, and
+#'   so is a date. A YAML file is plain YAML; what is refused, and how large a file
+#'   may be, is in [ds_config()]. The file runs no code.
+#' * The file is JSON when its name ends in `.json`, else YAML. A protocol file is
+#'   YAML when its name ends in `.yaml` or `.yml`, else JSON.
+#' * Another reader can give other values, or vectors for lists. So a caller who
+#'   runs a workflow file as another reader reads it can use this one only as a
+#'   check of the file.
+#'
+#' @param path The path of one file.
+#' @param what What the file is: `study`, `protocol` or `workflow`. It says how
+#'   YAML is told from JSON, and what a message calls the file.
+#'
+#' @return What the file holds: a list, or one value or `NULL` when it holds no
+#'   more. A file that is not there or cannot be read stops with one sentence, which
+#'   names no folder, in an error of the class `sim_data_unread`. `ds_config()` and
+#'   `ds_protocol()` stop with the same class then.
+#' @seealso [ds_config()], which reads a study file and checks its settings.
+#' @export
+#' @examples
+#' f <- file.path(tempdir(), "public.yaml")
+#' writeLines(c(
+#'   "format: study.portfolio/study/1", "id: public-1", "origin: public",
+#'   "study: {title: A public study}", "build: {snapshots: [2014-12-31]}"
+#' ), f)
+#' str(ds_read_document(f))
+#' writeLines("study: {title: ", f)
+#' tryCatch(ds_read_document(f), sim_data_unread = function(e) conditionMessage(e))
+ds_read_document <- function(path, what = "study") {
+  if (!is.character(what) || length(what) != 1L || !what %in% c("study", "protocol", "workflow")) {
+    stop("`what` must be study, protocol or workflow.", call. = FALSE)
+  }
+  read_document(path, what)
+}
+
+# A file that is not there or cannot be read: an error that a caller can tell
+# from what is wrong with a study.
+stop_unread <- function(...) stop(errorCondition(paste0(...), class = "sim_data_unread"))
+
+# The last part of a path, for messages. Not basename(): on Linux it stops at a
+# path that is too long.
+file_name <- function(path) {
+  path <- iconv(enc2utf8(path), "UTF-8", "UTF-8", sub = "byte")
+  called(sub("^.*[/\\\\]", "", sub("[/\\\\]+$", "", path)))
+}
+
+read_document <- function(path, what, as_written = FALSE) {
+  tryCatch(read_file(path, what, as_written), error = function(e) stop_unread(conditionMessage(e)))
+}
+
+# A file as a list: YAML by its name, or JSON. `what` is the protocol, the study
+# or a workflow, for messages, which name no path. The file may be anyone's. It
+# runs no code. Its size, its depth and how many values it holds have limits, which
 # hold down the time that jsonlite and yaml take; what is done here goes over
 # the bytes a set number of times. JSON is read as JavaScript reads it, and
 # YAML by the rules of YAML 1.2, as JavaScript's readers do, so that a file
 # gives the same study in both engines. With `as_written`, a number, a date or
 # a word such as true comes as it stands in a YAML file, for config_yaml() to
 # write back; values_of() gives what it stands for.
-read_document <- function(path, what, as_written = FALSE) {
+read_file <- function(path, what, as_written) {
+  if (!is.character(path) || length(path) != 1L || is.na(path)) stop("`path` must be the path of one ", what, " file.")
+  if (!suppressWarnings(file.exists(path)) || dir.exists(path)) stop("There is no ", what, " file called ", file_name(path), ".")
   unread <- paste0("The ", what, " file could not be read: ")
-  is_yaml <- if (what == "study") !is_json_name(path) else grepl("\\.ya?ml$", path, ignore.case = TRUE)
+  is_yaml <- if (what == "protocol") grepl("\\.ya?ml$", path, ignore.case = TRUE) else !is_json_name(path)
   if (is_yaml && file.size(path) > most_yaml) {
     stop("The ", what, " file is larger than 1 MB, the most that is read as YAML. Save it as JSON, which may be 10 MB.", call. = FALSE)
   }
   if (file.size(path) > most_json) stop("The ", what, " file is larger than 10 MB.", call. = FALSE)
-  bytes <- readBin(path, "raw", file.size(path))
+  fail <- function(e) stop(unread, brief(trim_ends(conditionMessage(e)), 1000L), call. = FALSE)
+  bytes <- tryCatch(suppressWarnings(readBin(path, "raw", file.size(path))), error = fail)
   if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
   if (!validUTF8(rawToChar(bytes))) stop(unread, "it is not UTF-8 text.", call. = FALSE)
   # A mark some editors put in front of UTF-8 text.
   if (identical(utils::head(bytes, 3L), as.raw(c(0xef, 0xbb, 0xbf)))) bytes <- bytes[-(1:3)]
-  fail <- function(e) stop(unread, brief(trim_ends(conditionMessage(e)), 1000L), call. = FALSE)
   if (!is_yaml) {
     size <- json_size(bytes)
     if (size$depth > max_depth_read) too_deep(paste(what, "file"))

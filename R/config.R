@@ -93,9 +93,9 @@ read_config <- function(config, workflows, with_protocol = TRUE, folder = ".") {
   if (inherits(config, "sim_data_config")) return(config)
   if (is.character(config)) {
     if (length(config) != 1L || is.na(config)) stop("`config` must be the path of one study file.", call. = FALSE)
-    if (!file.exists(config) || dir.exists(config)) stop("There is no study file called ", basename(config), ".", call. = FALSE)
-    folder <- dirname(config)
-    config <- read_document(config, "study")
+    file <- config
+    config <- read_document(file, "study")
+    folder <- dirname(file)
   }
   head <- config_head(config)
   declared <- workflows$workflows[[root_id(workflows)]]$meta$Params %||% list()
@@ -249,9 +249,7 @@ file_inside <- function(file, folder) {
   path <- suppressWarnings(normalizePath(path, winslash = "/", mustWork = FALSE))
   if (!inside(path)) outside()
   if (!suppressWarnings(file.exists(path)) || dir.exists(path)) {
-    # Not basename(): on Linux it stops at a path that is too long.
-    name <- sub("^.*/", "", sub("/+$", "", file))
-    stop("The study file names a protocol file that is not there: ", brief(name), ".", call. = FALSE)
+    stop_unread("The study file names a protocol file that is not there: ", file_name(file), ".")
   }
   path
 }
