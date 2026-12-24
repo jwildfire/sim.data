@@ -134,7 +134,7 @@ ds_run(reference = list(
 ```
 
 Rows you give replace all the rows of their table. An arm's chance is its weight
-over the sum of the weights, and any weight above 0 will do. A new `visit_plan`
+over the sum of the weights: any weight above 0, up to 1,000,000. A new `visit_plan`
 needs its own `visit_forms` and `pk_samples` too, since those name the visits.
 Rows that do not fit together stop the run with one sentence that says what is
 wrong.
@@ -167,11 +167,13 @@ const run = await runStudy(db, engine, {
   therapeutic area, product and planned size.
 - An arm is a name, or a name and a weight: `{"name": "Drug", "weight": 2}`. A
   plain name counts as weight 1, so arms without weights are equal.
-- Anything you give in `params` or `reference` wins over the protocol.
-- How many: without `n_participants`, a protocol study screens enough to enroll
-  the number planned, `n_planned / (1 - screen_fail_rate)` rounded up. A protocol
-  that plans 300 screens 400 at the default rate. One with no planned size
-  screens 100.
+- What wins, from first to last: `params`, `reference` and `seed` in the call; the
+  settings and tables of a study file; the protocol; the defaults.
+- How many: without `n_participants`, a protocol study screens
+  `n_planned / (1 - screen_fail_rate)` participants, rounded up. That enrolls
+  about the number planned: a few more or fewer, by chance. A protocol that plans
+  300 screens 400 at the default rate. One with no planned size, or with one that
+  is not a whole number above 0, screens 100.
 - Study length: a protocol study runs until the last participant enrolled has
   had the last planned visit. To stop it at a set length, give one argument:
   `ds_run(list(months = 7), protocol = p)`. A study without a protocol runs for
@@ -186,10 +188,12 @@ const run = await runStudy(db, engine, {
   values written for simulation: one range for every participant, whatever their
   sex or age, not from a cited source or a laboratory. They are not for clinical use.
 - Not simulated: ECG, questionnaires and other scores, procedures, any
-  difference between arms, and the protocol's age and eligibility. `run$notes`
-  lists what the protocol asked for and did not get, and any field of the file
-  that sim.data does not know. The notes describe the protocol as it was read, before anything
-  you gave in `params` or `reference` replaced it.
+  difference between arms, and the protocol's planned age and eligibility
+  criteria. `run$notes` lists what the protocol asked for and did not get, and any
+  field of the file that sim.data does not know. It also gives the protocol
+  file's own notes, marked as the file's own words. The notes describe the
+  protocol as it was read, before anything you gave in `params` or `reference`
+  replaced it.
 - With visits before day 1, a participant is enrolled and randomized on the day
   of first dose. Screening leaves room for every other visit before day 1. Each
   visit moves in its own window, so visits whose windows overlap can fall out of
@@ -197,7 +201,8 @@ const run = await runStudy(db, engine, {
 - A protocol file is someone else's text. Its names are stored as text and never
   run. A text it uses of more than 10,000 characters is refused, and so are a list
   of more than 5,000, more than 20,000 lab tests counted at every visit, and any
-  text that holds a NUL or half of a surrogate pair.
+  text that holds a NUL or half of a surrogate pair. The limits on the file are
+  those of a study file, below.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
 
@@ -205,8 +210,8 @@ const run = await runStudy(db, engine, {
 
 A whole study fits in one YAML or JSON file, study.yaml: its id, its seed, what
 the protocol says, how the trial is assumed to go, and the errors planted on
-purpose. Other packages read their own parts of the same file; its layout,
-`study.portfolio/study/1`, belongs to study.portfolio.
+purpose. Other packages read their own parts of the same file. Its format is
+named `study.portfolio/study/1`.
 
 ```yaml
 format: study.portfolio/study/1
@@ -241,8 +246,15 @@ const file = configOf(run);                              // an object to save as
   `ds_params()` and `ds_params(tables = TRUE)` say which part each belongs to, as
   its `group`. A name in the wrong part, a name sim.data does not know, or a
   wrong value stops with one sentence.
-- What wins, from the last to the first: what you give in the call, the file, its
-  protocol file, the defaults.
+- What wins, from first to last: `params`, `reference` and `seed` in the call; the
+  settings and tables of the file; the protocol file it names; the defaults.
+- A `protocol` in the call stands in for the file's whole protocol part: the
+  protocol file it names, and every setting and table there. The file's `id`,
+  `seed`, `conduct` and `findings` stay, and `run$notes` says so. It also says
+  when the file still sets how many are screened or how long the study runs.
+- This version does not simulate scores or effects by arm yet. A file with
+  `conduct.scores` or `conduct.arm_effects` is refused with a sentence that says
+  so.
 - `format`, `id`, `origin` and a `seed` must be there. The seed is a whole number
   or a text. A study whose `origin` is `public` uses real public data, so sim.data
   has nothing to make and says so.
@@ -255,8 +267,17 @@ const file = configOf(run);                              // an object to save as
   gives the same study, row for row. It keeps the parts of other tools when it
   writes over a file. In a new file, add `study` (with a `title`) and `build`
   before other tools read it.
-- A study file is someone else's text: it runs no code, and it is refused above
-  10 MB, 100 levels or a million values.
+- A study file is someone else's text: it runs no code. It may be 1 MB as YAML or
+  10 MB as JSON, with at most 100 levels, a million values and ten million
+  characters. A YAML file may hold 40,000 of the marks `:`, `,`, `[`, `{` and `-`
+  (with a space after it). Save a larger one as JSON. A very large file can take
+  some seconds to read.
+- A YAML file is plain YAML: no anchors, aliases, tags or merge keys, no name that
+  is a list, and one document. A file with one of these is refused, with a sentence
+  that says on which line. In quotes, `&`, `*`, `!` and `<<` are only text. By the
+  rules of YAML 1.2, `yes` and `no` are texts too.
+- The browser engine takes the file already read by your own YAML or JSON reader,
+  so it cannot see how the file was written.
 
 ## The same rows later
 
@@ -266,8 +287,19 @@ const file = configOf(run);                              // an object to save as
   the protocol, such as a kind of assessment it leaves out today. That is an
   improvement, not a fault.
 - To freeze a protocol study against that, keep what the protocol was read into,
-  not only the protocol: save `ds_protocol()`'s result with `saveRDS()` and hand
-  it to `ds_run(protocol = )`, or write the study with `ds_write_config()`.
+  not only the protocol. Write the study with `ds_write_config()`:
+
+  ```r
+  p <- ds_protocol("my-study.protocol.json")
+  run <- ds_run(list(study_id = "my-study-1"), protocol = p)
+  ds_write_config(run, "my-study-1.yaml")
+  ```
+
+  Give a `study_id` first. A protocol's own is often in capitals, and a study file
+  takes lower-case letters, digits and hyphens only. Another id changes nothing
+  but the id itself, wherever a table holds it.
+- `saveRDS()` on `ds_protocol()`'s result, handed to `ds_run(protocol = )` later,
+  does the same.
 - To keep the rows themselves whatever happens, save the tables.
 
 ## Raw domains
@@ -395,8 +427,11 @@ appends the rows and the event workflow that calls it.
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
 
-## Not in 0.4.0
+## Not in 0.5.0
 
+- Scores, and effects by arm: every arm has the same rates.
+- A protocol's planned age and eligibility criteria: ages and criteria are the same
+  in every study.
 - Study results, such as outcomes by arm.
 - Lab result modeling beyond simple draws (each result is one draw with a
   grade share, and the related results of a sample follow it; no trends, no
@@ -419,10 +454,10 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.4.0 does not make.
+  fate, a change to how every domain is driven that 0.5.0 does not make.
 - Lab, vital sign and response values that change over time: each value is
   drawn on its own at each visit, kept within plausible limits.
-- A TypeScript engine (planned for a later release). The browser engine in 0.4.0 is
+- A TypeScript engine (planned for a later release). The browser engine in 0.5.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim
@@ -458,7 +493,7 @@ appends the rows and the event workflow that calls it.
 - Dates are real: each row falls inside the participant's own time on study, and nothing after enrollment exists for screen failures.
 - Raw_ENROLL keeps screen failures, and Raw_SUBJ matches it.
 - Visits are dated from each participant's own screening and first-dose dates, not one shared chain of dates per batch.
-- Every screened participant has the Screening visit (vital signs, labs and the screening forms); only dosed participants get later visits, and a visit is kept only if its planned day is on or before the participant's end.
+- Every screened participant has the Screening visit (vital signs, labs and the screening forms); only dosed participants get later visits (in a visit plan by study day, everyone screened has the visits planned before day 1), and a visit is kept only if its planned day is on or before the participant's end.
 - Raw_LB has 30 tests written fresh, in gsm.datasim's two batteries (CHEMISTRY PANEL and HEMATOLOGY&DIFFERENTIAL PANEL), drawn at every visit including follow-up. Each has a numeric result (`rptresn`) and a toxicity grade that follow the test's own normal range and plausible limits; the unit and normal range are kept as internal columns (`lbresu`, `lbnrlo`, `lbnrhi`, in `ds_table()` but not in snapshots). A test with no toxicity grading scale (total protein, blood urea nitrogen, chloride, lactate dehydrogenase, hematocrit, erythrocytes, mean corpuscular volume) has a blank grade (''), as about half of gsm.datasim's results do. gsm.datasim draws its grades, blank included, apart from any result and test. Hematocrit and erythrocytes follow hemoglobin, and neutrophils and lymphocytes follow (and never add up to more than) leukocytes.
 - Raw_VISIT has gsm.datasim's columns in its order (studyid, visit_dt, foldername, instancename, subjid, invid), with `visit_dt` as text YYYY-MM-DD, as gsm.datasim writes it. Its rows keep the one timeline described above (each participant's own dates, later visits only for dosed participants, none after the participant's end).
 - Raw_OverallResponse has gsm.datasim's columns in its order (studyid, foldername, ovrlresp, subjid, rs_dt), with `rs_dt` as text YYYY-MM-DD, as gsm.datasim writes it. It has one row per response visit, dated the visit's day, with a different response mix, and progression is final; gsm.datasim draws each response and its visit date apart from the others. `foldername` is the response visit (VISIT 3, VISIT 5, End of Treatment); gsm.datasim writes 'final response' in every row, so this value set is a known difference.

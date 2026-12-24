@@ -8,7 +8,7 @@ ds_protocol(protocol, workflows = ds_workflows())
 }
 \arguments{
 \item{protocol}{A path to a JSON or YAML file, or the protocol already read
-into a list.}
+into a list. A YAML file is plain YAML, with the limits of \code{\link[=ds_config]{ds_config()}}.}
 
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}, for
 its lab catalog.}

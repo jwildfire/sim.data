@@ -36,7 +36,7 @@
 #' visit (`study_end` is `last_visit`). Give `months` to end it by its length.
 #'
 #' @param protocol A path to a JSON or YAML file, or the protocol already read
-#'   into a list.
+#'   into a list. A YAML file is plain YAML, with the limits of [ds_config()].
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()], for
 #'   its lab catalog.
 #'

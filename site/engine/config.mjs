@@ -5,7 +5,9 @@
 //
 // document is the file already read by a YAML or JSON reader, engine the
 // parsed engine.json. Use readConfig() of sim.data-engine.mjs, which checks
-// the values too, or runStudy(db, engine, { config: document }).
+// the values too, or runStudy(db, engine, { config: document }). R refuses what
+// is not plain YAML, such as anchors and tags. This engine gets no YAML and
+// cannot see them.
 //
 // This is ds_config() of R/config.R in JavaScript: it accepts and refuses the
 // same files with the same sentences. Change both, and run
