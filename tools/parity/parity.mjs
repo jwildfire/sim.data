@@ -47,6 +47,14 @@ const lab = (lbtstnam, more = {}) => ({
   lb_min: 1, lb_max: 2000, lb_graded: true, ...more,
 });
 
+// A visit plan with one form and no samples at each of its visits.
+const byDay = (visit_plan) => ({
+  visit_plan,
+  visit_forms: [...new Set(visit_plan.map((v) => v.visnam || "A"))]
+    .flatMap((form_visit) => ["VISIT", "VS", "LB"].map((form) => ({ form_visit, form }))),
+  pk_samples: [],
+});
+
 const CASES = [
   { name: "default", seed: 1, params: {}, as_of: ["2024-04-15", "2024-12-31", "2099-12-31"] },
   {
@@ -126,8 +134,30 @@ const CASES = [
     ] },
     as_of: ["2024-09-30"],
   },
+  {
+    name: "visits-by-day",
+    seed: 13,
+    params: { n_participants: 50, n_sites: 3, months: 0, enroll_months: 3 },
+    reference: byDay([
+      { visnam: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visnam: "Run-in; --", visit_day: -3, visit_after: 9 },
+      { visnam: "Day 1", visit_day: 1 }, { visnam: "Also day 1", visit_day: 1 },
+      { visnam: "Week 4", visit_day: 29, visit_before: 2, visit_after: 6 },
+      { visnam: "<i>Last</i>", visit_day: 57, visit_before: 3, visit_after: 3, ends_treatment: true, if_left_early: true },
+    ]),
+    as_of: ["2024-05-31"],
+  },
+  { name: "to-the-last-visit", seed: 14, params: { n_participants: 20, n_sites: 2, months: 0, visit_gap_days: 21 }, as_of: ["2024-12-31"] },
   // Rows both engines refuse, with the same sentence.
   ...[
+    { visit_plan: [] }, byDay([{ visnam: "A" }, { visnam: "B" }]), byDay([{ visnam: "A", visit_day: 1 }, { visnam: "B" }]),
+    byDay([{ visnam: "A", visit_day: 0 }]), byDay([{ visnam: "A", visit_day: "1" }]), byDay([{ visnam: "A", visit_day: -1 }]),
+    byDay([{ visnam: "A", visit_day: 1 }, { visnam: "A", visit_day: 2 }]), byDay([{ visnam: "A", visit_day: 1, visit_gaps: 0 }]),
+    byDay([{ visnam: "A", visit_day: 5 }, { visnam: "B", visit_day: 2 }]), byDay([{ visnam: "", visit_day: 1 }]),
+    byDay([{ visnam: "A", visit_day: 1, visit_before: -1 }]), byDay([{ visnam: "A", visit_day: 40000 }]),
+    byDay([{ visnam: "A", visit_day: -100 }, { visnam: "B", visit_day: 1 }]),
+    byDay([{ visnam: "A", visit_day: 1, ends_treatment: true }, { visnam: "B", visit_day: 2, ends_treatment: true }]),
+    byDay([{ visnam: "A", visit_day: -2, if_left_early: true }, { visnam: "B", visit_day: 2 }]),
+    { visit_plan: [{ visnam: "A", visit_day: 1 }] },
     { arms: [] }, { arms: [{ arm_name: "A" }] },
     ...[0, -1, 1.5, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
     { arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "A", arm_weight: 1 }] }, { arms: [{ arm_name: " ", arm_weight: 1 }] },

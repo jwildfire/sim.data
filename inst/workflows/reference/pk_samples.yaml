@@ -33,8 +33,5 @@ checks:
     SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem
     FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''
   - >-
-    SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem
-    FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = s.pk_visit) ORDER BY 1
-  - >-
     SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) of 1 or more.' AS problem
     FROM pk_samples s WHERE coalesce(s.pk_day, 0) < 1 ORDER BY 1

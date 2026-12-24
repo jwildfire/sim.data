@@ -257,6 +257,17 @@ export function referenceTable(engine, id) {
   return ref.rows.map((r) => Object.fromEntries(ref.columns.map((c, i) => [c.name, value(r[i], c.type)])));
 }
 
+// R: fill_zero_params(). A parameter that declares `zero` (a SELECT) is
+// worked out by it when it is given as 0.
+async function fillZeroParams(run, declared) {
+  for (const [nm, d] of Object.entries(declared)) {
+    if (!d.zero || run.params[nm] !== 0) continue;
+    const type = d.type === "integer" ? "INTEGER" : "DOUBLE";
+    await run.db.exec("UPDATE params SET " + nm + " = CAST((" + d.zero + ") AS " + type + ")");
+    run.params[nm] = (await run.db.query("SELECT " + nm + " AS v FROM params")).rows[0].v;
+  }
+}
+
 // R: check_reference(). The first problem the tables' checks find stops the run.
 async function checkReference(db, engine) {
   for (const ref of engine.reference) {
@@ -320,7 +331,9 @@ async function newRun(db, shipped, { params = {}, seed = 1, reference = {}, maxD
   await createTables(db, engine);
   const lit = Object.entries(values).map(([nm, v]) => paramLiteral(v) + " AS " + nm);
   await db.exec("CREATE TABLE params AS SELECT " + (lit.length ? lit.join(", ") : "1 AS no_params"));
+  // The checks come first: they are what says that a plan cannot be followed.
   await checkReference(db, engine);
+  await fillZeroParams(run, engine.params || {});
   return run;
 }
 

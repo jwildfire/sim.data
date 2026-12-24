@@ -34,7 +34,7 @@ steps:
                  SELECT 1 FROM visit_plan p
                  JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'
                  WHERE p.visit_n < ev.visit_n
-                   AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)
+                   AND ev.first_dose_dt + plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)
                        <= least(ev.end_dt, ev.study_end_dt)
                    AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75
                    AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)

@@ -145,13 +145,18 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   for (id in names(workflows)) {
     problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, tables))
   }
+  # SQL that runs before the workflows: the checks of reference tables and
+  # the `zero` of parameters.
+  bad_select <- function(sql) {
+    c(
+      if (!grepl("^\\s*(select|with)\\b", sql, ignore.case = TRUE)) "something other than SELECT",
+      if (length(sql_split(sql)) > 1L) "more than one statement",
+      sql_forbidden(sql), setdiff(sql_tables(sql), c(ref_names, "params"))
+    )
+  }
   for (id in names(reference)) {
     for (sql in reference[[id]]$checks) {
-      bad <- c(
-        if (!grepl("^(select|with)\\b", sql, ignore.case = TRUE)) "something other than SELECT",
-        if (length(sql_split(sql)) > 1L) "more than one statement",
-        sql_forbidden(sql), setdiff(sql_tables(sql), c(ref_names, "params"))
-      )
+      bad <- bad_select(sql)
       if (length(bad)) problems <- c(problems, sprintf("%s: a check uses %s", id, paste(bad, collapse = ", ")))
     }
   }
@@ -165,6 +170,16 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   } else {
     study_meta <- workflows[[names(lv)[lv == "study"]]]$meta
     problems <- c(problems, check_params(study_meta$Params), check_param_sums(study_meta$ParamSums, study_meta$Params))
+    declared <- study_meta$Params
+    for (nm in names(declared)) {
+      zero <- if (is.list(declared[[nm]])) declared[[nm]]$zero
+      if (is.null(zero)) next
+      bad <- c(if (!isTRUE(declared[[nm]]$type %in% c("integer", "number"))) "a type other than integer or number",
+               bad_select(zero))
+      if (length(bad)) {
+        problems <- c(problems, sprintf("study: the zero of parameter %s uses %s", nm, paste(bad, collapse = ", ")))
+      }
+    }
   }
 
   warn_step_names(renamed)
@@ -197,7 +212,7 @@ print.sim_data_workflows <- function(x, ...) {
 workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot")
 
 param_types <- c("integer", "number", "date", "string")
-param_keys <- c("type", "default", "min", "max", "description")
+param_keys <- c("type", "default", "min", "max", "zero", "description")
 column_keys <- c("name", "type", "gsm", "internal", "description")
 reference_column_keys <- c("name", "type", "optional", "number_rows", "description")
 

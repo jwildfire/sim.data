@@ -44,3 +44,12 @@ CREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS
   CAST(CAST(ds_d0 AS DATE)
        + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))
        AS DATE);
+
+-- plan_offset: the days from first dose at which a visit is planned. A visit
+-- with a study day has day 1 on the day of first dose and day -1 the day
+-- before it; there is no day 0. A visit without one is a whole number of
+-- visit gaps after first dose. NULL when it has neither.
+CREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS
+  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1
+            WHEN ds_day IS NOT NULL THEN ds_day
+            ELSE ds_gaps * ds_gap_days END AS INTEGER);

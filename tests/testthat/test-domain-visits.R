@@ -241,7 +241,8 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
     first_dose_dt = as.Date("2024-02-01"),
     end_dt = as.Date("2024-02-01") + c(7L * 28L, 60L, 60L),
     end_reason = c("completed", "death", "dropout"),
-    study_end_dt = as.Date("2024-12-31"), entry_lag = 3L, site_lag_factor = 1
+    study_end_dt = as.Date("2024-12-31"), entry_lag = 3L, site_lag_factor = 1,
+    enroll_lag = 20L, dose_lag = 2L
   )
   r <- ds_run_workflow("visit_schedule", ev, seed = 2)
   on.exit(ds_close(r))
@@ -270,7 +271,8 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
 test_that("ds_run_workflow: visit writes what its forms list", {
   ev <- data.frame(
     event_id = "p1/visit:2", parent_id = "p1", subjid = "S0001", study_id = "DS-X", invid = "0X001",
-    visnam = "VISIT 1", visit_n = 2L, visit_gaps = 0L, event_dt = as.Date("2024-02-01"),
+    visnam = "VISIT 1", visit_n = 2L, visit_gaps = 0L, visit_day = NA_integer_, ends_treatment = FALSE,
+    event_dt = as.Date("2024-02-01"),
     first_dose_dt = as.Date("2024-02-01"), end_dt = as.Date("2024-08-20"), end_reason = "completed",
     entry_lag = 0L, site_lag_factor = 1, study_end_dt = as.Date("2024-12-31")
   )

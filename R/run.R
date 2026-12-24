@@ -169,7 +169,9 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
     "CREATE TABLE params AS SELECT ",
     if (length(lit)) paste(lit, "AS", names(lit), collapse = ", ") else "1 AS no_params"
   ))
+  # The checks come first: they are what says that a plan cannot be followed.
   check_reference(con, workflows)
+  fill_zero_params(run, meta$Params)
   started <- TRUE
   run
 }
@@ -276,6 +278,19 @@ param_literal <- function(v) {
   } else {
     sql_quote(v)
   }
+}
+
+# A parameter that declares `zero` (a SELECT) is worked out by it when it is
+# given as 0, from the other parameters and the reference tables.
+fill_zero_params <- function(run, declared) {
+  for (nm in names(declared)) {
+    zero <- declared[[nm]]$zero
+    if (is.null(zero) || run$params[[nm]] != 0) next
+    type <- if (declared[[nm]]$type == "integer") "INTEGER" else "DOUBLE"
+    DBI::dbExecute(run$con, paste0("UPDATE params SET ", nm, " = CAST((", trimws(zero), ") AS ", type, ")"))
+    run$params[[nm]] <- DBI::dbGetQuery(run$con, paste0("SELECT ", nm, " AS v FROM params"))$v[[1]]
+  }
+  invisible(NULL)
 }
 
 load_macros <- function(con, seed) {

@@ -97,8 +97,8 @@ steps:
       workflow: treatment_end
       as: treatment_end
       where: >-
-        ev.visnam = 'End of Treatment'
-        AND ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER) <= ev.end_dt
+        ev.ends_treatment
+        AND ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) <= ev.end_dt
       with:
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)

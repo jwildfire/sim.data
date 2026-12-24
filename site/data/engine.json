@@ -32,9 +32,10 @@
     "months": {
       "type": "integer",
       "default": 12,
-      "min": 1,
+      "min": 0,
       "max": 240,
-      "description": "Length of the study in calendar months; the study ends the day before start_dt plus months."
+      "zero": "SELECT min(m.n) FROM (SELECT unnest(range(1, 241)) AS n) m, params q WHERE CAST(q.start_dt + to_months(CAST(m.n AS INTEGER)) AS DATE) >=\n      CAST(q.start_dt + to_months(q.enroll_months) AS DATE)\n      + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)\n                         + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)\n                      AS INTEGER) FROM visit_plan p)",
+      "description": "Length of the study in calendar months, 1 to 240; the study ends the day before start_dt plus months. 0 runs it until the last participant enrolled has had the last planned visit."
     },
     "enroll_months": {
       "type": "integer",
@@ -201,8 +202,8 @@
       "max": 1
     }
   ],
-  "macros": "-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0;\n\n-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END;\n\n-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0);\n\n-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE);",
-  "macro_statements": ["-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0", "-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END", "-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0)", "-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE)"],
+  "macros": "-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0;\n\n-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END;\n\n-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0);\n\n-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE);\n\n-- plan_offset: the days from first dose at which a visit is planned. A visit\n-- with a study day has day 1 on the day of first dose and day -1 the day\n-- before it; there is no day 0. A visit without one is a whole number of\n-- visit gaps after first dose. NULL when it has neither.\nCREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS\n  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1\n            WHEN ds_day IS NOT NULL THEN ds_day\n            ELSE ds_gaps * ds_gap_days END AS INTEGER);",
+  "macro_statements": ["-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine puts the seed as text in\n-- place of the token below, with its single quotes doubled, before running\n-- this file. The token may stand only inside single quotes, never in a\n-- comment: a seed with a line break would end the comment and run as SQL.\n-- Nothing else in this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0", "-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END", "-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0)", "-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE)", "-- plan_offset: the days from first dose at which a visit is planned. A visit\n-- with a study day has day 1 on the day of first dose and day -1 the day\n-- before it; there is no day 0. A visit without one is a whole number of\n-- visit gaps after first dose. NULL when it has neither.\nCREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS\n  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1\n            WHEN ds_day IS NOT NULL THEN ds_day\n            ELSE ds_gaps * ds_gap_days END AS INTEGER)"],
   "tables": [
     {
       "name": "raw_ae",
@@ -3395,7 +3396,7 @@
           "type": "VARCHAR"
         }
       ],
-      "checks": ["SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)", "SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''", "SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = s.pk_visit) ORDER BY 1", "SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) of 1 or more.' AS problem FROM pk_samples s WHERE coalesce(s.pk_day, 0) < 1 ORDER BY 1"],
+      "checks": ["SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)", "SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''", "SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) of 1 or more.' AS problem FROM pk_samples s WHERE coalesce(s.pk_day, 0) < 1 ORDER BY 1"],
       "rows": [
         [
           "1",
@@ -3560,7 +3561,7 @@
           "type": "VARCHAR"
         }
       ],
-      "checks": ["SELECT 'visit_forms has a row with no visit or no form.' AS problem FROM visit_forms f WHERE coalesce(f.form_visit, '') = '' OR coalesce(f.form, '') = ''", "SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = f.form_visit) ORDER BY 1", "SELECT 'visit_forms lists the form ' || f.form || ' more than once at the visit ' || f.form_visit || '.' AS problem FROM visit_forms f GROUP BY f.form_visit, f.form HAVING count(*) > 1 ORDER BY 1"],
+      "checks": ["SELECT 'visit_forms has a row with no visit or no form.' AS problem FROM visit_forms f WHERE coalesce(f.form_visit, '') = '' OR coalesce(f.form, '') = ''", "SELECT 'visit_forms lists the form ' || f.form || ' more than once at the visit ' || f.form_visit || '.' AS problem FROM visit_forms f GROUP BY f.form_visit, f.form HAVING count(*) > 1 ORDER BY 1"],
       "rows": [
         [
           "Screening",
@@ -3715,11 +3716,12 @@
     {
       "id": "visit_plan",
       "name": "visit_plan",
-      "replace": false,
+      "replace": true,
       "columns": [
         {
           "name": "visit_n",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "number_rows": true
         },
         {
           "name": "visnam",
@@ -3727,50 +3729,116 @@
         },
         {
           "name": "visit_gaps",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "optional": true
+        },
+        {
+          "name": "visit_day",
+          "type": "INTEGER",
+          "optional": true
+        },
+        {
+          "name": "visit_before",
+          "type": "INTEGER",
+          "optional": true
+        },
+        {
+          "name": "visit_after",
+          "type": "INTEGER",
+          "optional": true
+        },
+        {
+          "name": "ends_treatment",
+          "type": "BOOLEAN",
+          "optional": true
+        },
+        {
+          "name": "if_left_early",
+          "type": "BOOLEAN",
+          "optional": true
         }
       ],
-      "checks": [],
+      "checks": ["SELECT 'visit_plan needs at least one visit.' AS problem FROM visit_plan p HAVING count(*) = 0", "SELECT 'visit_plan needs a number of its own (visit_n) for every visit.' AS problem FROM visit_plan p HAVING count(*) > count(DISTINCT p.visit_n)", "SELECT 'Every visit needs a name.' AS problem FROM visit_plan p WHERE trim(coalesce(p.visnam, '')) = ''", "SELECT 'There is more than one visit called ' || p.visnam || '.' AS problem FROM visit_plan p GROUP BY p.visnam HAVING count(*) > 1 ORDER BY 1", "SELECT 'The visit ' || p.visnam || ' has no study day (visit_day); give one for every visit, '\n       || 'or visit_gaps for every visit but the screening visit.' AS problem\nFROM visit_plan p WHERE p.visit_day IS NULL\n  AND (EXISTS (SELECT 1 FROM visit_plan o WHERE o.visit_day IS NOT NULL)\n       OR (p.visit_gaps IS NULL AND p.visit_n > (SELECT min(f.visit_n) FROM visit_plan f)))\nORDER BY 1", "SELECT 'The visit ' || p.visnam || ' has both a study day (visit_day) and visit_gaps; give one of them.' AS problem FROM visit_plan p WHERE p.visit_day IS NOT NULL AND p.visit_gaps IS NOT NULL ORDER BY 1", "SELECT 'The visit ' || p.visnam || ' is on study day 0, which does not exist: day 1 is the day of first dose '\n       || 'and day -1 the day before it.' AS problem\nFROM visit_plan p WHERE p.visit_day = 0 ORDER BY 1", "SELECT 'The visit ' || p.visnam || ' is planned more than 100 years from first dose.' AS problem FROM visit_plan p CROSS JOIN params q WHERE abs(CAST(coalesce(p.visit_day, 0) AS BIGINT)) > 36500\n   OR abs(CAST(coalesce(p.visit_gaps, 0) AS BIGINT) * q.visit_gap_days) > 36500\n   OR coalesce(p.visit_before, 0) > 36500 OR coalesce(p.visit_after, 0) > 36500\nORDER BY 1", "SELECT 'The visit ' || p.visnam || ' needs a window (visit_before, visit_after) of 0 days or more.' AS problem FROM visit_plan p WHERE p.visit_before < 0 OR p.visit_after < 0 ORDER BY 1", "SELECT 'The visit ' || p.visnam || ' needs visit_gaps of 0 or more.' AS problem FROM visit_plan p WHERE p.visit_gaps < 0 ORDER BY 1", "SELECT 'The visits must be in the order of their days, but ' || d.visnam || ' is planned before '\n       || d.prior || '.' AS problem\nFROM (SELECT p.visnam, p.visit_n,\n             coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1) AS dy,\n             lag(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) OVER (ORDER BY p.visit_n) AS prior_dy,\n             lag(p.visnam) OVER (ORDER BY p.visit_n) AS prior\n      FROM visit_plan p) d\nWHERE d.dy < d.prior_dy ORDER BY d.visit_n", "SELECT 'visit_plan needs a visit on or after the day of first dose.' AS problem FROM visit_plan p HAVING max(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0", "SELECT 'Treatment must end at one visit (ends_treatment), on or after the day of first dose.' AS problem FROM visit_plan p WHERE p.ends_treatment HAVING count(*) > 1 OR min(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0", "SELECT 'Only one visit, on or after the day of first dose, can be the one held when a participant leaves early '\n       || '(if_left_early).' AS problem\nFROM visit_plan p WHERE p.if_left_early HAVING count(*) > 1 OR min(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0", "SELECT 'To reach the last planned visit the study would have to run for more than 240 months. '\n       || 'Plan it earlier, or give months.' AS problem\nFROM params q WHERE q.months = 0\n  AND CAST(q.start_dt + to_months(240) AS DATE) <\n      CAST(q.start_dt + to_months(q.enroll_months) AS DATE)\n      + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)\n                         + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)\n                      AS INTEGER) FROM visit_plan p)", "SELECT 'Enrollment is too short for the screening in the visit plan: sites take up to ' || e.open_days\n       || ' days to open and screening up to ' || e.screen_days || ' days, but enrollment lasts '\n       || e.enroll_days || ' days. Make enroll_months'\n       || CASE WHEN e.capped THEN ' and months' ELSE '' END || ' longer.' AS problem\nFROM (SELECT least(90, q.enroll_for * 15) AS open_days,\n             (SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0\n              ORDER BY p.visit_n LIMIT 1) AS screen_days,\n             CAST(q.start_dt + to_months(q.enroll_for) AS DATE) - q.start_dt AS enroll_days,\n             q.months <> 0 AND q.months <= q.enroll_months AS capped\n      FROM (SELECT start_dt, months, enroll_months,\n                   CASE WHEN months = 0 THEN enroll_months ELSE least(enroll_months, months) END AS enroll_for\n            FROM params) q) e\nWHERE e.open_days + e.screen_days >= e.enroll_days", "SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = f.form_visit) ORDER BY 1", "SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = s.pk_visit) ORDER BY 1"],
       "rows": [
         [
           "1",
           "Screening",
-          null
+          null,
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ],
         [
           "2",
           "VISIT 1",
-          "0"
+          "0",
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ],
         [
           "3",
           "VISIT 2",
-          "1"
+          "1",
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ],
         [
           "4",
           "VISIT 3",
-          "2"
+          "2",
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ],
         [
           "5",
           "VISIT 4",
-          "3"
+          "3",
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ],
         [
           "6",
           "VISIT 5",
-          "4"
+          "4",
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ],
         [
           "7",
           "End of Treatment",
-          "5"
+          "5",
+          null,
+          null,
+          null,
+          "TRUE",
+          "TRUE"
         ],
         [
           "8",
           "Follow-up",
-          "7"
+          "7",
+          null,
+          null,
+          null,
+          "FALSE",
+          "FALSE"
         ]
       ]
     }
@@ -4421,7 +4489,7 @@
           "params": {
             "workflow": "treatment_end",
             "as": "treatment_end",
-            "where": "ev.visnam = 'End of Treatment' AND ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER) <= ev.end_dt",
+            "where": "ev.ends_treatment AND ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) <= ev.end_dt",
             "with": {
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)",
               "end_detail": "''"
@@ -4437,7 +4505,7 @@
       "meta": {
         "Type": "event",
         "ID": "visit_schedule",
-        "Description": "The visits of one screened participant, from visit_plan: the Screening visit on the screening date for everyone screened, then, for a dosed participant only, VISIT 1 on the day of first dose and later visits a whole number of visit_gap_days after first dose, each moved up to 3 days (at most a tenth of the gap) either way. Only visits planned by the participant's last day (and by the study end) take place, and none is dated later than that day. A participant who leaves early, other than by death, before the End of Treatment visit has it on the last day instead.",
+        "Description": "The visits of one screened participant, from visit_plan. The first visit, planned before first dose, is on the screening date for everyone screened; so is any other visit planned before day 1, on its own day, counted back from the first dose (for a participant never dosed, from the day it was planned). Visits from first dose on are for a dosed participant only: the one planned for the first dose on that day, later ones on their planned day moved within the visit's window. A visit planned by visit gaps has a window of up to 3 days (at most a tenth of the gap) either way unless the plan gives one. Only visits planned by the participant's last day (and by the study end) take place, and none is dated later than that day. A participant who leaves early, other than by death, has the visit marked if_left_early on the last day instead.",
         "Reads": ["ev", "visit_plan"],
         "Appends": [],
         "Calls": ["visit"]
@@ -4451,9 +4519,9 @@
             "as": "visit",
             "from": "visit_plan v",
             "key": "v.visit_n",
-            "where": "ev.visit_gaps IS NULL OR (ev.first_dose_dt IS NOT NULL\n    AND (ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n           <= least(ev.end_dt, ev.study_end_dt)\n         OR (ev.visnam = 'End of Treatment' AND ev.end_reason = 'dropout')))",
+            "where": "coalesce(plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days), -1) < 0 OR (ev.first_dose_dt IS NOT NULL\n    AND (ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days)\n           <= least(ev.end_dt, ev.study_end_dt)\n         OR (ev.if_left_early AND ev.end_reason = 'dropout')))",
             "with": {
-              "event_dt": "CASE WHEN ev.visit_gaps IS NULL THEN ev.screen_dt\n     WHEN ev.visit_gaps = 0 THEN ev.first_dose_dt\n     WHEN ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n          > least(ev.end_dt, ev.study_end_dt) THEN ev.end_dt\n     ELSE least(ev.end_dt, ev.study_end_dt,\n                ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n                  + u_int(ev.event_id, 'visit_window',\n                          -CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER),\n                          CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER)))\nEND"
+              "event_dt": "CASE WHEN coalesce(plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days), -1) < 0\n     THEN CASE WHEN ev.visit_n = (SELECT min(p.visit_n) FROM visit_plan p) THEN ev.screen_dt\n               ELSE greatest(ev.screen_dt,\n                      least(coalesce(ev.first_dose_dt, ev.screen_dt + ev.enroll_lag + ev.dose_lag) - 1,\n                            coalesce(ev.first_dose_dt, ev.screen_dt + ev.enroll_lag + ev.dose_lag) + ev.visit_day\n                              + u_int(ev.event_id, 'visit_window',\n                                      -coalesce(ev.visit_before, 0), coalesce(ev.visit_after, 0)))) END\n     WHEN plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) = 0 THEN ev.first_dose_dt\n     WHEN ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days)\n          > least(ev.end_dt, ev.study_end_dt) THEN ev.end_dt\n     ELSE least(ev.end_dt, ev.study_end_dt,\n                ev.first_dose_dt\n                  + greatest(0, plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days)\n                      + u_int(ev.event_id, 'visit_window',\n                          -coalesce(ev.visit_before, CASE WHEN ev.visit_day IS NOT NULL THEN 0\n                                      ELSE CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER) END),\n                          coalesce(ev.visit_after, CASE WHEN ev.visit_day IS NOT NULL THEN 0\n                                      ELSE CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER) END))))\nEND"
             }
           }
         }
@@ -4752,9 +4820,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.subjid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.subjid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + p.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.subjid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_overallresponse BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.visnam AS foldername,\n  CASE WHEN EXISTS (\n         SELECT 1 FROM visit_plan p\n         JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'\n         WHERE p.visit_n < ev.visit_n\n           AND ev.first_dose_dt + plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)\n               <= least(ev.end_dt, ev.study_end_dt)\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') >= 0.75\n           AND u(ev.parent_id || '/visit:' || CAST(p.visit_n AS VARCHAR), 'response') < 0.95)\n       THEN 'PD'\n       WHEN u(ev.event_id, 'response') < 0.05 THEN 'CR'\n       WHEN u(ev.event_id, 'response') < 0.30 THEN 'PR'\n       WHEN u(ev.event_id, 'response') < 0.75 THEN 'SD'\n       WHEN u(ev.event_id, 'response') < 0.95 THEN 'PD'\n       ELSE 'NE' END AS ovrlresp,\n  ev.subjid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS rs_dt,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -5141,7 +5209,7 @@
           "params": {
             "workflow": "treatment_end",
             "as": "treatment_end",
-            "where": "ev.first_dose_dt IS NOT NULL AND ev.first_dose_dt\n    + (SELECT p.visit_gaps FROM visit_plan p WHERE p.visnam = 'End of Treatment')\n      * CAST(ev.visit_gap_days AS INTEGER) > ev.end_dt",
+            "where": "ev.first_dose_dt IS NOT NULL AND coalesce(ev.first_dose_dt\n             + (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days))\n                FROM visit_plan p WHERE p.ends_treatment) > ev.end_dt, true)",
             "with": {
               "event_dt": "ev.end_dt",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)",
@@ -5220,13 +5288,13 @@
             "where": "u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num",
             "with": {
               "subjid": "'S' || printf('%04d', ev.rep)",
-              "event_dt": "ev.site_active_dt + u_int(ev.event_id, 'screen_day', 0,\n  greatest(0, CAST(ev.enroll_end_dt - 35 - ev.site_active_dt AS INTEGER)))",
+              "event_dt": "ev.site_active_dt + u_int(ev.event_id, 'screen_day', 0,\n  greatest(0, CAST(ev.enroll_end_dt - coalesce(ev.screen_max, 35) - ev.site_active_dt AS INTEGER)))",
               "enrolled": "u(ev.event_id, 'screen_fail') >= ev.screen_fail_rate",
-              "enroll_lag": "u_int(ev.event_id, 'enroll_lag', 1, 28)",
-              "dose_lag": "u_int(ev.event_id, 'dose_lag', 0, 7)",
+              "enroll_lag": "u_int(ev.event_id, 'enroll_lag', coalesce(ev.screen_min, 1), coalesce(ev.screen_max, 28))",
+              "dose_lag": "CASE WHEN ev.screen_max IS NULL THEN u_int(ev.event_id, 'dose_lag', 0, 7) ELSE 0 END",
               "nonstarter": "u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate AND u(ev.event_id, 'nonstarter') < 1.0 / 3",
               "fate": "CASE WHEN u(ev.event_id, 'fate') < ev.death_rate THEN 'death'\n     WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate THEN 'dropout'\n     ELSE 'completed' END",
-              "end_day": "CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n          AND u(ev.event_id, 'nonstarter') < 1.0 / 3\n     THEN u_int(ev.event_id, 'end_day', 1, least(28, ev.visit_gap_days * 7))\n     WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n     THEN u_int(ev.event_id, 'end_day', 1, ev.visit_gap_days * 7)\n     ELSE ev.visit_gap_days * 7 END",
+              "end_day": "CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n          AND u(ev.event_id, 'nonstarter') < 1.0 / 3\n     THEN u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days))\n     WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate\n     THEN u_int(ev.event_id, 'end_day', 1, ev.course_days)\n     ELSE ev.course_days END",
               "entry_lag": "CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)"
             }
           }
@@ -5504,7 +5572,7 @@
         "Type": "study",
         "ID": "study",
         "Description": "The study. Writes the study record, then opens the sites; each site screens its participants.",
-        "Reads": ["ev", "geography"],
+        "Reads": ["ev", "geography", "visit_plan"],
         "Appends": [],
         "Calls": ["raw_study", "site"],
         "Params": {
@@ -5537,9 +5605,10 @@
           "months": {
             "type": "integer",
             "default": 12,
-            "min": 1,
+            "min": 0,
             "max": 240,
-            "description": "Length of the study in calendar months; the study ends the day before start_dt plus months."
+            "description": "Length of the study in calendar months, 1 to 240; the study ends the day before start_dt plus months. 0 runs it until the last participant enrolled has had the last planned visit.",
+            "zero": "SELECT min(m.n) FROM (SELECT unnest(range(1, 241)) AS n) m, params q WHERE CAST(q.start_dt + to_months(CAST(m.n AS INTEGER)) AS DATE) >=\n      CAST(q.start_dt + to_months(q.enroll_months) AS DATE)\n      + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)\n                         + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)\n                      AS INTEGER) FROM visit_plan p)"
           },
           "enroll_months": {
             "type": "integer",
@@ -5731,6 +5800,9 @@
               "event_dt": "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, least(ev.enroll_months, ev.months) * 15))",
               "site_lag_factor": "0.5 + 1.5 * u(ev.event_id, 'lag_factor')",
               "sae_late_prob": "CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0\n     ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END",
+              "course_days": "(SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days) + coalesce(p.visit_after, 0)) AS INTEGER)\n FROM visit_plan p)",
+              "screen_min": "(SELECT greatest(1, -p.visit_day - coalesce(p.visit_after, 0)) FROM visit_plan p WHERE p.visit_day < 0\n ORDER BY p.visit_n LIMIT 1)",
+              "screen_max": "(SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0\n ORDER BY p.visit_n LIMIT 1)",
               "study_end_dt": "CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1",
               "enroll_end_dt": "CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1"
             }

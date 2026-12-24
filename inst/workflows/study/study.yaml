@@ -4,7 +4,7 @@ meta:
   Description: >-
     The study. Writes the study record, then opens the sites; each site
     screens its participants.
-  Reads: [ev, geography]
+  Reads: [ev, geography, visit_plan]
   Appends: []
   Calls: [raw_study, site]
   Params:
@@ -12,7 +12,22 @@ meta:
     n_participants: {type: integer, default: 100, min: 0, max: 100000, description: Participants screened.}
     n_sites: {type: integer, default: 10, min: 1, max: 5000, description: Sites.}
     start_dt: {type: date, default: "2024-01-01", min: "1900-01-01", max: "2100-12-31", description: First day of the study.}
-    months: {type: integer, default: 12, min: 1, max: 240, description: Length of the study in calendar months; the study ends the day before start_dt plus months.}
+    months:
+      type: integer
+      default: 12
+      min: 0
+      max: 240
+      description: "Length of the study in calendar months, 1 to 240; the study ends the day before start_dt plus months. 0 runs it until the last participant enrolled has had the last planned visit."
+      # The fewest months that hold the longest course: the enrollment period,
+      # up to 7 days to first dose (none in a plan with visits before day 1)
+      # and the last visit of visit_plan with its window.
+      zero: >-
+        SELECT min(m.n) FROM (SELECT unnest(range(1, 241)) AS n) m, params q
+        WHERE CAST(q.start_dt + to_months(CAST(m.n AS INTEGER)) AS DATE) >=
+              CAST(q.start_dt + to_months(q.enroll_months) AS DATE)
+              + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)
+                                 + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)
+                              AS INTEGER) FROM visit_plan p)
     enroll_months: {type: integer, default: 6, min: 1, max: 240, description: "Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end."}
     screen_fail_rate: {type: number, default: 0.25, min: 0, max: 1, description: Share of screened participants who fail screening.}
     ae_rate: {type: number, default: 0.5, min: 0, max: 3, description: Adverse events per participant per 30 days on study (at most 3).}
@@ -81,5 +96,18 @@ steps:
         sae_late_prob: >-
           CASE WHEN u(ev.event_id, 'sae_late_site') < 0.6 THEN 0.0
                ELSE 0.2 + 0.5 * u(ev.event_id, 'sae_late_share') END
+        # From visit_plan: the longest time from first dose to the last day on
+        # study, and, for a plan by study day with visits before day 1, the
+        # days from screening to first dose. screen_max is the most of them;
+        # both are empty for a plan that leaves the screening lag to a draw.
+        course_days: >-
+          (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days) + coalesce(p.visit_after, 0)) AS INTEGER)
+           FROM visit_plan p)
+        screen_min: >-
+          (SELECT greatest(1, -p.visit_day - coalesce(p.visit_after, 0)) FROM visit_plan p WHERE p.visit_day < 0
+           ORDER BY p.visit_n LIMIT 1)
+        screen_max: >-
+          (SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0
+           ORDER BY p.visit_n LIMIT 1)
         study_end_dt: "CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1"
         enroll_end_dt: "CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1"
