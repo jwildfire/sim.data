@@ -245,6 +245,27 @@ const CASES = [
     reference: { lab_tests: [lab("Alanine Aminotransferase"), lab("Aspartate Aminotransferase", { lb_test_n: 2, lb_hi: 40 })] },
     as_of: ["2024-12-31"],
   },
+  // Tests of one's own worked out from the three follow the course.
+  {
+    name: "liver-signal-derived-tests",
+    seed: 27,
+    params: { n_participants: 40, n_sites: 2, liver_rate: 1 },
+    reference: { lab_tests: [
+      lab("Total Bilirubin", { lb_unit: "mg/dL", lb_lo: 0.1, lb_hi: 1.2, lb_dec: 1, lb_min: 0.1, lb_max: 30 }),
+      lab("Direct Bilirubin", { lb_test_n: 2, lb_unit: "mg/dL", lb_lo: 0.05, lb_hi: 0.4, lb_dec: 1, lb_min: 0, lb_max: 20, lb_from: 1, lb_ratio_lo: 0.3, lb_ratio_hi: 0.4 }),
+      lab("Alanine Aminotransferase", { lb_test_n: 3 }),
+      lab("ALT over its limit", { lb_test_n: 4, lb_unit: "1", lb_lo: 0.1, lb_hi: 1, lb_dec: 2, lb_min: 0, lb_max: 100, lb_from: 3, lb_ratio_lo: 1 / 56, lb_ratio_hi: 1 / 56 }),
+    ] },
+    as_of: ["2024-12-31"],
+  },
+  // Every pair of a site and a participant is weighed: 5 million here, which
+  // must not all be held in memory at once.
+  {
+    name: "many-sites-and-participants",
+    seed: 3,
+    params: { n_participants: 5000, n_sites: 1000, screen_fail_rate: 1, months: 1, query_rate: 0 },
+    reference: { site_traits: [{ trait_site: 2, size: 40 }, { trait_site: 998, size: 0 }] },
+  },
   {
     name: "traits-on-a-protocol",
     seed: 25,

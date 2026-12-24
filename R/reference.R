@@ -103,6 +103,11 @@ reference_rows <- function(given, ref) {
   have <- unique(unlist(lapply(given, names)))
   unknown <- sort_c(setdiff(have, cols))
   if (length(unknown)) stop(where, " has no column named ", brief(unknown[[1]]), ".", call. = FALSE)
+  for (r in given) {
+    if (anyDuplicated(names(r))) {
+      stop(where, " has the column ", names(r)[[anyDuplicated(names(r))]], " more than once.", call. = FALSE)
+    }
+  }
   for (c in ref$columns) {
     if (!c$name %in% have && !isTRUE(c$optional) && !isTRUE(c$number_rows)) {
       stop(where, " needs the column ", c$name, ".", call. = FALSE)

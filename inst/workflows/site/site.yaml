@@ -45,14 +45,23 @@ steps:
       workflow: participant
       as: participant
       repeat: ev.n_participants
+      # Weighed for every pair of a site and a participant slot, up to hundreds
+      # of millions of them. So site_profile is read once, as lists with a place
+      # for every site number: a subquery on the pair's own columns would hold
+      # all pairs in memory.
       where: >-
         CASE WHEN u('participant:' || CAST(ev.rep AS VARCHAR), 'leaves_site')
-                  < (SELECT h.leave_chance FROM site_profile h
-                     WHERE h.site_num = u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites))
-             THEN EXISTS (SELECT 1 FROM site_profile j
-                          WHERE j.site_num = ev.site_num
-                            AND u('participant:' || CAST(ev.rep AS VARCHAR), 'new_site') >= j.join_from
-                            AND u('participant:' || CAST(ev.rep AS VARCHAR), 'new_site') < j.join_to)
+                  < (SELECT list(h.leave_chance ORDER BY n.i)
+                       FROM range(1, (SELECT max(m.site_num) FROM site_profile m) + 1) n(i)
+                       LEFT JOIN site_profile h ON h.site_num = n.i)[u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites)]
+             THEN u('participant:' || CAST(ev.rep AS VARCHAR), 'new_site')
+                  >= (SELECT list(h.join_from ORDER BY n.i)
+                       FROM range(1, (SELECT max(m.site_num) FROM site_profile m) + 1) n(i)
+                       LEFT JOIN site_profile h ON h.site_num = n.i)[ev.site_num]
+              AND u('participant:' || CAST(ev.rep AS VARCHAR), 'new_site')
+                  < (SELECT list(h.join_to ORDER BY n.i)
+                       FROM range(1, (SELECT max(m.site_num) FROM site_profile m) + 1) n(i)
+                       LEFT JOIN site_profile h ON h.site_num = n.i)[ev.site_num]
              ELSE u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num END
       with:
         subjid: "'S' || printf('%04d', ev.rep)"

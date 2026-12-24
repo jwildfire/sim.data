@@ -144,6 +144,10 @@ test_that("extra deviations pass the cap of one a month, and stop on the last da
   early <- as.Date(slots$deviationdate) <= last
   expect_equal(nrow(more) / sum(early), 3, tolerance = 0.25)
   expect_true(all(more$entered_dt >= as.Date(more$deviationdate)))
+  # Only those: deviations on eligibility and stratification stay as many.
+  other <- function(x) sum(site_of(x) == "2" & !grepl("/pd:[0-9]+$", x$event_id))
+  expect_gt(other(was), 0)
+  expect_identical(other(pd), other(was))
 })
 
 test_that("a site can leave its deviations unwritten up to a day", {
@@ -222,6 +226,58 @@ test_that("the shares of several sizes come out as asked", {
   profile <- ds_table(r, "site_profile")
   expect_equal(profile$share, c(3, 0.5, 1, 1, 2.5, 1) / 9, tolerance = 1e-9)
   expect_identical(max(profile$join_to), 1)
+})
+
+test_that("only some of the sites can run, and each keeps the participants who chose it", {
+  # The same workflows, with a `study` that leaves sites out: the numbers of
+  # those that run are not their places in site_profile.
+  d <- file.path(tempfile("wf"))
+  dir.create(d)
+  file.copy(system.file("workflows", package = "sim.data"), d, recursive = TRUE)
+  d <- file.path(d, "workflows")
+  f <- file.path(d, "study", "study.yaml")
+  lines <- readLines(f)
+  at <- grep("^      repeat: ev.n_sites$", lines)
+  expect_length(at, 1)
+  writeLines(append(lines, "      where: ev.rep IN (2, 5, 6)", at), f)
+  r <- ds_run(list(n_participants = 600, n_sites = 7), seed = 4, workflows = ds_workflows(d),
+    reference = list(site_traits = data.frame(trait_site = c(2, 3, 5), size = c(4, 9, 0.2))))
+  on.exit(ds_close(r))
+  profile <- ds_table(r, "site_profile")
+  expect_identical(sort(profile$site_num), c(2L, 5L, 6L))
+  expect_identical(sort(profile$leave_chance > 0), c(FALSE, TRUE, TRUE))
+  # Slot by slot in plain R, from the draws and from site_profile alone.
+  draws <- DBI::dbGetQuery(r$con, paste(
+    "SELECT i, u_int(id, 'site', 1, 7) AS home, u(id, 'leaves_site') AS leaves, u(id, 'new_site') AS new_site",
+    "FROM (SELECT i, 'participant:' || i AS id FROM range(1, 601) t(i)) ORDER BY i"
+  ))
+  want <- vapply(seq_len(nrow(draws)), function(k) {
+    x <- draws[k, ]
+    h <- profile[profile$site_num == x$home, ]
+    if (nrow(h) && x$leaves < h$leave_chance) {
+      profile$site_num[x$new_site >= profile$join_from & x$new_site < profile$join_to]
+    } else if (nrow(h)) h$site_num else NA_integer_
+  }, 1L)
+  subj <- ds_table(r, "raw_subj")
+  got <- rep(NA_integer_, 600)
+  got[as.integer(sub(".*/participant:", "", subj$event_id))] <- as.integer(site_of(subj))
+  expect_identical(got, want)
+  expect_gt(sum(want != draws$home, na.rm = TRUE), 30)
+})
+
+test_that("many participants at many sites fit in 2 GB", {
+  # Every pair of the two is weighed, which must not hold them all in memory.
+  con <- test_con()
+  spill <- tempfile("spill")
+  on.exit({
+    DBI::dbDisconnect(con, shutdown = TRUE)
+    unlink(spill, recursive = TRUE)
+  })
+  for (set in c("memory_limit = '2GB'", paste0("temp_directory = '", spill, "'"), "max_temp_directory_size = '1GB'")) {
+    DBI::dbExecute(con, paste("SET", set))
+  }
+  r <- ds_run(list(n_participants = 5000, n_sites = 1000, screen_fail_rate = 1, months = 1, query_rate = 0), seed = 3, con = con)
+  expect_equal(nrow(ds_table(r, "raw_subj")), 5000)
 })
 
 test_that("the run says which sites were made to differ, and how", {

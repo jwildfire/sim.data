@@ -76,6 +76,38 @@ test_that("the labs show the course: up together, most down again, some at Hy's 
   expect_false(any(x$toxgrg_nsv[up] == "4" & k$alt_peak[up] < 10))
 })
 
+test_that("a test worked out from one of the three follows the course", {
+  labs <- ds_reference("lab_tests")
+  own <- labs[match(tests[c(3, 1)], labs$lab_name), ]
+  own$lab_name <- c("Direct Bilirubin", "ALT, half")
+  own$lb_from <- own$lb_test_n
+  own$lb_test_n <- max(labs$lb_test_n) + 1:2
+  own$lb_lo <- c(0.05, 3)
+  own$lb_hi <- c(0.4, 28)
+  own$lb_ratio_lo <- c(0.3, 0.5)
+  own$lb_ratio_hi <- c(0.4, 0.5)
+  a <- ds_run(utils::modifyList(p, list(liver_rate = 1)), seed = 6, reference = list(lab_tests = rbind(labs, own)))
+  b <- ds_run(utils::modifyList(p, list(liver_rate = 1)), seed = 6)
+  on.exit({
+    ds_close(a)
+    ds_close(b)
+  })
+  x <- ds_table(a, "raw_lb")
+  of <- function(name) {
+    y <- x[x$lbtstnam == name, ]
+    stats::setNames(y$rptresn, sub("/lab:[0-9]+$", "", y$event_id))
+  }
+  total <- of(tests[3])
+  direct <- of("Direct Bilirubin")[names(total)]
+  expect_gt(max(total), 4)
+  # Rounded down, so up to one step of 0.1 below.
+  expect_true(all(direct <= 0.4 * total + 1e-9 & direct >= 0.3 * total - 0.1 - 1e-9))
+  alt <- of(tests[1])
+  expect_identical(of("ALT, half")[names(alt)], floor(alt / 2))
+  # The three themselves, and all others, are what they are without it.
+  expect_identical(x[!x$lbtstnam %in% own$lab_name, ], ds_table(b, "raw_lb"), ignore_attr = TRUE)
+})
+
 test_that("each course has one related adverse event, while the participant is on study", {
   expect_setequal(own$subjid, course$subjid[course$ae_dt <= s$end_dt])
   expect_equal(anyDuplicated(own$subjid), 0)

@@ -225,6 +225,11 @@ test_that("a protocol file named in a study file is in its folder, and errors na
     expect_match(said(path), "must name a file in the study file's own folder", info = path)
   }
   expect_match(said("p.json"), "names a protocol file that is not there: p.json.", fixed = TRUE)
+  # A path too long for the system gets the same sentence, and no warning.
+  for (n in c(400, 2400)) {
+    expect_no_warning(e <- said(paste(rep("sub", n), collapse = "/")))
+    expect_match(e, "names a protocol file that is not there: sub.", fixed = TRUE)
+  }
   skip_on_os("windows")
   file.symlink(outside, file.path(folder, "link.json"))
   expect_match(said("link.json"), "must name a file in the study file's own folder")

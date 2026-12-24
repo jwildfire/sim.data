@@ -53,6 +53,11 @@ test_that("rows that cannot be used stop the run with one sentence", {
                "^Reference table visit_forms, row 1: form holds a character that cannot be stored\\.$")
   expect_error(try_reference(visit_forms = forms["form"]), "^Reference table visit_forms needs the column form_visit\\.$")
   expect_error(try_reference(visit_forms = cbind(forms, x = 1)), "has no column named x\\.$")
+  twice <- cbind(forms, forms["form"])
+  expect_error(try_reference(visit_forms = twice), "^Reference table visit_forms has the column form more than once\\.$")
+  rows <- lapply(1:2, function(i) as.list(forms[i, ]))
+  rows[[2]] <- c(rows[[2]], form = "LB")
+  expect_error(try_reference(visit_forms = rows), "^Reference table visit_forms has the column form more than once\\.$")
   forms$form[2] <- NA
   expect_error(try_reference(visit_forms = forms), "^visit_forms has a row with no visit or no form\\.$")
   pk <- ds_reference("pk_samples")

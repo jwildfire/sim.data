@@ -249,14 +249,16 @@ file_inside <- function(file, folder) {
   # nobody's business, so it is not looked for and the sentence is the same.
   folder <- normalizePath(folder, winslash = "/")
   inside <- function(path) startsWith(path, paste0(sub("/$", "", folder), "/"))
-  path <- tryCatch(follow_links(file, folder), error = function(e) NULL)
+  # A path too long for the system makes R warn at every part, with the path in
+  # each warning. The sentences below say enough.
+  path <- tryCatch(suppressWarnings(follow_links(file, folder)), error = function(e) NULL)
   if (is.null(path) || !inside(path)) outside()
   # Once more as the system sees it: on Windows a folder can lead elsewhere
   # without being a link to R.
-  path <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  path <- suppressWarnings(normalizePath(path, winslash = "/", mustWork = FALSE))
   if (!inside(path)) outside()
-  if (!file.exists(path) || dir.exists(path)) {
-    stop("The study file names a protocol file that is not there: ", brief(basename(file)), ".", call. = FALSE)
+  if (!suppressWarnings(file.exists(path)) || dir.exists(path)) {
+    stop("The study file names a protocol file that is not there: ", brief(suppressWarnings(basename(file))), ".", call. = FALSE)
   }
   path
 }
