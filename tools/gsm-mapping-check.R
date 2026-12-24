@@ -12,7 +12,9 @@
 #      mapping returns its table, and that the mapped row counts agree with
 #      the raw tables.
 #   3. Gives the tables of ds_snapshot(names = "gsm") to the mapping workflows
-#      as they are, with no Ingest() and no renaming. With a checkout of
+#      as they are, with no Ingest() and no renaming. Mapped_Death then has the
+#      deaths only, and the check says so: rs_dt is text, and with 1.3.0.9000
+#      and 1.4.0 the word for a progression is another too. With a checkout of
 #      study.builder it also runs study.builder's own layers on them: the
 #      mapped tables, ADaM, the metrics of gsm.kri and gsm.qtl, its analysis
 #      tables and gsm.reporting's tables, for a study without a protocol and
@@ -84,11 +86,11 @@ gsm_raw_domains <- c(
 all_wfs <- workr::MakeWorkflowList(strPath = "workflow/1_mappings", strPackage = "gsm.mapping")
 if (!has_endpoints) cat("SKIP  Consents mapping: gsm.endpoints is not installed\n")
 
-if (mapping_version == "1.3.0.9000") {
+# The response the Death mapping's complete_death step takes for a progression.
+pd_value <- Filter(function(st) identical(st$name, "gsm.mapping::complete_death"),
+                   all_wfs$Death$steps)[[1]]$params$chrPDResponse %||% "PD"
 
-# The parameters of the Death mapping's complete_death step.
-death_params <- Filter(function(st) identical(st$name, "gsm.mapping::complete_death"),
-                       all_wfs$Death$steps)[[1]]$params
+if (mapping_version == "1.3.0.9000") {
 
 # 1. The kept column lists ---------------------------------------------------
 
@@ -193,14 +195,12 @@ map_case <- function(label, params, seed, as_of = NULL) {
   }
   check(all(mapped$Mapped_PD$subjid %in% enrolled), "Mapped_PD: every row is an enrolled participant")
   # Mapped_Death has a row for each participant who died or had a first
-  # progression: an overall response equal to the Death mapping's
-  # chrPDResponse. (In gsm.mapping's dev branch that is 'Progressive
-  # Disease', which neither gsm.datasim nor sim.data writes, as both write
-  # 'PD'; so there it holds the deaths only.)
+  # progression: an overall response equal to pd_value. (In gsm.mapping's dev
+  # branch that is 'Progressive Disease', which neither gsm.datasim nor
+  # sim.data writes, as both write 'PD'; so there it holds the deaths only.)
   d <- mapped$Mapped_Death
   dead <- d[d$death %in% TRUE, , drop = FALSE]
   or <- snap$Raw_OverallResponse
-  pd_value <- death_params$chrPDResponse %||% "PD"
   pd_subj <- unique(or$subjid[or$ovrlresp %in% pd_value & !is.na(or$rs_dt)])
   check(nrow(dead) == nrow(snap$Raw_Death),
         paste0("Mapped_Death has one death row per Raw_Death row (", nrow(dead), ", ", nrow(snap$Raw_Death), ")"))
@@ -249,13 +249,24 @@ gsm_case <- function(label, ..., known = character()) {
     })))
     check(!length(lack), paste0(layer, ": every raw column its workflows name is there", if (length(lack)) paste0(" but ", toString(unique(lack)))))
   }
-  if (!length(study_builder)) {
-    wfs <- if (has_endpoints) all_wfs else all_wfs[names(all_wfs) != "Consents"]
-    has_columns(wfs, "mapped tables")
-    mapped <- suppressWarnings(suppressMessages(workr::RunWorkflows(wfs, data)))
-    check(all(vapply(mapped, is.data.frame, NA)) && length(mapped) == length(wfs), paste(length(wfs), "mapping workflows make their table"))
-    return(invisible())
+  wfs <- if (has_endpoints) all_wfs else all_wfs[names(all_wfs) != "Consents"]
+  run_mappings <- function(d) suppressWarnings(suppressMessages(workr::RunWorkflows(wfs, d)))
+  has_columns(wfs, "mapped tables")
+  mapped <- run_mappings(data)
+  check(all(vapply(mapped, is.data.frame, NA)) && length(mapped) == length(wfs), paste(length(wfs), "mapping workflows make their table"))
+  # Mapped_Death: a row for each death, and for each first progression found.
+  death_is <- function(d, progressed, label) {
+    dead <- data$Raw_Death$subjid
+    check(setequal(d$subjid, union(dead, progressed)) && !anyDuplicated(d$subjid) && setequal(d$subjid[!is.na(d$pd_date)], progressed),
+          paste0("Mapped_Death ", label, ": ", length(dead), " deaths, ", length(progressed), " progressions, ", nrow(d), " rows"))
   }
+  death_is(mapped$Mapped_Death, character(), "as rs_dt is text")
+  or <- data$Raw_OverallResponse
+  dated <- data
+  dated$Raw_OverallResponse$rs_dt <- as.Date(or$rs_dt)
+  death_is(run_mappings(dated)$Mapped_Death, unique(or$subjid[or$ovrlresp == pd_value]), "with rs_dt made a date")
+
+  if (!length(study_builder)) return(invisible())
 
   layer_of <- function(id) Filter(function(l) l$id == id, builder_layers)[[1]]
   workflows_in <- function(...) suppressMessages(workr::MakeWorkflowList(strPath = file.path(study_builder[[1]], ...), strPackage = NULL))

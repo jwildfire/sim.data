@@ -755,7 +755,9 @@ appends the rows and the event workflow that calls it.
   write 'PD' and 'Death', so there Mapped_Death holds the deaths of
   Raw_Death only, and the check expects that. With that version, 1.1.6 or
   1.4.0 it also gives the tables of `ds_snapshot(names = "gsm")` straight to
-  the mapping workflows and, with the folder of a study.builder checkout,
+  the mapping workflows. There Mapped_Death holds the deaths only with 1.1.6
+  too, as `rs_dt` is text; made a date, 1.1.6 finds the progressions, and the
+  check expects both. With the folder of a study.builder checkout it also
   runs study.builder's own layers on them. It stops with any other version.
 - The raw tables follow the schema of the raw tables gsm.datasim writes (its
   dev branch, 2.2.0.9000 at commit 284398e): every table, column name, order
