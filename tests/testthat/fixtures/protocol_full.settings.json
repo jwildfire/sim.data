@@ -1,0 +1,142 @@
+{
+  "params": {
+    "study_end": "last_visit",
+    "study_id": "MADE-UP-01",
+    "phase": "P2",
+    "indication": "Invented condition",
+    "study_title": "A Made-up Phase 2 Study of Samplumab in Adults with an Invented Condition",
+    "product": "Samplumab",
+    "therapeutic_area": "Invented medicine",
+    "n_planned": 90
+  },
+  "reference": {
+    "arms": [
+      {
+        "arm_n": 1,
+        "arm_name": "Placebo",
+        "arm_weight": 1
+      },
+      {
+        "arm_n": 2,
+        "arm_name": "Samplumab",
+        "arm_weight": 2
+      }
+    ],
+    "lab_tests": [
+      {
+        "lb_test_n": 8,
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Creatinine",
+        "lb_unit": "mg/dL",
+        "lb_lo": 0.6,
+        "lb_hi": 1.3,
+        "lb_side": "H",
+        "lb_dec": 2,
+        "lb_min": 0.2,
+        "lb_max": 15,
+        "lb_from": null,
+        "lb_ratio_lo": null,
+        "lb_ratio_hi": null,
+        "lb_graded": true
+      }
+    ],
+    "pk_samples": [],
+    "visit_forms": [
+      {
+        "form_visit": "Screening",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "Screening",
+        "form": "DM"
+      },
+      {
+        "form_visit": "Screening",
+        "form": "IE"
+      },
+      {
+        "form_visit": "Screening",
+        "form": "VS"
+      },
+      {
+        "form_visit": "Screening",
+        "form": "LB"
+      },
+      {
+        "form_visit": "Baseline",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "Baseline",
+        "form": "VS"
+      },
+      {
+        "form_visit": "Baseline",
+        "form": "LB"
+      },
+      {
+        "form_visit": "Week 4",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "Week 4",
+        "form": "VS"
+      },
+      {
+        "form_visit": "Week 4",
+        "form": "LB"
+      },
+      {
+        "form_visit": "Week 4",
+        "form": "DS"
+      }
+    ],
+    "visit_labs": [
+      {
+        "lab_visit": "Screening",
+        "lab_name": "Creatinine"
+      },
+      {
+        "lab_visit": "Baseline",
+        "lab_name": "Creatinine"
+      },
+      {
+        "lab_visit": "Week 4",
+        "lab_name": "Creatinine"
+      }
+    ],
+    "visit_plan": [
+      {
+        "visit_n": 1,
+        "visit_name": "Screening",
+        "visit_gaps": null,
+        "visit_day": -14,
+        "visit_before": 7,
+        "visit_after": 0,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 2,
+        "visit_name": "Baseline",
+        "visit_gaps": null,
+        "visit_day": 1,
+        "visit_before": 0,
+        "visit_after": 0,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 3,
+        "visit_name": "Week 4",
+        "visit_gaps": null,
+        "visit_day": 29,
+        "visit_before": 3,
+        "visit_after": 3,
+        "ends_treatment": true,
+        "if_left_early": null
+      }
+    ]
+  },
+  "notes": ["The protocol plans 90 participants. Unless it is given n_participants, a run screens enough to enroll about the number planned: a few more or fewer, by chance.", "In the protocol and not simulated: acronym, short_title, age, eligibility.", "Activities that are not simulated (1): Symptom score.", "The protocol file's own words: \"1 other timeline in the file is not simulated (Early Termination): the times within a visit, and what happens off the schedule.\""]
+}

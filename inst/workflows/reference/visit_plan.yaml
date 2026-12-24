@@ -2,22 +2,125 @@ meta:
   Type: reference
   ID: visit_plan
   Description: >-
-    The visit schedule: a screening visit, then visits a whole number of
-    visit gaps after first dose (visit_gaps; empty for screening). Treatment
-    runs five gaps; the follow-up visit comes two gaps after the end of
-    treatment, seven gaps from first dose.
+    The visit schedule, in one of two ways. By visit gaps, as here: a
+    screening visit, then visits a whole number of visit gaps after first
+    dose (visit_gaps; empty for screening); treatment runs five gaps and the
+    follow-up visit comes two gaps after the end of treatment, seven gaps
+    from first dose. Or by study day (visit_day): day 1 is the first dose and
+    day -1 the day before it, there is no day 0, and the first visit before
+    day 1 is the screening visit. visit_before and visit_after are the
+    window, in days either side of the planned day. Treatment ends at the
+    visit marked ends_treatment. The visit marked if_left_early is also held
+    on the last day of a participant who leaves early. In a plan by study day a
+    visit's draws follow its name, so a visit put in leaves the others as they
+    were; in a plan by visit gaps they follow its number.
 table:
   name: visit_plan
+  replace: true
+  group: protocol
   columns:
-    - {name: visit_n, type: INTEGER}
-    - {name: visnam, type: VARCHAR}
-    - {name: visit_gaps, type: INTEGER}
+    - {name: visit_n, type: INTEGER, number_rows: true}
+    - {name: visit_name, type: VARCHAR}
+    - {name: visit_gaps, type: INTEGER, optional: true}
+    - {name: visit_day, type: INTEGER, optional: true}
+    - {name: visit_before, type: INTEGER, optional: true}
+    - {name: visit_after, type: INTEGER, optional: true}
+    - {name: ends_treatment, type: BOOLEAN, optional: true}
+    - {name: if_left_early, type: BOOLEAN, optional: true}
 rows:
-  - [1, Screening, ~]
-  - [2, VISIT 1, 0]
-  - [3, VISIT 2, 1]
-  - [4, VISIT 3, 2]
-  - [5, VISIT 4, 3]
-  - [6, VISIT 5, 4]
-  - [7, End of Treatment, 5]
-  - [8, Follow-up, 7]
+  - [1, Screening, ~, ~, ~, ~, false, false]
+  - [2, VISIT 1, 0, ~, ~, ~, false, false]
+  - [3, VISIT 2, 1, ~, ~, ~, false, false]
+  - [4, VISIT 3, 2, ~, ~, ~, false, false]
+  - [5, VISIT 4, 3, ~, ~, ~, false, false]
+  - [6, VISIT 5, 4, ~, ~, ~, false, false]
+  - [7, End of Treatment, 5, ~, ~, ~, true, true]
+  - [8, Follow-up, 7, ~, ~, ~, false, false]
+checks:
+  - >-
+    SELECT 'visit_plan needs at least one visit.' AS problem FROM visit_plan p HAVING count(*) = 0
+  - >-
+    SELECT 'visit_plan needs a number of its own (visit_n) for every visit.' AS problem
+    FROM visit_plan p HAVING count(*) > count(DISTINCT p.visit_n)
+  - >-
+    SELECT 'Every visit needs a name.' AS problem FROM visit_plan p WHERE trim(coalesce(p.visit_name, '')) = ''
+  - >-
+    SELECT 'There is more than one visit called ' || p.visit_name || '.' AS problem
+    FROM visit_plan p GROUP BY p.visit_name HAVING count(*) > 1 ORDER BY 1
+  - >-
+    SELECT 'The visit ' || p.visit_name || ' has no study day (visit_day); give one for every visit, '
+           || 'or visit_gaps for every visit but the screening visit.' AS problem
+    FROM visit_plan p
+    WHERE p.visit_day IS NULL
+      AND (EXISTS (SELECT 1 FROM visit_plan o WHERE o.visit_day IS NOT NULL)
+           OR (p.visit_gaps IS NULL AND p.visit_n > (SELECT min(f.visit_n) FROM visit_plan f)))
+    ORDER BY 1
+  - >-
+    SELECT 'The visit ' || p.visit_name || ' has both a study day (visit_day) and visit_gaps; give one of them.' AS problem
+    FROM visit_plan p WHERE p.visit_day IS NOT NULL AND p.visit_gaps IS NOT NULL ORDER BY 1
+  - >-
+    SELECT 'The visit ' || p.visit_name || ' is on study day 0, which does not exist: day 1 is the day of first dose '
+           || 'and day -1 the day before it.' AS problem
+    FROM visit_plan p WHERE p.visit_day = 0 ORDER BY 1
+  - >-
+    SELECT 'The visit ' || p.visit_name || ' is planned more than 100 years from first dose.' AS problem
+    FROM visit_plan p CROSS JOIN params q
+    WHERE abs(CAST(coalesce(p.visit_day, 0) AS BIGINT)) > 36500
+       OR abs(CAST(coalesce(p.visit_gaps, 0) AS BIGINT) * q.visit_gap_days) > 36500
+       OR coalesce(p.visit_before, 0) > 36500 OR coalesce(p.visit_after, 0) > 36500
+    ORDER BY 1
+  - >-
+    SELECT 'The visit ' || p.visit_name || ' needs a window (visit_before, visit_after) of 0 days or more.' AS problem
+    FROM visit_plan p WHERE p.visit_before < 0 OR p.visit_after < 0 ORDER BY 1
+  - >-
+    SELECT 'The visit ' || p.visit_name || ' needs visit_gaps of 0 or more.' AS problem
+    FROM visit_plan p WHERE p.visit_gaps < 0 ORDER BY 1
+  - >-
+    SELECT 'The visits must be in the order of their days, but ' || d.visit_name || ' is planned before '
+           || d.prior || '.' AS problem
+    FROM (SELECT p.visit_name, p.visit_n,
+                 coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1) AS dy,
+                 lag(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) OVER (ORDER BY p.visit_n) AS prior_dy,
+                 lag(p.visit_name) OVER (ORDER BY p.visit_n) AS prior
+          FROM visit_plan p) d
+    WHERE d.dy < d.prior_dy ORDER BY d.visit_n
+  - >-
+    SELECT 'visit_plan needs a visit on or after the day of first dose.' AS problem
+    FROM visit_plan p HAVING max(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0
+  - >-
+    SELECT 'Treatment must end at one visit (ends_treatment), on or after the day of first dose.' AS problem
+    FROM visit_plan p WHERE p.ends_treatment
+    HAVING count(*) > 1 OR min(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0
+  - >-
+    SELECT 'Only one visit, on or after the day of first dose, can be the one held when a participant leaves early '
+           || '(if_left_early).' AS problem
+    FROM visit_plan p WHERE p.if_left_early
+    HAVING count(*) > 1 OR min(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0
+  - >-
+    SELECT 'To reach the last planned visit the study would have to run for more than 240 months. '
+           || 'Plan it earlier, or give months.' AS problem
+    FROM params q
+    WHERE q.study_end = 'last_visit'
+      AND CAST(q.start_dt + to_months(240) AS DATE) <
+          CAST(q.start_dt + to_months(q.enroll_months) AS DATE)
+          + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)
+                             + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)
+                          AS INTEGER) FROM visit_plan p)
+  - >-
+    SELECT 'Enrollment is too short for the screening in the visit plan: sites take up to ' || e.open_days
+           || ' days to open and screening up to ' || e.screen_days || ' days, but enrollment lasts '
+           || e.enroll_days || ' days. Make enroll_months'
+           || CASE WHEN e.capped THEN ' and months' ELSE '' END || ' longer.' AS problem
+    FROM (SELECT least(90, q.enroll_months * 15) AS open_days,
+                 (SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0
+                  ORDER BY p.visit_n LIMIT 1) AS screen_days,
+                 CAST(q.start_dt + to_months(q.enroll_months) AS DATE) - q.start_dt AS enroll_days,
+                 q.study_end = 'months' AND q.months <= q.enroll_months AS capped
+          FROM params q) e
+    WHERE e.open_days + e.screen_days >= e.enroll_days
+  - >-
+    SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem
+    FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = f.form_visit) ORDER BY 1
+  - >-
+    SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem
+    FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = s.pk_visit) ORDER BY 1

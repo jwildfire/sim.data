@@ -1,0 +1,18 @@
+# PUBLIC DATA. This study's tables come from a published source, pinned to
+# one commit. It has no seed, conduct or findings: nothing is simulated.
+format: study.portfolio/study/1
+id: public-pilot
+origin: public
+study:
+  title: A public pilot study
+  phase: Phase 2
+protocol:
+  study_id: public-pilot
+source:
+  repository: pharmaverse/pharmaversesdtm
+  commit: 0123456789abcdef0123456789abcdef01234567
+  license: Apache-2.0
+  starts_at: 2_1_sdtm
+build:
+  snapshots: [2014-12-31]
+  treatment_codes: released

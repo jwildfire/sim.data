@@ -1,0 +1,13 @@
+# SIMULATED DATA. A seed may be text; a number above 2147483647 must be quoted.
+format: study.portfolio/study/1
+id: simulated-string-seed
+origin: simulated
+seed: "9007199254740993"
+study:
+  title: A study with a text seed
+build:
+  snapshots:
+    - 2024-06-30
+    - 2024-09-30
+    - 2024-12-31
+  treatment_codes: held

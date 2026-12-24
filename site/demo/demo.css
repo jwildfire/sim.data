@@ -27,6 +27,7 @@ input:focus-visible, select:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
+input[aria-invalid="true"] { border-color: #b3261e; }
 button.button { cursor: pointer; background: transparent; }
 button.button.primary { background: var(--accent); color: var(--accent-fg); }
 button.button:disabled { opacity: 0.55; cursor: progress; }

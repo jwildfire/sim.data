@@ -8,6 +8,8 @@ meta:
     listed.
 table:
   name: visit_forms
+  replace: true
+  group: protocol
   columns:
     - {name: form_visit, type: VARCHAR}
     - {name: form, type: VARCHAR}
@@ -49,3 +51,10 @@ rows:
   - [Follow-up, VS]
   - [Follow-up, LB]
   - [Follow-up, DS]
+checks:
+  - >-
+    SELECT 'visit_forms has a row with no visit or no form.' AS problem
+    FROM visit_forms f WHERE coalesce(f.form_visit, '') = '' OR coalesce(f.form, '') = ''
+  - >-
+    SELECT 'visit_forms lists the form ' || f.form || ' more than once at the visit ' || f.form_visit || '.' AS problem
+    FROM visit_forms f GROUP BY f.form_visit, f.form HAVING count(*) > 1 ORDER BY 1

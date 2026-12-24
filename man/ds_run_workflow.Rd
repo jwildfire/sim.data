@@ -21,11 +21,13 @@ ds_run_workflow(
 \item{events}{A data frame of events.}
 
 \item{params}{Named list of study parameters; see \code{\link[=ds_params]{ds_params()}} for the
-names and defaults. Parameters not given take their defaults.}
+names, defaults and limits. Parameters not given take their defaults; a
+value outside its limits is an error.}
 
-\item{seed}{The seed: one number or one string. Every random draw is a
+\item{seed}{The seed: one number or one string. Left out, it is the one in
+\code{config}, or 1 without a study file. Every random draw is a
 pure function of the seed, an event id and a draw name, so the same seed
-gives the same rows.}
+gives the same rows. A string is at most 10,000 characters long.}
 
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}.}
 

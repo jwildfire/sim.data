@@ -1,0 +1,89 @@
+meta:
+  Type: reference
+  ID: lab_catalog
+  Description: >-
+    The lab tests a protocol may ask for by name: what a protocol's schedule
+    is matched against to fill lab_tests and visit_labs. No workflow reads
+    it. A row of kind test has a battery, unit, usual adult range and the
+    other columns of lab_tests; a row of kind yes_no is a test with no
+    number to report (such as an infection test), which is left out; a row
+    of kind panel says which battery a panel's name stands for when the
+    protocol does not list its tests. lab_names holds the names each goes
+    by, in lower case with spaces only, separated by |. Tests 1 to 30 are
+    those of lab_tests, with the same units and ranges; the shares of
+    leukocytes are lower here, so that five kinds of cell never add up to
+    more than the total. Glucose is the fasting range. Units and ranges are generic adult values written for
+    simulation, one range for every participant, not from a cited source or a
+    laboratory; they are not for clinical use.
+table:
+  name: lab_catalog
+  columns:
+    - {name: cat_n, type: INTEGER}
+    - {name: cat_kind, type: VARCHAR}
+    - {name: lab_panel, type: VARCHAR}
+    - {name: lab_name, type: VARCHAR}
+    - {name: lb_unit, type: VARCHAR}
+    - {name: lb_lo, type: DOUBLE}
+    - {name: lb_hi, type: DOUBLE}
+    - {name: lb_side, type: VARCHAR}
+    - {name: lb_dec, type: INTEGER}
+    - {name: lb_min, type: DOUBLE}
+    - {name: lb_max, type: DOUBLE}
+    - {name: lb_from, type: INTEGER}
+    - {name: lb_ratio_lo, type: DOUBLE}
+    - {name: lb_ratio_hi, type: DOUBLE}
+    - {name: lb_graded, type: BOOLEAN}
+    - {name: lab_names, type: VARCHAR}
+rows:
+  - [1, test, CHEMISTRY PANEL, Alanine Aminotransferase, U/L, 7, 56, H, 0, 1, 2000, ~, ~, ~, true, "alanine aminotransferase|alanine transaminase|alt|sgpt"]
+  - [2, test, CHEMISTRY PANEL, Aspartate Aminotransferase, U/L, 10, 40, H, 0, 1, 2000, ~, ~, ~, true, "aspartate aminotransferase|aspartate transaminase|ast|sgot"]
+  - [3, test, CHEMISTRY PANEL, Alkaline Phosphatase, U/L, 44, 147, H, 0, 10, 2000, ~, ~, ~, true, "alkaline phosphatase|alp"]
+  - [4, test, CHEMISTRY PANEL, Gamma Glutamyl Transferase, U/L, 9, 48, H, 0, 1, 1500, ~, ~, ~, true, "gamma glutamyl transferase|gamma glutamyltransferase|ggt|urinalysisa gamma glutamyl transferase"]
+  - [5, test, CHEMISTRY PANEL, Total Bilirubin, mg/dL, 0.1, 1.2, H, 1, 0.05, 30, ~, ~, ~, true, "total bilirubin|bilirubin"]
+  - [6, test, CHEMISTRY PANEL, Albumin, g/dL, 3.5, 5.0, L, 1, 1, 6, ~, ~, ~, true, "albumin"]
+  - [7, test, CHEMISTRY PANEL, Total Protein, g/dL, 6.0, 8.3, L, 1, 3, 11, ~, ~, ~, false, "total protein|protein"]
+  - [8, test, CHEMISTRY PANEL, Creatinine, mg/dL, 0.6, 1.3, H, 2, 0.2, 15, ~, ~, ~, true, "creatinine"]
+  - [9, test, CHEMISTRY PANEL, Blood Urea Nitrogen, mg/dL, 7, 20, H, 0, 1, 150, ~, ~, ~, false, "blood urea nitrogen|urea nitrogen|bun"]
+  - [10, test, CHEMISTRY PANEL, Glucose, mg/dL, 70, 99, H, 0, 20, 600, ~, ~, ~, true, "glucose|plasma glucose|fasting glucose"]
+  - [11, test, CHEMISTRY PANEL, Sodium, mmol/L, 135, 145, L, 0, 110, 170, ~, ~, ~, true, "sodium"]
+  - [12, test, CHEMISTRY PANEL, Potassium, mmol/L, 3.5, 5.0, H, 1, 1.5, 8, ~, ~, ~, true, "potassium"]
+  - [13, test, CHEMISTRY PANEL, Chloride, mmol/L, 98, 107, L, 0, 70, 130, ~, ~, ~, false, "chloride"]
+  - [14, test, CHEMISTRY PANEL, Bicarbonate, mmol/L, 22, 29, L, 0, 5, 45, ~, ~, ~, true, "bicarbonate|carbon dioxide"]
+  - [15, test, CHEMISTRY PANEL, Calcium, mg/dL, 8.5, 10.2, L, 1, 5, 15, ~, ~, ~, true, "calcium"]
+  - [16, test, CHEMISTRY PANEL, Magnesium, mg/dL, 1.7, 2.2, L, 1, 0.5, 5, ~, ~, ~, true, "magnesium"]
+  - [17, test, CHEMISTRY PANEL, Phosphate, mg/dL, 2.5, 4.5, L, 1, 0.5, 10, ~, ~, ~, true, "phosphate|phosphorus|inorganic phosphorus"]
+  - [18, test, CHEMISTRY PANEL, Uric Acid, mg/dL, 3.5, 7.2, H, 1, 0.5, 20, ~, ~, ~, true, "uric acid|urate"]
+  - [19, test, CHEMISTRY PANEL, Lactate Dehydrogenase, U/L, 140, 280, H, 0, 50, 5000, ~, ~, ~, false, "lactate dehydrogenase|ldh"]
+  - [20, test, CHEMISTRY PANEL, Creatine Kinase, U/L, 30, 200, H, 0, 10, 10000, ~, ~, ~, true, "creatine kinase|creatine phosphokinase|ck|cpk"]
+  - [21, test, CHEMISTRY PANEL, Cholesterol, mg/dL, 125, 200, H, 0, 50, 600, ~, ~, ~, true, "cholesterol|total cholesterol"]
+  - [22, test, CHEMISTRY PANEL, Triglycerides, mg/dL, 50, 150, H, 0, 10, 2000, ~, ~, ~, true, "triglycerides|triglyceride"]
+  - [23, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Hemoglobin, g/dL, 12.0, 17.5, L, 1, 4, 22, ~, ~, ~, true, "hemoglobin|haemoglobin|hgb|hemoglobin in blood by dipstick"]
+  - [24, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Hematocrit, "%", 36, 50, L, 1, 12, 65, 23, 2.9, 3.05, false, "hematocrit|haematocrit|hct"]
+  - [25, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Erythrocytes, 10^12/L, 4.2, 5.9, L, 2, 1.5, 8, 23, 0.31, 0.35, false, "erythrocytes|erythrocyte|red blood cells|red blood cell|rbc"]
+  - [26, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Mean Corpuscular Volume, fL, 80, 100, H, 0, 50, 130, ~, ~, ~, false, "mean corpuscular volume|mean cell volume|mcv"]
+  - [27, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Leukocytes, 10^9/L, 4.0, 11.0, L, 1, 0.5, 100, ~, ~, ~, true, "leukocytes|leukocyte|white blood cells|white blood cell|wbc"]
+  - [28, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Neutrophils, 10^9/L, 1.8, 7.7, L, 1, 0.1, 50, 27, 0.45, 0.6, true, "neutrophils|neutrophil"]
+  - [29, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Lymphocytes, 10^9/L, 1.0, 4.8, L, 1, 0.1, 50, 27, 0.18, 0.28, true, "lymphocytes|lymphocyte"]
+  - [30, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Platelets, 10^9/L, 150, 400, L, 0, 5, 1500, ~, ~, ~, true, "platelets|platelet"]
+  - [31, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Monocytes, 10^9/L, 0.2, 0.8, H, 2, 0, 10, 27, 0.05, 0.07, false, "monocytes|monocyte"]
+  - [32, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Eosinophils, 10^9/L, 0, 0.5, H, 2, 0, 10, 27, 0.01, 0.03, false, "eosinophils|eosinophil"]
+  - [33, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Basophils, 10^9/L, 0, 0.1, H, 2, 0, 5, 27, 0.002, 0.008, false, "basophils|basophil"]
+  - [34, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Mean Corpuscular Hemoglobin, pg, 27, 33, L, 1, 15, 45, ~, ~, ~, false, "mean corpuscular hemoglobin|mean cell hemoglobin|mch"]
+  - [35, test, "HEMATOLOGY&DIFFERENTIAL PANEL", Mean Corpuscular Hemoglobin Concentration, g/dL, 32, 36, L, 1, 25, 40, ~, ~, ~, false, "mean corpuscular hemoglobin concentration|mean cell hemoglobin concentration|mchc"]
+  - [36, test, HEMOGLOBIN A1C, Hemoglobin A1C, "%", 4.0, 5.6, H, 1, 3, 18, ~, ~, ~, false, "hemoglobin a1c|haemoglobin a1c|hba1c|glycated hemoglobin"]
+  - [37, test, URINALYSIS, Urine Specific Gravity, ~, 1.005, 1.03, H, 3, 1, 1.05, ~, ~, ~, false, "specific gravity in urine|urine specific gravity|specific gravity"]
+  - [38, test, URINALYSIS, Urine pH, ~, 4.5, 8, H, 1, 4, 9, ~, ~, ~, false, "ph concentration in urine|ph in urine|urine ph"]
+  - [39, test, COAGULATION, Prothrombin Time, s, 11, 13.5, H, 1, 8, 120, ~, ~, ~, false, "prothrombin time|pt"]
+  - [40, test, COAGULATION, International Normalized Ratio, ~, 0.8, 1.1, H, 2, 0.5, 15, ~, ~, ~, true, "international normalized ratio|inr"]
+  - [41, test, COAGULATION, Activated Partial Thromboplastin Time, s, 25, 35, H, 0, 15, 200, ~, ~, ~, true, "activated partial thromboplastin time|partial thromboplastin time|aptt|ptt"]
+  - [101, yes_no, ~, HIV test, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "hiv|hiv antibody|human immunodeficiency virus"]
+  - [102, yes_no, ~, Hepatitis B surface antigen, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "hepatitis b surface antigen|hbsag"]
+  - [103, yes_no, ~, Hepatitis C antibody, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "hepatitis c antibody|hcv antibody"]
+  - [104, yes_no, ~, Syphilis test, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "syphilis"]
+  - [105, yes_no, ~, Cell morphology, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "cell morphology"]
+  - [106, yes_no, ~, Blood in urine, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "blood|blood in urine"]
+  - [107, yes_no, ~, Pregnancy test, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "pregnancy test|serum pregnancy test|urine pregnancy test"]
+  - [201, panel, CHEMISTRY PANEL, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "chemistry|clinical chemistry|serum chemistry|blood chemistry"]
+  - [202, panel, "HEMATOLOGY&DIFFERENTIAL PANEL", ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "hematology|haematology|complete blood count|cbc"]
+  - [203, panel, URINALYSIS, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "urinalysis|uninalysis"]
+  - [204, panel, COAGULATION, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, "coagulation"]

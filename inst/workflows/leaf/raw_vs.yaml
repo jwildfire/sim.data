@@ -51,7 +51,7 @@ steps:
           SELECT
             ev.study_id AS project,
             ev.subjid,
-            ev.visnam AS foldername,
+            ev.visit_name AS foldername,
             ev.event_dt AS vs_dt,
             u(ev.event_id, 'vs_done') >= 0.05 AS done,
             CASE WHEN u(ev.event_id, 'vs_done') >= 0.05 THEN 'Y' ELSE 'N' END AS vsperf_std,

@@ -1,0 +1,29 @@
+meta:
+  Type: reference
+  ID: visit_labs
+  Description: >-
+    Which lab tests, by their name in lab_tests, are drawn at which visit. Empty,
+    as here, every visit that lists the LB form in visit_forms draws every
+    test of lab_tests; with any row in it, a visit draws the tests listed for
+    it and no others, and a visit with none listed has no lab form.
+table:
+  name: visit_labs
+  replace: true
+  group: protocol
+  columns:
+    - {name: lab_visit, type: VARCHAR}
+    - {name: lab_name, type: VARCHAR}
+rows: []
+checks:
+  - >-
+    SELECT 'visit_labs names the lab test ' || coalesce(l.lab_name, '(none)')
+           || ', which lab_tests does not have.' AS problem
+    FROM visit_labs l WHERE NOT EXISTS (SELECT 1 FROM lab_tests t WHERE t.lab_name = l.lab_name) ORDER BY 1
+  - >-
+    SELECT 'visit_labs lists lab tests at the visit ' || coalesce(l.lab_visit, '(none)')
+           || ', which has no LB form in visit_forms.' AS problem
+    FROM visit_labs l
+    WHERE NOT EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = l.lab_visit AND f.form = 'LB') ORDER BY 1
+  - >-
+    SELECT 'visit_labs lists the lab test ' || l.lab_name || ' more than once at the visit ' || l.lab_visit || '.' AS problem
+    FROM visit_labs l GROUP BY l.lab_visit, l.lab_name HAVING count(*) > 1 ORDER BY 1

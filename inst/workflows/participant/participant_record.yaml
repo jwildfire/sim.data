@@ -73,9 +73,9 @@ steps:
       as: treatment_end
       where: >-
         ev.first_dose_dt IS NOT NULL
-        AND ev.first_dose_dt
-            + (SELECT p.visit_gaps FROM visit_plan p WHERE p.visnam = 'End of Treatment')
-              * CAST(ev.visit_gap_days AS INTEGER) > ev.end_dt
+        AND coalesce(ev.first_dose_dt
+                     + (SELECT max(plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days))
+                        FROM visit_plan p WHERE p.ends_treatment) > ev.end_dt, true)
       with:
         event_dt: ev.end_dt
         entry_lag: >-

@@ -1,0 +1,13 @@
+{
+  "format": "study.builder/protocol/1",
+  "visits": [
+    {
+      "id": "v1",
+      "day": 1
+    },
+    {
+      "id": "v2",
+      "day": 29
+    }
+  ]
+}

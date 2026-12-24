@@ -2,14 +2,19 @@ meta:
   Type: event
   ID: visit_schedule
   Description: >-
-    The visits of one screened participant, from visit_plan: the Screening
-    visit on the screening date for everyone screened, then, for a dosed
-    participant only, VISIT 1 on the day of first dose and later visits a
-    whole number of visit_gap_days after first dose, each moved up to 3 days
-    (at most a tenth of the gap) either way. Only visits planned by the
+    The visits of one screened participant, from visit_plan. The first visit,
+    planned before first dose, is on the screening date for everyone
+    screened; so is any other visit planned before day 1, on its planned day
+    moved within its window, counted back from the first dose (for a
+    participant never dosed, from the day it was planned), and never before
+    the screening date. Visits from first dose on are for a dosed
+    participant only: the one planned for the first dose on that day, later
+    ones on their planned day moved within the visit's window. A visit planned
+    by visit gaps has a window of up to 3 days (at most a tenth of the gap)
+    either way unless the plan gives one. Only visits planned by the
     participant's last day (and by the study end) take place, and none is
     dated later than that day. A participant who leaves early, other than by
-    death, before the End of Treatment visit has it on the last day instead.
+    death, has the visit marked if_left_early on the last day instead.
   Reads: [ev, visit_plan]
   Appends: []
   Calls: [visit]
@@ -20,22 +25,31 @@ steps:
       workflow: visit
       as: visit
       from: visit_plan v
-      key: v.visit_n
+      key: visit_key(v.visit_day, v.visit_n, v.visit_name)
       where: >-
-        ev.visit_gaps IS NULL
+        coalesce(plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days), -1) < 0
         OR (ev.first_dose_dt IS NOT NULL
-            AND (ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)
+            AND (ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days)
                    <= least(ev.end_dt, ev.study_end_dt)
-                 OR (ev.visnam = 'End of Treatment' AND ev.end_reason = 'dropout')))
+                 OR (ev.if_left_early AND ev.end_reason = 'dropout')))
       with:
         event_dt: >-
-          CASE WHEN ev.visit_gaps IS NULL THEN ev.screen_dt
-               WHEN ev.visit_gaps = 0 THEN ev.first_dose_dt
-               WHEN ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)
+          CASE WHEN coalesce(plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days), -1) < 0
+               THEN CASE WHEN ev.visit_n = (SELECT min(p.visit_n) FROM visit_plan p) THEN ev.screen_dt
+                         ELSE greatest(ev.screen_dt,
+                                least(coalesce(ev.first_dose_dt, ev.screen_dt + ev.enroll_lag + ev.dose_lag) - 1,
+                                      coalesce(ev.first_dose_dt, ev.screen_dt + ev.enroll_lag + ev.dose_lag) + ev.visit_day
+                                        + u_int(ev.event_id, 'visit_window',
+                                                -coalesce(ev.visit_before, 0), coalesce(ev.visit_after, 0)))) END
+               WHEN plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) = 0 THEN ev.first_dose_dt
+               WHEN ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days)
                     > least(ev.end_dt, ev.study_end_dt) THEN ev.end_dt
                ELSE least(ev.end_dt, ev.study_end_dt,
-                          ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER)
-                            + u_int(ev.event_id, 'visit_window',
-                                    -CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER),
-                                    CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER)))
+                          ev.first_dose_dt
+                            + greatest(0, plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days)
+                                + u_int(ev.event_id, 'visit_window',
+                                    -coalesce(ev.visit_before, CASE WHEN ev.visit_day IS NOT NULL THEN 0
+                                                ELSE CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER) END),
+                                    coalesce(ev.visit_after, CASE WHEN ev.visit_day IS NOT NULL THEN 0
+                                                ELSE CAST(least(3, floor(ev.visit_gap_days / 10)) AS INTEGER) END))))
           END

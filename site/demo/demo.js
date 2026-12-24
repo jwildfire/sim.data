@@ -146,24 +146,38 @@ async function fetchJson(rel) {
 
 // ---- reading the controls ---------------------------------------------------
 
-// Reads one number box. An empty or unreadable box takes the default; a
-// fraction in a whole-number box is rounded; a value out of range is kept
-// within it. Every change is listed in fixed, so the status line can say so.
-function readNumber(input, label, { min, max, integer, fallback }, fixed) {
+// The limits of a control: the page's own, never wider than the parameter's
+// declared min and max (site/data/engine.json).
+function limitsOf(c) {
+  const d = state.engine.params[c.param] || {};
+  return { min: Math.max(c.min, d.min ?? c.min), max: Math.min(c.max, d.max ?? c.max) };
+}
+
+// Reads one number box. An empty box takes the default, and used says so. A
+// value the study cannot take is not moved to one it can: it is listed in
+// problems, worded as the engines word it, and the study is not run.
+function readNumber(input, label, { min, max, integer, fallback }, used, problems) {
   const raw = String(input.value).trim();
-  let v = raw === "" ? NaN : Number(raw);
-  if (!Number.isFinite(v)) {
+  let problem = null;
+  let v = Number(raw);
+  if (input.validity.badInput || Number.isNaN(v)) {
+    problem = "must be a number.";
+  } else if (raw === "") {
     v = fallback;
-    fixed.push(label + " was empty or not a number, so the default " + v + " was used");
+    input.value = String(v);
+    used.push(label + " was empty, so the default " + v + " was used");
+  } else if (v < min || v > max) {
+    problem = "must be from " + min + " to " + max + ".";
+  } else if (integer && !Number.isInteger(v)) {
+    problem = "must be a whole number.";
   }
-  if (integer && Math.round(v) !== v) {
-    v = Math.round(v);
-    fixed.push(label + " rounded to " + v);
+  if (problem) {
+    input.setAttribute("aria-invalid", "true");
+    problems.push({ input, text: label + " " + problem });
+  } else {
+    input.removeAttribute("aria-invalid");
   }
-  const clamped = Math.min(max, Math.max(min, v));
-  if (clamped !== v) fixed.push(label + " set to " + clamped);
-  input.value = String(clamped);
-  return clamped;
+  return v;
 }
 
 function labelOf(id) {
@@ -172,14 +186,15 @@ function labelOf(id) {
 
 function readSettings() {
   const params = {};
-  const fixed = [];
+  const used = [];
+  const problems = [];
   for (const c of CONTROLS) {
     const d = state.engine.params[c.param];
     if (!d) continue;
-    params[c.param] = readNumber($(c.id), labelOf(c.id), { ...c, fallback: Number(d.default) }, fixed);
+    params[c.param] = readNumber($(c.id), labelOf(c.id), { ...c, ...limitsOf(c), fallback: Number(d.default) }, used, problems);
   }
-  const seed = readNumber($("seed"), labelOf("seed"), { min: 0, max: SEED_MAX, integer: true, fallback: 1 }, fixed);
-  return { params, seed, fixed };
+  const seed = readNumber($("seed"), labelOf("seed"), { min: 0, max: SEED_MAX, integer: true, fallback: 1 }, used, problems);
+  return { params, seed, used, problems };
 }
 
 function setDefaults() {
@@ -190,6 +205,9 @@ function setDefaults() {
       field.hidden = true;
       continue;
     }
+    const { min, max } = limitsOf(c);
+    $(c.id).min = String(min);
+    $(c.id).max = String(max);
     $(c.id).value = String(d.default);
   }
 }
@@ -324,7 +342,13 @@ function setRunning(on) {
 
 async function liveRun() {
   if (state.running) return;
-  const { params, seed, fixed } = readSettings();
+  const { params, seed, used, problems } = readSettings();
+  if (problems.length) {
+    showNotice(problems.map((p) => p.text), true);
+    setStatus("Not run: change the " + (problems.length > 1 ? "settings" : "setting") + " named below and press Run again.");
+    problems[0].input.focus();
+    return;
+  }
   setRunning(true);
   const token = ++state.token;
   hideNotice();
@@ -380,7 +404,7 @@ async function liveRun() {
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     setStatus(
       "Done in " + secs + " s: " + fmt(state.eventLog.length) + " events, " + fmt(run.rows) +
-        " rows (seed " + seed + ")." + (fixed.length ? " Changed before the run: " + fixed.join("; ") + "." : "")
+        " rows (seed " + seed + ")." + (used.length ? " " + used.join("; ") + "." : "")
     );
     ok = true;
   } catch (e) {

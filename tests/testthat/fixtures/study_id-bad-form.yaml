@@ -1,0 +1,10 @@
+# Fails: the id is not lower-case letters, digits and hyphens.
+id: Demo_301
+format: study.portfolio/study/1
+origin: simulated
+seed: 1
+study:
+  title: Broken on purpose
+build:
+  snapshots: [2024-06-30]
+  treatment_codes: held

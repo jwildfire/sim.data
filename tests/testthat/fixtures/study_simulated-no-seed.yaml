@@ -1,0 +1,9 @@
+# Fails: a simulated study with no seed.
+id: simulated-no-seed
+origin: simulated
+format: study.portfolio/study/1
+study:
+  title: Broken on purpose
+build:
+  snapshots: [2024-06-30, 2024-12-31]
+  treatment_codes: held

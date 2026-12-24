@@ -112,6 +112,8 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
         }
       }
       ref$id <- id
+      ref$description <- meta$Description
+      ref$checks <- vapply(wf$checks, function(x) if (is.character(x)) trimws(x)[[1]] else "", character(1))
       reference[[id]] <- ref
       next
     }
@@ -144,6 +146,21 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   for (id in names(workflows)) {
     problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, tables))
   }
+  # SQL that runs before the workflows: the checks of reference tables and
+  # the `work_out` of parameters.
+  bad_select <- function(sql) {
+    c(
+      if (!grepl("^\\s*(select|with)\\b", sql, ignore.case = TRUE)) "something other than SELECT",
+      if (length(sql_split(sql)) > 1L) "more than one statement",
+      sql_forbidden(sql), setdiff(sql_tables(sql), c(ref_names, "params"))
+    )
+  }
+  for (id in names(reference)) {
+    for (sql in reference[[id]]$checks) {
+      bad <- bad_select(sql)
+      if (length(bad)) problems <- c(problems, sprintf("%s: a check uses %s", id, paste(bad, collapse = ", ")))
+    }
+  }
   dup <- names(which(table(c(names(tables), ref_names)) > 1))
   if (length(dup)) {
     problems <- c(problems, sprintf("table '%s' is declared more than once", dup))
@@ -152,7 +169,25 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   if (sum(lv == "study") != 1L) {
     problems <- c(problems, sprintf("expected exactly one workflow of Type study, found %d", sum(lv == "study")))
   } else {
-    problems <- c(problems, check_params(workflows[[names(lv)[lv == "study"]]]$meta$Params))
+    study_meta <- workflows[[names(lv)[lv == "study"]]]$meta
+    problems <- c(problems, check_params(study_meta$Params), check_param_sums(study_meta$ParamSums, study_meta$Params))
+    declared <- study_meta$Params
+    for (nm in names(declared)) {
+      rule <- if (is.list(declared[[nm]])) declared[[nm]]$work_out
+      if (is.null(rule)) next
+      other <- names(rule$when)
+      if (length(other) != 1L || !is.character(rule$sql) || !isTRUE(rule$when[[1]] %in% declared[[other]]$values)) {
+        problems <- c(problems, sprintf(
+          "study: the work_out of parameter %s needs sql, and when: the one value of another parameter that turns it on", nm
+        ))
+        next
+      }
+      bad <- c(if (!isTRUE(declared[[nm]]$type %in% c("integer", "number"))) "a type other than integer or number",
+               bad_select(rule$sql))
+      if (length(bad)) {
+        problems <- c(problems, sprintf("study: the work_out of parameter %s uses %s", nm, paste(bad, collapse = ", ")))
+      }
+    }
   }
 
   warn_step_names(renamed)
@@ -185,6 +220,27 @@ print.sim_data_workflows <- function(x, ...) {
 workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot")
 
 param_types <- c("integer", "number", "date", "string")
+param_keys <- c("group", "type", "default", "min", "max", "values", "at_most", "work_out", "description")
+# The parts of a study file that a setting can be in (see ds_config()): what
+# the protocol says, how the trial is assumed to go, and problems planted on
+# purpose.
+setting_groups <- c("protocol", "conduct", "findings")
+param_group <- function(d) d$group %||% "conduct"
+table_group <- function(ref) ref$group %||% "protocol"
+bad_group <- function(group, what) {
+  if (is.null(group) || isTRUE(group %in% setting_groups)) return(character())
+  sprintf("%s has the group '%s' (use one of %s)", what, paste(group, collapse = " "), paste(setting_groups, collapse = ", "))
+}
+column_keys <- c("name", "type", "gsm", "internal", "description")
+reference_column_keys <- c("name", "type", "optional", "number_rows", "description")
+
+# A key a map does not take. Mostly this is the end of a description: YAML
+# cuts text without quotes at a comma inside { }.
+unknown_keys <- function(x, known, what) {
+  extra <- setdiff(names(x), known)
+  if (!is.list(x) || !length(extra)) return(character())
+  sprintf("%s has an unknown key '%s' (put a description that has a comma in quotes)", what, extra)
+}
 
 check_params <- function(p) {
   problems <- character()
@@ -197,6 +253,8 @@ check_params <- function(p) {
   for (nm in names(p)) {
     d <- p[[nm]]
     if (!is_ident(nm)) problems <- c(problems, sprintf("study: parameter name '%s' is not lower case", nm))
+    problems <- c(problems, unknown_keys(d, param_keys, paste0("study: parameter ", nm)))
+    if (is.list(d)) problems <- c(problems, bad_group(d$group, paste0("study: parameter ", nm)))
     if (!is.list(d) || is.null(d$default)) {
       problems <- c(problems, sprintf("study: parameter %s needs a default", nm))
       next
@@ -204,12 +262,69 @@ check_params <- function(p) {
     if (!(d$type %||% "string") %in% param_types) {
       problems <- c(problems, sprintf("study: parameter %s has type '%s' (use one of %s)", nm,
                                       d$type, paste(param_types, collapse = ", ")))
+      next
+    }
+    problems <- c(problems, check_limits(nm, d))
+    if (!is.null(d$values) && !(identical(d$type %||% "string", "string") && isTRUE(d$default %in% d$values))) {
+      problems <- c(problems, sprintf("study: parameter %s lists values, so it must be a string with its default among them", nm))
+    }
+    if (!is.null(d$at_most) && !(isTRUE(d$at_most %in% names(p)) && d$type %in% c("integer", "number") &&
+                                 identical(p[[d$at_most]]$type, d$type) && isTRUE(d$default <= p[[d$at_most]]$default))) {
+      problems <- c(problems, sprintf(
+        "study: the at_most of parameter %s must be another number parameter of its type, with a default no smaller", nm
+      ))
     }
   }
   if (any(names(p) %in% c(event_cols, "event_dt", "no_params"))) {
     problems <- c(problems, "study: parameters may not be named event_id, parent_id, event_type, rep or event_dt")
   }
   problems
+}
+
+# The optional min and max of a parameter: of its own type, in order, with
+# the default between them.
+check_limits <- function(nm, d) {
+  limits <- d[intersect(c("min", "max"), names(d))]
+  if (!length(limits)) {
+    return(character())
+  }
+  type <- d$type %||% "string"
+  if (type == "string") {
+    return(sprintf("study: parameter %s is a string, so it takes no min or max", nm))
+  }
+  ok <- vapply(limits, function(x) {
+    !is.null(tryCatch(resolve_params(list(), list(limit = list(type = type, default = x))), error = function(e) NULL))
+  }, logical(1))
+  if (!all(ok)) {
+    return(sprintf("study: parameter %s has a min or max that is not of type %s", nm, type))
+  }
+  declared <- list(d)
+  names(declared) <- nm
+  bad <- tryCatch({
+    resolve_params(list(), declared)
+    NULL
+  }, error = function(e) conditionMessage(e))
+  if (!is.null(bad)) sprintf("study: the default of a parameter is not allowed: %s", bad) else character()
+}
+
+# meta$ParamSums: groups of number parameters whose sum has a max.
+check_param_sums <- function(sums, p) {
+  if (is.null(sums)) {
+    return(character())
+  }
+  number <- names(p)[vapply(p, function(d) is.list(d) && identical(d$type, "number"), logical(1))]
+  ok <- is.list(sums) && all(vapply(sums, function(s) {
+    nms <- if (is.list(s)) as.character(unlist(s$params)) else character()
+    length(nms) > 1L && all(nms %in% number) && is.numeric(s$max) && length(s$max) == 1L
+  }, logical(1)))
+  if (!ok) {
+    return("study: each entry of meta$ParamSums needs params (two or more declared number parameters) and a max")
+  }
+  bad <- tryCatch({
+    resolve_params(list(), p, sums)
+    NULL
+  }, error = function(e) conditionMessage(e))
+  if (!is.null(bad) && grepl("add up", bad)) paste("study: the defaults are not allowed:", bad) else character()
 }
 
 column_types <- c("VARCHAR", "INTEGER", "DOUBLE", "DATE", "TIMESTAMP", "BOOLEAN")
@@ -231,11 +346,16 @@ check_table <- function(tb, id, reference) {
   if (anyDuplicated(nm)) {
     problems <- c(problems, sprintf("%s: duplicate column names", id))
   }
+  for (i in seq_along(cols)) {
+    problems <- c(problems, unknown_keys(cols[[i]], if (reference) reference_column_keys else column_keys,
+                                         sprintf("%s: column %s", id, nm[[i]])))
+  }
   bad <- !ty %in% column_types
   if (any(bad)) {
     problems <- c(problems, sprintf("%s: column %s has type '%s' (use one of %s)", id, nm[bad],
                                     ty[bad], paste(column_types, collapse = ", ")))
   }
+  problems <- c(problems, bad_group(tb$group, sprintf("%s: table %s", id, tb$name)))
   if (!reference && any(nm %in% c("event_id", "entered_dt"))) {
     problems <- c(problems, sprintf("%s: event_id and entered_dt are added by the engine", id))
   }
@@ -488,20 +608,47 @@ root_id <- function(workflows) {
 #' List the study parameters
 #'
 #' The parameters of a run are declared in the root (study) workflow under
-#' `meta$Params`, each with a default, a type and a description.
+#' `meta$Params`, each with a default, a type, a description and, where it has
+#' them, its smallest and largest allowed values. [ds_run()] refuses a value
+#' outside them. `meta$ParamSums` limits sums of parameters: `death_rate` plus
+#' `dropout_rate` is at most 1.
+#'
+#' Every parameter, and every reference table you can fill, belongs to one
+#' part of a study file (`group`; see [ds_config()]): `protocol`, what the
+#' protocol says; `conduct`, how the trial is assumed to go; `findings`,
+#' problems planted on purpose.
 #'
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
-#' @return A data frame with columns `name`, `type`, `default` and
-#'   `description`.
+#' @param tables `TRUE` lists the reference tables you can fill instead (see
+#'   [ds_reference()]).
+#' @return A data frame with columns `name`, `group`, `type`, `default`, `min`,
+#'   `max` (as text, `NA` for no limit), `values` (those allowed, for a text
+#'   that takes only some) and `description`; with `tables`, the columns
+#'   `name`, `group`, `columns` and `description`.
 #' @export
 #' @examples
 #' ds_params()
-ds_params <- function(workflows = ds_workflows()) {
+#' ds_params(tables = TRUE)[, c("name", "group", "columns")]
+ds_params <- function(workflows = ds_workflows(), tables = FALSE) {
+  if (isTRUE(tables)) {
+    open <- unname(Filter(function(r) isTRUE(r$replace), workflows$reference))
+    return(data.frame(
+      name = vapply(open, `[[`, "", "id"),
+      group = vapply(open, table_group, ""),
+      columns = vapply(open, function(r) paste(vapply(r$columns, `[[`, "", "name"), collapse = ", "), ""),
+      description = vapply(open, function(r) r$description %||% "", ""),
+      stringsAsFactors = FALSE
+    ))
+  }
   p <- workflows$workflows[[root_id(workflows)]]$meta$Params %||% list()
   data.frame(
     name = names(p),
+    group = vapply(p, param_group, character(1), USE.NAMES = FALSE),
     type = vapply(p, function(x) x$type %||% "string", character(1), USE.NAMES = FALSE),
     default = vapply(p, function(x) as.character(x$default %||% NA), character(1), USE.NAMES = FALSE),
+    min = vapply(p, function(x) limit_text(x$min %||% NA_character_), character(1), USE.NAMES = FALSE),
+    max = vapply(p, function(x) limit_text(x$max %||% NA_character_), character(1), USE.NAMES = FALSE),
+    values = vapply(p, function(x) if (length(x$values)) paste(x$values, collapse = ", ") else NA_character_, "", USE.NAMES = FALSE),
     description = vapply(p, function(x) x$description %||% "", character(1), USE.NAMES = FALSE),
     stringsAsFactors = FALSE
   )

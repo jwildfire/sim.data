@@ -43,10 +43,13 @@ steps:
         subjid: "'S' || printf('%04d', ev.rep)"
         event_dt: >-
           ev.site_active_dt + u_int(ev.event_id, 'screen_day', 0,
-            greatest(0, CAST(ev.enroll_end_dt - 35 - ev.site_active_dt AS INTEGER)))
+            greatest(0, CAST(ev.enroll_end_dt - coalesce(ev.screen_max, 35) - ev.site_active_dt AS INTEGER)))
         enrolled: "u(ev.event_id, 'screen_fail') >= ev.screen_fail_rate"
-        enroll_lag: "u_int(ev.event_id, 'enroll_lag', 1, 28)"
-        dose_lag: "u_int(ev.event_id, 'dose_lag', 0, 7)"
+        # A plan by study day with visits before day 1 fixes the days from
+        # screening to first dose (screen_min to screen_max), and the
+        # participant is enrolled on the day of first dose.
+        enroll_lag: "u_int(ev.event_id, 'enroll_lag', coalesce(ev.screen_min, 1), coalesce(ev.screen_max, 28))"
+        dose_lag: "CASE WHEN ev.screen_max IS NULL THEN u_int(ev.event_id, 'dose_lag', 0, 7) ELSE 0 END"
         nonstarter: >-
           u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
           AND u(ev.event_id, 'nonstarter') < 1.0 / 3
@@ -54,12 +57,13 @@ steps:
           CASE WHEN u(ev.event_id, 'fate') < ev.death_rate THEN 'death'
                WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate THEN 'dropout'
                ELSE 'completed' END
+        # 0 in a plan that ends on the day of first dose, which leaves no day to draw.
         end_day: >-
           CASE WHEN u(ev.event_id, 'fate') >= ev.death_rate AND u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
                     AND u(ev.event_id, 'nonstarter') < 1.0 / 3
-               THEN u_int(ev.event_id, 'end_day', 1, least(28, ev.visit_gap_days * 7))
+               THEN coalesce(u_int(ev.event_id, 'end_day', 1, least(28, ev.course_days)), 0)
                WHEN u(ev.event_id, 'fate') < ev.death_rate + ev.dropout_rate
-               THEN u_int(ev.event_id, 'end_day', 1, ev.visit_gap_days * 7)
-               ELSE ev.visit_gap_days * 7 END
+               THEN coalesce(u_int(ev.event_id, 'end_day', 1, ev.course_days), 0)
+               ELSE ev.course_days END
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)

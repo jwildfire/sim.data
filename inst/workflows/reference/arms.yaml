@@ -1,0 +1,32 @@
+meta:
+  Type: reference
+  ID: arms
+  Description: >-
+    The treatment arms and their randomization weights: an arm's chance is
+    its weight over the sum of the weights, so weights 2, 1 and 1 randomize
+    two in four participants to the first arm.
+table:
+  name: arms
+  replace: true
+  group: protocol
+  columns:
+    - {name: arm_n, type: INTEGER, number_rows: true}
+    - {name: arm_name, type: VARCHAR}
+    - {name: arm_weight, type: DOUBLE}
+rows:
+  - [1, Arm A, 1]
+  - [2, Arm B, 1]
+checks:
+  - >-
+    SELECT 'A study needs at least one arm.' AS problem FROM arms a HAVING count(*) = 0
+  - >-
+    SELECT 'arms needs a number of its own (arm_n) for every arm.' AS problem
+    FROM arms a HAVING count(*) > count(DISTINCT a.arm_n)
+  - >-
+    SELECT 'Every arm needs a name.' AS problem FROM arms a WHERE trim(coalesce(a.arm_name, '')) = ''
+  - >-
+    SELECT 'There is more than one arm called ' || a.arm_name || '.' AS problem
+    FROM arms a GROUP BY a.arm_name HAVING count(*) > 1 ORDER BY 1
+  - >-
+    SELECT 'The arm ' || a.arm_name || ' needs a weight above 0 and no more than 1,000,000.' AS problem
+    FROM arms a WHERE NOT coalesce(a.arm_weight > 0 AND a.arm_weight <= 1000000, false) ORDER BY 1

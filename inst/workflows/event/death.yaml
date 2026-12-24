@@ -51,8 +51,8 @@ steps:
                 WHERE d.event_id = ev.parent_id AND d.deathcls = 'Adverse Event')
       with:
         form: "'AE'"
-        visnam: >-
-          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename
+        visit_name: >-
+          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visit_name = v.instancename
            WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid
              AND CAST(v.visit_dt AS DATE) <= greatest(coalesce(ev.first_dose_dt, ev.enroll_dt),
                                         ev.end_dt - u_int(ev.parent_id || '/ae:fatal', 'onset_back', 0, 14))

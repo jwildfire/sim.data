@@ -10,16 +10,21 @@ ds_run(
   workflows = ds_workflows(),
   con = NULL,
   max_depth = 12,
-  verbose = FALSE
+  verbose = FALSE,
+  reference = list(),
+  protocol = NULL,
+  config = NULL
 )
 }
 \arguments{
 \item{params}{Named list of study parameters; see \code{\link[=ds_params]{ds_params()}} for the
-names and defaults. Parameters not given take their defaults.}
+names, defaults and limits. Parameters not given take their defaults; a
+value outside its limits is an error.}
 
-\item{seed}{The seed: one number or one string. Every random draw is a
+\item{seed}{The seed: one number or one string. Left out, it is the one in
+\code{config}, or 1 without a study file. Every random draw is a
 pure function of the seed, an event id and a draw name, so the same seed
-gives the same rows.}
+gives the same rows. A string is at most 10,000 characters long.}
 
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}.}
 
@@ -31,11 +36,30 @@ depth 1). A workflow that keeps calling itself stops with an error at
 this depth.}
 
 \item{verbose}{Show the log messages of 'workr'.}
+
+\item{reference}{Named list of data frames: rows for the reference tables
+named, in place of the ones shipped. See \code{\link[=ds_reference]{ds_reference()}}.}
+
+\item{protocol}{Optional protocol for the study to follow: a path to a file
+of the format \code{study.builder/protocol/1}, or what \code{\link[=ds_protocol]{ds_protocol()}} returns.
+It sets the visits, arms, labs and study record, and a study length that
+reaches the last visit. Without \code{n_participants} the study screens
+\code{n_planned / (1 - screen_fail_rate)} participants, rounded up, which enrolls
+about the number planned: a few more or fewer, by chance. When the protocol
+plans no number, 100 are screened.}
+
+\item{config}{Optional study file: a path to a study.yaml, or what
+\code{\link[=ds_config]{ds_config()}} returns. It holds a whole study: its id, seed, protocol and
+settings.}
 }
 \value{
 A \code{sim_data_run} object: an environment holding the connection
 (\code{con}), the seed, the resolved parameters, the workflows, the step
-trace and the elapsed seconds.
+trace, the elapsed seconds and, with a protocol, \code{notes}: what the
+protocol asks for that is not simulated, the protocol file's own notes, how
+many are screened when you did not say, and the errors planted on purpose (the findings of \code{\link[=ds_params]{ds_params()}}),
+with their values. What the notes say of the protocol is about it as it was
+read, before anything in \code{params} or \code{reference} replaced it.
 }
 \description{
 Opens an in-memory DuckDB database, loads the random-draw macros with the
@@ -44,6 +68,23 @@ event (one row carrying the run parameters) and runs the study workflow
 with 'workr'. Everything a run makes stays in its database until
 \code{\link[=ds_close]{ds_close()}}.
 }
+\section{What wins}{
+
+From the last to the first:
+\enumerate{
+\item \code{params}, \code{reference} and \code{seed}, given here;
+\item the settings and tables of the study file;
+\item the protocol;
+\item the defaults.
+}
+
+A \code{protocol} given here stands in for the study file's whole protocol part:
+the protocol file it names, and every setting and table under \code{protocol}. The
+file's id, seed, \code{conduct} and \code{findings} stay. A note of the run says so, and
+another says when the file still sets how many are screened or how long the
+study runs.
+}
+
 \examples{
 r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
 r

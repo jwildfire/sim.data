@@ -1,3 +1,133 @@
+# sim.data 0.5.0
+
+A study can now follow a protocol, or your own arms, visits and labs, and a whole
+study fits in one file. All data is still simulated. A study that sets none of
+this has the same rows as in 0.4.0.
+
+## Breaking changes
+
+Settings:
+
+- `ds_run()` refuses a parameter outside its range
+  ([#8](https://github.com/jwildfire/sim.data/issues/8)). Most of these ran
+  before, and gave a broken study or were moved to the nearest limit unasked.
+- `enroll_months` above `months` is refused when you give `enroll_months`, also
+  when `months` is left at its default of 12. Before, it counted as `months`. The
+  default of 6 still gives way to a shorter study.
+- A text seed is at most 10,000 characters long.
+
+Your own workflows, and code that reads the reference tables:
+
+- The reference tables name a visit `visit_name`, a lab test `lab_name`, its
+  battery `lab_panel` and a sample `pk_name` (before: `visnam`, `lbtstnam`,
+  `battrnam` and `pktpt`), and so do the events that carry them. The raw tables
+  keep gsm's names.
+- `ds_workflows()` refuses a parameter or a column with a key it does not know.
+  Most often that is the end of a description cut at a comma: put it in quotes.
+- Some workflows run on their own with `ds_run_workflow()` need new event
+  columns: `site` needs `screen_max`, `screen_min` and `course_days`;
+  `participant_record`, `enrollment` and `raw_randomization` need `arm`; `visit`
+  needs `ends_treatment`.
+
+## Settings, arms and protocols
+
+README's "Settings, arms and protocols" shows how.
+
+- `ds_run(protocol = )` and `ds_protocol()` read a protocol file of the format
+  `study.builder/protocol/1` (JSON or YAML): its visits with study days and
+  windows, arms with their weights, vital signs and lab tests by visit, and facts
+  for the study record. A CDISC USDM file is refused: study.builder reads it and
+  saves it as a protocol file.
+- `run$notes` says what the protocol asks for that is not simulated, names any
+  field sim.data does not know, and gives the protocol file's own notes, marked as
+  the file's own words.
+- A protocol study that is not told `n_participants` screens
+  `n_planned / (1 - screen_fail_rate)` participants, rounded up. That enrolls about
+  the number planned: a few more or fewer, by chance. When none is planned, or the
+  number is not a whole number above 0, it screens 100. `run$notes` says so.
+- The small errors sim.data plants on purpose stay on in a protocol study.
+  `run$notes` lists them with their values.
+- `ds_run(reference = )` takes your own rows for the reference tables `arms`,
+  `visit_plan`, `visit_forms`, `visit_labs`, `lab_tests` and `pk_samples`;
+  `ds_reference()` returns the shipped ones. Rows that cannot be used stop the
+  run with one sentence.
+- New reference tables: `arms` (names and weights), `visit_labs` (the lab tests of
+  each visit, by name) and `lab_catalog` (units and usual ranges for the tests a
+  protocol may name).
+- `visit_plan` takes a study day and a window for each visit, or visit gaps as
+  before, and marks the visit that ends treatment. By study day, a visit's draws
+  follow its name. A visit put in or moved between the first and the last leaves
+  the other visits' rows alone; a new first or last visit changes the time on
+  study, and so other rows.
+- New parameters `phase`, `therapeutic_area`, `indication`, `study_title` and
+  `product`, for the study record only, and `n_planned`, which also sets the size
+  of a protocol study as above.
+- New parameter `study_end`. `last_visit` runs a study until the last participant
+  enrolled has had the last planned visit; `months`, the default, runs it for
+  `months`. With a protocol the default is `last_visit`, unless you give `months`.
+- `ds_params()` says which part of a study each setting belongs to (`group`):
+  `protocol`, `conduct` or `findings`. `ds_params(tables = TRUE)` lists the
+  reference tables you can fill, with theirs. `site/data/engine.json` holds both.
+- The browser engine takes the same: `runStudy(db, engine, { params, reference,
+  protocol, seed })`, with the reader in `site/engine/protocol.mjs`.
+
+## One file for a study: study.yaml
+
+- `ds_run(config = "study.yaml")` runs a study written in one YAML or JSON file of
+  the format `study.portfolio/study/1`: its id, its seed, and the settings in
+  three parts, `protocol`, `conduct` and `findings`. The file may name a protocol
+  file beside it.
+- What wins, from first to last: `params`, `reference` and `seed` in the call; the
+  settings and tables of the study file; the protocol; the defaults. A `protocol`
+  in the call stands in for the file's whole protocol part. `run$notes` says so,
+  and says when the file still sets how many are screened or how long the study
+  runs.
+- `ds_config()` reads such a file and shows its settings. A setting in the wrong
+  part, an unknown name or a wrong value stops with one sentence. A study of
+  public data is refused.
+- `ds_write_config()` writes a run, or a study read from a file, with every
+  setting and table in full. Running the file gives the same rows. Writing over a
+  file keeps the parts that belong to other tools.
+- A file may come from anyone. It runs no code, and has limits. As YAML: 1 MB and
+  40,000 of the marks `:`, `,`, `[`, `{` and `-` (with a space after it). As JSON:
+  10 MB. In both: a million values and ten million characters.
+- A YAML file is plain YAML: no anchors, aliases, tags or merge keys. A file with
+  one is refused, with a sentence that says on which line.
+- In the browser engine: `runStudy(db, engine, { config })` with the parsed file,
+  `readConfig()` and `configOf()`.
+
+## Not in this release
+
+- Scores, and effects by arm. A study file with `conduct.scores` or
+  `conduct.arm_effects` is refused with a sentence that says so.
+- A protocol's planned age and eligibility criteria. Ages and criteria are the same
+  in every study, whatever its protocol.
+
+## Fixed
+
+- `ds_run()` accepted parameters outside any sensible range, such as a negative
+  number of months, and gave studies with orphan rows, or enrollment before
+  screening. Every number and date parameter now has a minimum and a maximum
+  (`ds_params()` and the README list them), `death_rate` and `dropout_rate` must
+  add up to at most 1, and the R and browser engines refuse anything else with
+  the same message. The Demo page names the setting to change instead of changing
+  it. Workflow files declare limits with `min`, `max` and `ParamSums`
+  ([#8](https://github.com/jwildfire/sim.data/issues/8); thank you, elong0527).
+- A text seed holding $ signs gave another study in the browser than in R, and
+  could change the SQL that runs. A text seed holding a line break could do that
+  in R as well. Both engines now use a seed only as text. Number seeds, the only
+  kind the Demo page takes, were never affected.
+
+## Checks
+
+- `tests/testthat/test-frozen-studies.R` compares five studies without a protocol
+  and one with a made-up protocol with kept digests, so a change to their rows
+  cannot pass unseen.
+- `tests/testthat/test-hostile-files.R` makes files that are built to be slow, most
+  of them at the size limit, and holds each to a minute.
+- `tests/testthat/test-yaml.R` checks what is refused in a YAML file, and what is
+  only text there: in quotes, in a comment, in a block or in a plain text.
+
 # sim.data 0.4.0
 
 ## Breaking changes

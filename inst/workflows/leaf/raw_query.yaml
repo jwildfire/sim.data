@@ -17,10 +17,10 @@ table:
   columns:
     - {name: studyid, type: VARCHAR}
     - {name: querystatus, type: VARCHAR, description: "Open, Answered or Closed on the snapshot date."}
-    - {name: queryage, type: INTEGER, description: Days from opening to closing, or to the snapshot date while not closed.}
+    - {name: queryage, type: INTEGER, description: "Days from opening to closing, or to the snapshot date while not closed."}
     - {name: created, type: DATE}
     - {name: subjectname, type: VARCHAR, gsm: subject_nsv}
-    - {name: visnam, type: VARCHAR, description: The visit of the queried form; for an adverse event form, the visit the event began after.}
+    - {name: visnam, type: VARCHAR, description: "The visit of the queried form; for an adverse event form, the visit the event began after."}
     - {name: form, type: VARCHAR, internal: true, description: The queried form (kept for checks; not a gsm.datasim column).}
     - {name: query_seq, type: INTEGER, internal: true, description: "1 for the first query on a form, 2 and 3 for re-queries (kept for checks; not a gsm.datasim column)."}
     - {name: answered_dt, type: DATE, internal: true, description: The day the site answers (kept for status and age; not a gsm.datasim column).}
@@ -40,7 +40,7 @@ steps:
           SELECT
             ev.study_id AS studyid,
             ev.subjid || '-XXXX' AS subjectname,
-            ev.visnam,
+            ev.visit_name AS visnam,
             ev.form,
             ev.query_n AS query_seq,
             ev.event_dt AS created,

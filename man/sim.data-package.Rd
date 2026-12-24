@@ -18,7 +18,9 @@ Main entry points:
 \itemize{
 \item \code{\link[=ds_run]{ds_run()}} runs the simulation and returns a \code{sim_data_run}.
 \item \code{\link[=ds_snapshot]{ds_snapshot()}} and \code{\link[=ds_snapshots]{ds_snapshots()}} return the raw tables as of a date.
-\item \code{\link[=ds_params]{ds_params()}} lists the study parameters and their defaults.
+\item \code{\link[=ds_params]{ds_params()}} lists the study parameters and their defaults;
+\code{\link[=ds_reference]{ds_reference()}} the reference tables you can replace.
+\item \code{\link[=ds_protocol]{ds_protocol()}} reads a protocol into the settings of a study.
 \item \code{\link[=ds_workflows]{ds_workflows()}} loads and validates the workflow files.
 \item \code{\link[=ds_graph]{ds_graph()}} and \code{\link[=ds_graph_json]{ds_graph_json()}} describe the workflows for a design
 page.

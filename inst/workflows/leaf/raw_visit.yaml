@@ -27,8 +27,8 @@ steps:
         SELECT
           ev.study_id AS studyid,
           strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,
-          ev.visnam AS foldername,
-          ev.visnam AS instancename,
+          ev.visit_name AS foldername,
+          ev.visit_name AS instancename,
           ev.subjid,
           ev.invid,
           ev.event_id,

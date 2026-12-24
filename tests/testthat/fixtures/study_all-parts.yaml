@@ -1,0 +1,34 @@
+# SIMULATED DATA. Made up for sim.data's tests: every part of a study file, a
+# protocol file beside it, tables, a date without quotes, and parts of other
+# tools that sim.data does not look into.
+format: study.portfolio/study/1
+id: demo-301
+origin: simulated
+seed: "301"
+
+study:
+  title: "DEMO-301: all parts"
+  notes: [yes, 2024-01-01, {any: thing}]
+
+protocol:
+  file: protocol_small.json
+  phase: Phase 3
+  arms:
+    - {arm_name: Placebo, arm_weight: 1}
+    - {arm_name: Low dose, arm_weight: 2.5}
+
+conduct:
+  n_participants: 60
+  n_sites: 6
+  start_dt: 2023-02-01
+  enroll_months: 4
+  screen_fail_rate: 0.2
+  dropout_rate: .1
+
+findings:
+  ie_violation_rate: 0.1
+  conmed_dup_rate: 0
+
+build:
+  snapshots: [2023-06-30]
+  treatment_codes: held

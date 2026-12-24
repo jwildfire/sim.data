@@ -3,8 +3,8 @@ meta:
   ID: participant
   Description: >-
     One screened participant. The draws were made when the participant was
-    created; this step turns them into the participant's dates and fate,
-    which everything below conforms to. Screening ends by the end of
+    created; this step turns them into the participant's dates, arm and
+    fate, which everything below conforms to. Screening ends by the end of
     enrollment and the first dose comes by the end of the study, so a short
     study never enrolls or doses a participant after it ends. A nonstarter
     leaves end_day days after enrollment; anyone else enrolled leaves
@@ -15,7 +15,7 @@ meta:
     is in Raw_IE), the rest withdraw consent, are lost to follow-up, fall
     outside the visit window, have an adverse event, are not enrolled at
     the investigator's discretion, or fail for another reason (sfreas).
-  Reads: [ev]
+  Reads: [arms, ev]
   Appends: []
   Calls: [participant_record]
 steps:
@@ -25,6 +25,20 @@ steps:
       workflow: participant_record
       with:
         screen_dt: ev.event_dt
+        # The arm this participant is randomized to, or would have been: the
+        # draw falls in the stretch of the weights that belongs to one arm
+        # (the last one, should sums of fractions leave a gap at the end).
+        # The draw is named by the randomization event, so it is the same as
+        # when that event made it, and every record of the participant can
+        # read ev.arm.
+        arm: >-
+          (SELECT a.arm_name
+           FROM (SELECT b.arm_name, b.arm_n, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto,
+                        (SELECT sum(c.arm_weight) FROM arms c) AS total,
+                        (SELECT max(c.arm_n) FROM arms c) AS last_n
+                 FROM arms b) a
+           WHERE u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total < a.upto OR a.arm_n = a.last_n
+           ORDER BY a.arm_n LIMIT 1)
         enroll_lag: "CAST(least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) - ev.event_dt AS INTEGER)"
         enroll_dt: "CASE WHEN ev.enrolled THEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) END"
         first_dose_dt: >-

@@ -35,7 +35,8 @@ workflows/
 | `Appends` | Tables it inserts into (`INSERT INTO`). A leaf appends exactly its own table, and no other workflow appends to a leaf's table. |
 | `Calls` | Workflows its Call steps run. |
 | `Creates` | Snapshot workflows only: the views they create. |
-| `Params` | `study` only: the run parameters, each `{type, default, description}`; types `integer`, `number`, `date`, `string`. |
+| `Params` | `study` only: the run parameters, each `{group, type, default, min, max, values, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. `group` is `protocol`, `conduct` or `findings`, the part of a study file it is written under. `values` lists the only texts a string may be. `at_most` names another parameter it may not be above (`enroll_months`). `work_out` is `{when: {parameter: value}, sql}`: a `SELECT` over `params` and reference tables that works the value out in that case (`months` when `study_end` is `last_visit`). |
+| `ParamSums` | `study` only, optional: limits on sums of number parameters, each `{params: [a, b], max: 1}`. |
 
 `ds_workflows()` checks all of these against the steps and refuses the set if any
 list is wrong, so the declared graph always matches what runs. Write lists in
@@ -76,8 +77,8 @@ with a deprecation warning. A later release will refuse them.
     as: conmed                                     # optional: make new events of this type
     repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)" # optional: rows per parent event
     from: lab_tests t                              # optional: a table to join
-    key: "t.lbtstnam || CAST(rep AS VARCHAR)"      # optional: names each child (default rep)
-    where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"  # optional filter
+    key: "t.lab_name || CAST(rep AS VARCHAR)"      # optional: names each child (default rep)
+    where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"  # optional filter (shortened here)
     with:                                          # optional new or replaced columns
       form: "'AE'"
     when: conmed_prob > 0                          # optional: the whole step on or off
@@ -207,6 +208,8 @@ run seed, an id and a draw name:
   places gives the same value in both.
 - Rows that share an event id (a Call with `repeat` but no `as`) need the rep in the
   name: `'cm_start_' || CAST(ev.rep AS VARCHAR)`.
+- `visit_key(day, n, name)` gives what a visit's event id ends in: its name in a
+  plan by study day, its number in a plan by visit gaps.
 - Weighted choices are a CASE over one draw:
   `CASE WHEN u(ev.event_id, 'grade') < 0.45 THEN 1 WHEN u(ev.event_id, 'grade') < 0.75 THEN 2 ... END`.
 - Counts over time are slots with a chance each (see `adverse_events`), never an
@@ -301,7 +304,7 @@ table:
   name: lab_tests
   columns:
     - {name: test_n, type: INTEGER}
-    - {name: lbtstnam, type: VARCHAR}
+    - {name: lab_name, type: VARCHAR}
 rows:
   - [1, ALT]
   - [2, AST]
@@ -314,6 +317,33 @@ A reference table can hang off another one: `ae_reported_terms` lists six wordin
 (`word_n`) for each term (`term_n`) of `ae_terms`. A new term there needs its six rows
 here. Without them its events are reported under the coded term alone, and a test fails.
 
+A table with `replace: true` under `table:` takes other rows from the caller
+(`ds_run(reference = ...)`). Give such a table the checks its rows need, since
+the rows are then no longer yours:
+
+```yaml
+table:
+  name: lab_tests
+  replace: true
+  columns:
+    - {name: test_n, type: INTEGER, number_rows: true}  # left out by the caller: numbered 1, 2, 3
+    - {name: lab_name, type: VARCHAR}                    # needed
+    - {name: note, type: VARCHAR, optional: true}        # left out by the caller: NULL
+rows: [...]
+checks:
+  - SELECT 'The test ' || t.lab_name || ' is listed twice.' AS problem FROM lab_tests t
+    GROUP BY t.lab_name HAVING count(*) > 1 ORDER BY 1
+```
+
+- `group:` says which part of a study file (`ds_config()`) the table is set in:
+  `protocol` (the default for a table), `conduct` or `findings`. A parameter has
+  a `group` too, `conduct` by default.
+- A check is one `SELECT` over reference tables and `params` that returns one plain
+  sentence per problem and no row when all is well. Both engines run the same text,
+  before any workflow runs, and stop with the first sentence found.
+- Text a caller gives reaches SQL only as a quoted value. Use it as a value; never
+  build a statement from it.
+
 ## YAML pitfalls
 
 - 'workr' replaces a parameter whose whole text is a meta key, a step output name,
@@ -321,6 +351,9 @@ here. Without them its events are reported under the coded term alone, and a tes
   `ds_workflows()` refuses these.
 - YAML reads `y`, `n`, `yes`, `no`, `on`, `off` (any case) as booleans. Quote them as
   values (`["Y"]`) and do not use them as names.
+- Quote a description that has a comma inside `{ }`: YAML ends the text there and
+  reads the rest as a key. `ds_workflows()` refuses a parameter or a column with a
+  key it does not know.
 - Quote expressions that contain `: `, `#` or start with a quote; use `>-` or `|`
   blocks for long ones.
 
@@ -394,7 +427,7 @@ core of them. Protocol deviations per enrolled participant, about `pd_rate` per
 30 days on study. First declare the rate in `study/study.yaml` under `Params`:
 
 ```yaml
-    pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
+    pd_rate: {type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
 ```
 
 `event/deviations.yaml` (the first Call; the real file adds a second, keyed

@@ -44,10 +44,14 @@ one_case <- function(c) {
   if (length(params) == 0) params <- list()
   wfs <- if (is.null(c$workflows)) ds_workflows() else ds_workflows(c$workflows)
   con <- open_con()
+  args <- list(
+    params = params, seed = c$seed, workflows = wfs, con = con, max_depth = c$max_depth %||% 12,
+    reference = c$reference, protocol = c$protocol, config = c$config
+  )
+  # Without a seed of its own, a case takes the one in its study file.
+  if (is.null(c$seed)) args$seed <- NULL
   r <- tryCatch(
-    suppressMessages(ds_run(
-      params = params, seed = c$seed, workflows = wfs, con = con, max_depth = c$max_depth %||% 12
-    )),
+    suppressMessages(do.call(ds_run, args)),
     error = function(e) e
   )
   if (inherits(r, "error")) {
@@ -80,7 +84,7 @@ one_case <- function(c) {
       statement = tr$statement[[i]], rows = tr$rows[[i]]
     )
   })
-  list(name = c$name, digests = out, trace = trace)
+  list(name = c$name, digests = out, notes = I(as.character(r$notes)), trace = trace)
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a

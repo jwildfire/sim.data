@@ -129,12 +129,12 @@ test_that("every screened participant has the Screening visit; later visits are 
   # Visits come in plan order, and a participant's kept visits are a prefix
   # of the plan, apart from the End of Treatment visit of a participant who
   # left early, which comes on the last day.
-  o <- order(visit$subjid, match(visit$foldername, plan$visnam))
+  o <- order(visit$subjid, match(visit$foldername, plan$visit_name))
   v <- visit[o, ]
   same <- v$subjid[-1] == v$subjid[-nrow(v)]
   expect_true(all(v$visit_dt[-1][same] >= v$visit_dt[-nrow(v)][same]))
-  k <- match(v$foldername, plan$visnam)
-  eot <- match("End of Treatment", plan$visnam)
+  k <- match(v$foldername, plan$visit_name)
+  eot <- match("End of Treatment", plan$visit_name)
   step_ok <- k[-1] == k[-nrow(v)] + 1 | k[-1] == eot
   expect_true(all(step_ok[same]))
   early <- v$foldername == "End of Treatment" &
@@ -148,11 +148,11 @@ test_that("every screened participant has the Screening visit; later visits are 
 })
 
 test_that("visit values follow the declared lists", {
-  expect_true(all(visit$foldername %in% plan$visnam))
+  expect_true(all(visit$foldername %in% plan$visit_name))
   expect_equal(visit$foldername, visit$instancename)
   expect_equal(visit$invid, subj$invid[match(visit$subjid, subj$subjid)])
   # A test with no grading scale has a blank grade; every other test 0 to 4.
-  graded <- lb$lbtstnam %in% lab_tests$lbtstnam[lab_tests$lb_graded]
+  graded <- lb$lbtstnam %in% lab_tests$lab_name[lab_tests$lb_graded]
   expect_true(all(lb$toxgrg_nsv[!graded] == ""))
   expect_true(all(lb$toxgrg_nsv[graded] %in% as.character(0:4)))
   expect_gt(sum(!graded), 0)
@@ -160,19 +160,19 @@ test_that("visit values follow the declared lists", {
   expect_gt(sum(lb$toxgrg_nsv[graded] != "0"), 0)
   expect_false(anyNA(lb$rptresn))
   # A measured graded test: grade 0 inside the normal range, graded outside it.
-  measured <- lb$lbtstnam %in% lab_tests$lbtstnam[is.na(lab_tests$lb_from)]
+  measured <- lb$lbtstnam %in% lab_tests$lab_name[is.na(lab_tests$lb_from)]
   g0 <- lb$toxgrg_nsv == "0"
   m0 <- graded & measured & g0
   m1 <- graded & measured & !g0
   expect_true(all(lb$rptresn[m0] >= lb$lbnrlo[m0] - 1e-9 & lb$rptresn[m0] <= lb$lbnrhi[m0] + 1e-9))
   expect_true(all(lb$rptresn[m1] > lb$lbnrhi[m1] | lb$rptresn[m1] < lb$lbnrlo[m1]))
   # A derived graded test is graded exactly when it lies beyond its abnormal side.
-  side <- lab_tests$lb_side[match(lb$lbtstnam, lab_tests$lbtstnam)]
+  side <- lab_tests$lb_side[match(lb$lbtstnam, lab_tests$lab_name)]
   beyond <- ifelse(side == "L", lb$rptresn < lb$lbnrlo, lb$rptresn > lb$lbnrhi)
   dg <- graded & !measured
   expect_equal(!g0[dg], beyond[dg])
   expect_true(all(lb$rptresn > 0))
-  expect_true(all(lb$lbtstnam %in% lab_tests$lbtstnam))
+  expect_true(all(lb$lbtstnam %in% lab_tests$lab_name))
   expect_true(all(vs$vsperf_std %in% c("Y", "N")))
   expect_equal(is.na(vs$sysbp), vs$vsperf_std == "N")
   done <- vs[vs$vsperf_std == "Y", ]
@@ -182,9 +182,9 @@ test_that("visit values follow the declared lists", {
   expect_true(all(tapply(done$height, done$subjid, function(h) length(unique(h))) == 1))
   expect_true(all(pk$pkperf %in% c("Yes", "No")))
   expect_gt(mean(pk$pkperf == "Yes"), 0.85)
-  expect_true(all(pk$pktpt %in% pk_samples$pktpt))
+  expect_true(all(pk$pktpt %in% pk_samples$pk_name))
   expect_equal(pk$pk_time, pk_samples$pk_time[match(sub("^.*/pk:", "", pk$event_id), pk_samples$pk_n)])
-  expect_equal(pk$pktpt, pk_samples$pktpt[match(sub("^.*/pk:", "", pk$event_id), pk_samples$pk_n)])
+  expect_equal(pk$pktpt, pk_samples$pk_name[match(sub("^.*/pk:", "", pk$event_id), pk_samples$pk_n)])
   expect_true(all(rs$ovrlresp %in% c("CR", "PR", "SD", "PD", "NE")))
 })
 
@@ -241,7 +241,8 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
     first_dose_dt = as.Date("2024-02-01"),
     end_dt = as.Date("2024-02-01") + c(7L * 28L, 60L, 60L),
     end_reason = c("completed", "death", "dropout"),
-    study_end_dt = as.Date("2024-12-31"), entry_lag = 3L, site_lag_factor = 1
+    study_end_dt = as.Date("2024-12-31"), entry_lag = 3L, site_lag_factor = 1,
+    enroll_lag = 20L, dose_lag = 2L
   )
   r <- ds_run_workflow("visit_schedule", ev, seed = 2)
   on.exit(ds_close(r))
@@ -270,7 +271,8 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
 test_that("ds_run_workflow: visit writes what its forms list", {
   ev <- data.frame(
     event_id = "p1/visit:2", parent_id = "p1", subjid = "S0001", study_id = "DS-X", invid = "0X001",
-    visnam = "VISIT 1", visit_n = 2L, visit_gaps = 0L, event_dt = as.Date("2024-02-01"),
+    visit_name = "VISIT 1", visit_n = 2L, visit_gaps = 0L, visit_day = NA_integer_, ends_treatment = FALSE,
+    event_dt = as.Date("2024-02-01"),
     first_dose_dt = as.Date("2024-02-01"), end_dt = as.Date("2024-08-20"), end_reason = "completed",
     entry_lag = 0L, site_lag_factor = 1, study_end_dt = as.Date("2024-12-31")
   )
@@ -279,7 +281,7 @@ test_that("ds_run_workflow: visit writes what its forms list", {
   expect_equal(nrow(ds_table(r, "raw_visit")), 1)
   expect_equal(nrow(ds_table(r, "raw_vs")), 1)
   expect_equal(nrow(ds_table(r, "raw_lb")), nrow(lab_tests))
-  expect_setequal(ds_table(r, "raw_pk")$pktpt, pk_samples$pktpt[pk_samples$pk_visit == "VISIT 1"])
+  expect_setequal(ds_table(r, "raw_pk")$pktpt, pk_samples$pk_name[pk_samples$pk_visit == "VISIT 1"])
   expect_equal(nrow(ds_table(r, "raw_overallresponse")), 0)
   de <- ds_table(r, "raw_dataent")
   expect_setequal(de$form_domain, forms$form[forms$form_visit == "VISIT 1"])
@@ -288,14 +290,14 @@ test_that("ds_run_workflow: visit writes what its forms list", {
 
 test_that("ds_run_workflow: lab_panel writes one result per test", {
   ev <- data.frame(
-    event_id = "p1/visit:1/lab_panel:LB", subjid = "S0001", study_id = "DS-X", visnam = "Screening",
+    event_id = "p1/visit:1/lab_panel:LB", subjid = "S0001", study_id = "DS-X", visit_name = "Screening",
     event_dt = as.Date("2024-01-10"), entry_lag = 2L
   )
   r <- ds_run_workflow("lab_panel", ev, seed = 9)
   on.exit(ds_close(r))
   x <- ds_table(r, "raw_lb")
   expect_equal(nrow(x), nrow(lab_tests))
-  expect_setequal(x$lbtstnam, lab_tests$lbtstnam)
+  expect_setequal(x$lbtstnam, lab_tests$lab_name)
   expect_true(all(x$lb_dt == as.Date("2024-01-10")))
   expect_true(all(x$entered_dt == as.Date("2024-01-12")))
   expect_true(all(startsWith(x$event_id, "p1/visit:1/lab_panel:LB/lab:")))

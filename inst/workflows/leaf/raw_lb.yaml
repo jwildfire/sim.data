@@ -12,7 +12,8 @@ meta:
     a drawn factor, within the plausible limits and rounded down; its grade
     follows from how far the result lies beyond the normal range on the
     abnormal side. A test with no grading scale (lb_graded false) has a
-    blank grade, whatever its result.
+    blank grade, whatever its result. A test listed with no normal range has
+    a record but no result: rptresn and the grade are blank.
   Reads: [ev, lab_tests]
   Appends: [raw_lb]
   Calls: []
@@ -43,12 +44,12 @@ steps:
           r.lb_unit AS lbresu,
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,
-          CASE WHEN NOT r.lb_graded THEN '' ELSE CAST(CASE
+          CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
             WHEN r.lb_from IS NULL THEN r.b_grade
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
-              THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))
+              THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi
-              THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))
+              THEN 1 + CAST(least(3, floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             ELSE 0 END AS VARCHAR) END AS toxgrg_nsv,
           r.event_id,
           r.entered_dt
@@ -85,9 +86,9 @@ steps:
                 SELECT
                   ev.study_id AS studyid,
                   ev.subjid,
-                  ev.visnam,
+                  ev.visit_name AS visnam,
                   ev.event_dt AS lb_dt,
-                  ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
+                  ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
                   ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
                   b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                   b.lb_min AS b_min, b.lb_max AS b_max,

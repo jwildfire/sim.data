@@ -1,0 +1,12 @@
+# Fails: an unknown top-level part (a misspelled conduct).
+id: unknown-part
+format: study.portfolio/study/1
+origin: simulated
+seed: 1
+study:
+  title: Broken on purpose
+conduc:
+  n_sites: 3
+build:
+  snapshots: [2024-06-30]
+  treatment_codes: held

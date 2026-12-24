@@ -1,9 +1,11 @@
 -- sim.data random-draw macros.
 --
 -- Every draw is a pure function of the run seed, an event id and a draw
--- name. The seed is the only substitution: an engine replaces the token
--- {{seed}} with the seed as text before running this file. Nothing else in
--- this file is templated.
+-- name. The seed is the only substitution: an engine puts the seed as text in
+-- place of the token below, with its single quotes doubled, before running
+-- this file. The token may stand only inside single quotes, never in a
+-- comment: a seed with a line break would end the comment and run as SQL.
+-- Nothing else in this file is templated.
 --
 -- Portable SQL: these macros use only md5_number_lower, a shift, a division
 -- by 2^53, addition and multiplication, so DuckDB on any platform (native or
@@ -42,3 +44,21 @@ CREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS
   CAST(CAST(ds_d0 AS DATE)
        + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))
        AS DATE);
+
+-- plan_offset: the days from first dose at which a visit is planned. A visit
+-- with a study day has day 1 on the day of first dose and day -1 the day
+-- before it; there is no day 0. A visit without one is a whole number of
+-- visit gaps after first dose. NULL when it has neither.
+CREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS
+  CAST(CASE WHEN ds_day > 0 THEN ds_day - 1
+            WHEN ds_day IS NOT NULL THEN ds_day
+            ELSE ds_gaps * ds_gap_days END AS INTEGER);
+
+-- visit_key: what a visit's event id ends in, and so what its draws follow.
+-- In a plan by study day that is the visit's name, so a visit put in or moved
+-- leaves the draws of the others as they were; / and % are written as in an
+-- address, since an event id is a path. In a plan by visit gaps it is the
+-- visit's number.
+CREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS
+  CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)
+       ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END;

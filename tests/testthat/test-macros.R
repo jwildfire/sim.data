@@ -81,3 +81,27 @@ test_that("u_int and u_date give NULL when the range is empty", {
   expect_equal(d$n_date, 0)
   expect_equal(d$n_one, 1000)
 })
+
+test_that("a text seed has a length limit", {
+  expect_error(ds_run(seed = strrep("x", 10001)), "^A text `seed` must be at most 10,000 characters long\\.$")
+  r <- ds_run(list(n_participants = 2, n_sites = 1), seed = strrep("\u00e9", 10000))
+  on.exit(ds_close(r))
+  expect_equal(nrow(ds_table(r, "raw_subj")), 2)
+})
+
+test_that("a text seed is only ever text", {
+  # In the file the token stands inside single quotes and nowhere else.
+  sql <- paste(readLines(system.file("sql", "macros.sql", package = "sim.data")), collapse = "\n")
+  n <- function(x) lengths(regmatches(sql, gregexpr(x, sql, fixed = TRUE)))
+  expect_gt(n("{{seed}}"), 0)
+  expect_equal(n("{{seed}}"), n("'{{seed}}'"))
+  for (seed in c("a\nCREATE TABLE pwn AS SELECT 42 AS a; --", "'); CREATE TABLE pwn AS SELECT 42 AS a; --", "$`$&$'$$", "a\\1\\\\b")) {
+    r <- ds_run(list(n_participants = 3, n_sites = 1), seed = seed)
+    expect_false(DBI::dbExistsTable(r$con, "pwn"), info = seed)
+    # The draw is the one the seed's text gives, worked out by hand.
+    q <- DBI::dbGetQuery(r$con, "SELECT u('x', 'y') AS u, (md5_number_lower(? || '|x|y') >> 11) / 9007199254740992.0 AS v",
+                         params = list(seed))
+    expect_identical(q$u, q$v, info = seed)
+    ds_close(r)
+  }
+})

@@ -70,11 +70,11 @@ test_that("an adverse event form is filed under the latest visit on or before on
   plan <- ds_table(run, "visit_plan")
   ae_forms <- dataent[dataent$form_domain == "AE", ]
   expect_gt(nrow(ae_forms), 0)
-  expect_true(all(ae_forms$visnam %in% plan$visnam))
+  expect_true(all(ae_forms$visnam %in% plan$visit_name))
   subjid <- sub("-XXXX$", "", ae_forms$subjectname)
   for (k in seq_len(nrow(ae_forms))) {
     v <- visit[visit$subjid == subjid[[k]] & visit$visit_dt <= ae_forms$visit_date[[k]], ]
-    o <- order(v$visit_dt, match(v$instancename, plan$visnam), decreasing = TRUE)
+    o <- order(v$visit_dt, match(v$instancename, plan$visit_name), decreasing = TRUE)
     expect_equal(ae_forms$visnam[[k]], v$instancename[o[1]], info = ae_forms$event_id[[k]])
   }
   # Its changes and queries carry the same visit.
@@ -185,7 +185,7 @@ entry_events <- function(forms) {
   data.frame(
     event_id = paste0("p", seq_len(n), "/entry:", forms),
     study_id = "DS-X", subjid = sprintf("S%04d", seq_len(n)),
-    visnam = "Visit 1", form = forms,
+    visit_name = "Visit 1", form = forms,
     activity_dt = as.Date("2024-03-01"), event_dt = as.Date("2024-03-05"),
     study_end_dt = as.Date("2024-12-31")
   )
@@ -224,7 +224,7 @@ test_that("data_entry raises a query for every form when query_rate is 1", {
 query_events <- function(n, end = as.Date("2030-12-31")) {
   data.frame(
     event_id = paste0("e", seq_len(n), "/query:1"),
-    study_id = "DS-X", subjid = "S0001", visnam = "Visit 1", form = "MYFORM",
+    study_id = "DS-X", subjid = "S0001", visit_name = "Visit 1", form = "MYFORM",
     event_dt = as.Date("2024-03-10"), study_end_dt = end,
     query_n = 1L, answer_days = 5L, close_days = 2L
   )

@@ -1,0 +1,15 @@
+# SIMULATED DATA. A small simulated study, made by sim.data from the seed.
+format: study.portfolio/study/1
+id: simulated-small
+origin: simulated
+seed: 101
+study:
+  title: A small phase 1 study
+  phase: Phase 1
+conduct:
+  n_participants: 40
+  n_sites: 3
+  months: 6
+build:
+  snapshots: [2024-03-31]
+  treatment_codes: released

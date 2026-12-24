@@ -3,9 +3,9 @@ meta:
   ID: lab_panel
   Description: >-
     The laboratory panel of one visit: one result per test in lab_tests,
-    each its own event, dated the visit day and entered with the visit's LB
+    or per test visit_labs lists for the visit when it lists any, each its own event, dated the visit day and entered with the visit's LB
     form.
-  Reads: [ev, lab_tests]
+  Reads: [ev, lab_tests, visit_labs]
   Appends: []
   Calls: [raw_lb]
 steps:
@@ -16,5 +16,8 @@ steps:
       as: lab
       from: lab_tests t
       key: t.lb_test_n
+      where: >-
+        NOT EXISTS (SELECT 1 FROM visit_labs)
+        OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name AND l.lab_name = ev.lab_name)
       with:
         event_dt: ev.event_dt

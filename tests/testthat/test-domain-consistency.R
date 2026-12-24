@@ -157,6 +157,28 @@ test_that("study metadata matches the study", {
   expect_true(st$protocol_indication %in% c("Non-Small Cell Lung Cancer", "Breast Cancer", "Colorectal Cancer"))
 })
 
+test_that("the study record holds the study facts it is given, and nothing else changes", {
+  facts <- list(
+    phase = "P2", therapeutic_area = "Neurology", indication = "Alzheimer's disease; mild",
+    study_title = "A <b>title</b> with \"quotes\"", product = "Product -- X", n_planned = 300
+  )
+  small <- list(n_participants = 12, n_sites = 2)
+  a <- ds_run(small, seed = 5)
+  b <- ds_run(c(small, facts), seed = 5)
+  on.exit({
+    ds_close(a)
+    ds_close(b)
+  })
+  st <- ds_table(b, "raw_study")
+  expect_identical(st$phase, facts$phase)
+  expect_identical(st$therapeutic_area, facts$therapeutic_area)
+  expect_identical(st$protocol_indication, facts$indication)
+  expect_identical(st$protocol_title, facts$study_title)
+  expect_identical(st$product, facts$product)
+  expect_identical(st$num_plan_subj, 300L)
+  for (t in setdiff(names(a$workflows$tables), "raw_study")) expect_identical(ds_table(a, t), ds_table(b, t), info = t)
+})
+
 test_that("progression is final and a death from disease follows a progression", {
   o <- rs[order(rs$subjid, rs$rs_dt), ]
   after_pd <- ave(o$ovrlresp == "PD", o$subjid, FUN = function(x) c(FALSE, cumsum(x)[-length(x)] > 0))
@@ -175,7 +197,7 @@ test_that("vital signs and lab results stay within plausible limits", {
   expect_true(all(d$sysbp >= 85 & d$sysbp <= 200))
   expect_true(all(d$pulse >= 45 & d$pulse <= 150))
   expect_true(all(d$resp >= 10 & d$resp <= 30))
-  i <- match(lb$lbtstnam, lab_tests$lbtstnam)
+  i <- match(lb$lbtstnam, lab_tests$lab_name)
   expect_true(all(lb$rptresn >= lab_tests$lb_min[i] - 1e-9))
   expect_true(all(lb$rptresn <= lab_tests$lb_max[i] + 1e-9))
   expect_lte(max(lb$rptresn[lb$lbtstnam == "Potassium"]), 8)

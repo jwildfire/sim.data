@@ -14,13 +14,19 @@ meta:
     lb_graded is false for a test with no toxicity grading scale (total
     protein, blood urea nitrogen, chloride, lactate dehydrogenase,
     hematocrit, erythrocytes, mean corpuscular volume): its results carry a
-    blank grade, as such results do in gsm.datasim.
+    blank grade, as such results do in gsm.datasim. A test may be listed with
+    no range at all (lb_lo to lb_max, lb_side and lb_dec empty): it is then
+    recorded as drawn, with no result and a blank grade. Units and ranges are generic adult values written for
+    simulation, one range for every participant, not from a cited source or a
+    laboratory; they are not for clinical use.
 table:
   name: lab_tests
+  replace: true
+  group: protocol
   columns:
-    - {name: lb_test_n, type: INTEGER}
-    - {name: battrnam, type: VARCHAR}
-    - {name: lbtstnam, type: VARCHAR}
+    - {name: lb_test_n, type: INTEGER, number_rows: true}
+    - {name: lab_panel, type: VARCHAR}
+    - {name: lab_name, type: VARCHAR}
     - {name: lb_unit, type: VARCHAR}
     - {name: lb_lo, type: DOUBLE}
     - {name: lb_hi, type: DOUBLE}
@@ -28,9 +34,9 @@ table:
     - {name: lb_dec, type: INTEGER}
     - {name: lb_min, type: DOUBLE}
     - {name: lb_max, type: DOUBLE}
-    - {name: lb_from, type: INTEGER}
-    - {name: lb_ratio_lo, type: DOUBLE}
-    - {name: lb_ratio_hi, type: DOUBLE}
+    - {name: lb_from, type: INTEGER, optional: true}
+    - {name: lb_ratio_lo, type: DOUBLE, optional: true}
+    - {name: lb_ratio_hi, type: DOUBLE, optional: true}
     - {name: lb_graded, type: BOOLEAN}
 rows:
   - [1, CHEMISTRY PANEL, Alanine Aminotransferase, U/L, 7, 56, H, 0, 1, 2000, ~, ~, ~, true]
@@ -63,3 +69,52 @@ rows:
   - [28, "HEMATOLOGY&DIFFERENTIAL PANEL", Neutrophils, 10^9/L, 1.8, 7.7, L, 1, 0.1, 50, 27, 0.45, 0.65, true]
   - [29, "HEMATOLOGY&DIFFERENTIAL PANEL", Lymphocytes, 10^9/L, 1.0, 4.8, L, 1, 0.1, 50, 27, 0.18, 0.33, true]
   - [30, "HEMATOLOGY&DIFFERENTIAL PANEL", Platelets, 10^9/L, 150, 400, L, 0, 5, 1500, ~, ~, ~, true]
+checks:
+  - >-
+    SELECT 'lab_tests needs a number of its own (lb_test_n) for every test.' AS problem
+    FROM lab_tests t HAVING count(*) > count(DISTINCT t.lb_test_n)
+  - >-
+    SELECT 'lab_tests needs a name (lab_name) and a battery (lab_panel) for every test.' AS problem
+    FROM lab_tests t WHERE coalesce(t.lab_name, '') = '' OR coalesce(t.lab_panel, '') = ''
+  - >-
+    SELECT 'lab_tests has more than one test called ' || t.lab_name || '.' AS problem
+    FROM lab_tests t GROUP BY t.lab_name HAVING count(*) > 1 ORDER BY 1
+  - >-
+    SELECT 'The lab test ' || t.lab_name || ' has numbers too large to work with: lb_min, lb_lo, lb_hi and lb_max go '
+           || 'from -1,000,000,000 to 1,000,000,000 and lb_ratio_lo and lb_ratio_hi up to 1,000.' AS problem
+    FROM lab_tests t
+    WHERE greatest(abs(t.lb_min), abs(t.lb_lo), abs(t.lb_hi), abs(t.lb_max)) > 1000000000
+       OR greatest(t.lb_ratio_lo, t.lb_ratio_hi) > 1000
+    ORDER BY 1
+  - >-
+    SELECT 'The lab test ' || t.lab_name || ' needs lb_min, lb_lo, lb_hi and lb_max in rising order, '
+           || 'the side of an abnormal result (H or L) and the decimals reported (0 to 6), or none of them.' AS problem
+    FROM lab_tests t
+    WHERE NOT coalesce(t.lb_min <= t.lb_lo AND t.lb_lo < t.lb_hi AND t.lb_hi <= t.lb_max
+                       AND t.lb_side IN ('H', 'L') AND t.lb_dec BETWEEN 0 AND 6 AND t.lb_graded IS NOT NULL, false)
+      AND NOT (coalesce(t.lb_min, t.lb_lo, t.lb_hi, t.lb_max, t.lb_dec, t.lb_from) IS NULL
+               AND t.lb_side IS NULL AND NOT coalesce(t.lb_graded, false))
+    ORDER BY 1
+  - >-
+    SELECT 'The lab test ' || t.lab_name || ' is worked out from another test, so lb_from needs the number of a '
+           || 'measured test and lb_ratio_lo and lb_ratio_hi the range of the factor.' AS problem
+    FROM lab_tests t
+    WHERE (t.lb_from IS NOT NULL OR t.lb_ratio_lo IS NOT NULL OR t.lb_ratio_hi IS NOT NULL)
+      AND NOT coalesce(t.lb_ratio_lo > 0 AND t.lb_ratio_lo <= t.lb_ratio_hi
+                       AND EXISTS (SELECT 1 FROM lab_tests b WHERE b.lb_test_n = t.lb_from AND b.lb_from IS NULL), false)
+    ORDER BY 1
+  # The first graded value lies a tenth of the range outside it (raw_lb).
+  # Rounded by hand, just past that value: versions of DuckDB differ in how
+  # round() takes an exact half.
+  - >-
+    SELECT 'The lab test ' || t.lab_name || ' has a normal range too narrow for its decimals: a graded result would '
+           || 'be reported inside the range. Give it more decimals (lb_dec), or room beyond the range up to '
+           || 'lb_min or lb_max.' AS problem
+    FROM lab_tests t
+    WHERE t.lb_graded AND t.lb_from IS NULL
+      AND CASE WHEN t.lb_side = 'H'
+               THEN floor(least(t.lb_max, t.lb_hi + 0.1001 * (t.lb_hi - t.lb_lo)) * pow(10, t.lb_dec) + 0.499999)
+                      / pow(10, t.lb_dec) <= t.lb_hi
+               ELSE ceil(greatest(t.lb_min, t.lb_lo - 0.1001 * (t.lb_hi - t.lb_lo)) * pow(10, t.lb_dec) - 0.499999)
+                      / pow(10, t.lb_dec) >= t.lb_lo END
+    ORDER BY 1

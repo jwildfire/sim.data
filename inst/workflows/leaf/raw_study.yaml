@@ -2,9 +2,11 @@ meta:
   Type: leaf
   ID: raw_study
   Description: >-
-    The study record (Raw_STUDY), entered on the first day of the study. The
-    study is an oncology study, to match the tumor response and anticancer
-    therapy it collects. The planned participant count is the expected
+    The study record (Raw_STUDY), entered on the first day of the study.
+    Phase, therapeutic area, indication, title and product are the study
+    parameters of those names; one left empty is drawn (the therapeutic area
+    is Oncology unless set). They are labels and change no other table. The
+    planned participant count is n_planned, or, when that is 0, the expected
     number enrolled (those screened less the expected screen failures). The
     stored status is the final one (Closed); a snapshot shows Active up to
     database lock.
@@ -41,21 +43,27 @@ steps:
           CASE u_int(ev.event_id, 'nickname_word', 1, 3)
             WHEN 1 THEN 'OAK' WHEN 2 THEN 'TREE' ELSE 'GROOVE' END
             || '-' || CAST(u_int(ev.event_id, 'nickname_number', 1, 99) AS VARCHAR) AS nickname,
-          'Protocol Title ' || chr(64 + u_int(ev.event_id, 'title_letter', 1, 26)) AS protocol_title,
+          CASE WHEN ev.study_title <> '' THEN ev.study_title
+               ELSE 'Protocol Title ' || chr(64 + u_int(ev.event_id, 'title_letter', 1, 26)) END AS protocol_title,
           'Closed' AS status,
           ev.n_sites AS num_plan_site,
-          CAST(round(ev.n_participants * (1 - ev.screen_fail_rate)) AS INTEGER) AS num_plan_subj,
+          CASE WHEN ev.n_planned > 0 THEN ev.n_planned
+               ELSE CAST(round(ev.n_participants * (1 - ev.screen_fail_rate)) AS INTEGER) END AS num_plan_subj,
           CAST(NULL AS DATE) AS act_fpfv,
           ev.start_dt AS est_fpfv,
           CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1 AS est_lplv,
-          CAST(ev.start_dt + to_months(least(ev.enroll_months, ev.months)) AS DATE) - 1 AS est_lpfv,
+          CAST(ev.start_dt + to_months(ev.enroll_months) AS DATE) - 1 AS est_lpfv,
           CAST(ev.start_dt + to_months(ev.months) AS DATE) + 29 AS db_lock_dt,
-          'Oncology' AS therapeutic_area,
-          CASE u_int(ev.event_id, 'indication', 1, 3)
-            WHEN 1 THEN 'Non-Small Cell Lung Cancer' WHEN 2 THEN 'Breast Cancer' ELSE 'Colorectal Cancer' END
+          ev.therapeutic_area,
+          CASE WHEN ev.indication <> '' THEN ev.indication
+               WHEN u_int(ev.event_id, 'indication', 1, 3) = 1 THEN 'Non-Small Cell Lung Cancer'
+               WHEN u_int(ev.event_id, 'indication', 1, 3) = 2 THEN 'Breast Cancer'
+               ELSE 'Colorectal Cancer' END
             AS protocol_indication,
-          'P' || CAST(u_int(ev.event_id, 'phase', 1, 4) AS VARCHAR) AS phase,
-          'Product Name ' || CAST(u_int(ev.event_id, 'product', 1, 50) AS VARCHAR) AS product,
+          CASE WHEN ev.phase <> '' THEN ev.phase
+               ELSE 'P' || CAST(u_int(ev.event_id, 'phase', 1, 4) AS VARCHAR) END AS phase,
+          CASE WHEN ev.product <> '' THEN ev.product
+               ELSE 'Product Name ' || CAST(u_int(ev.event_id, 'product', 1, 50) AS VARCHAR) END AS product,
           ev.event_id,
           ev.event_dt AS entered_dt
         FROM ev

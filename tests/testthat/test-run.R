@@ -303,3 +303,9 @@ test_that("the estimated last participant's first visit is never past the study 
     expect_equal(study$est_lplv, end[[m + 1]])
   }
 })
+
+test_that("text that is not whole UTF-8 is refused, and wrong names are listed by code point", {
+  expect_error(ds_run(list(study_title = "a\xffb")), "^Parameter study_title holds a character that cannot be stored\\.$")
+  expect_error(ds_run(seed = "a\xffb"), "^`seed` holds a character that cannot be stored\\.$")
+  expect_error(ds_run(list(zz = 1, Z = 1)), "^Unknown parameter\\(s\\): Z, zz\\.")
+})

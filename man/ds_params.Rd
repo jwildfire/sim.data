@@ -4,19 +4,34 @@
 \alias{ds_params}
 \title{List the study parameters}
 \usage{
-ds_params(workflows = ds_workflows())
+ds_params(workflows = ds_workflows(), tables = FALSE)
 }
 \arguments{
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}.}
+
+\item{tables}{\code{TRUE} lists the reference tables you can fill instead (see
+\code{\link[=ds_reference]{ds_reference()}}).}
 }
 \value{
-A data frame with columns \code{name}, \code{type}, \code{default} and
-\code{description}.
+A data frame with columns \code{name}, \code{group}, \code{type}, \code{default}, \code{min},
+\code{max} (as text, \code{NA} for no limit), \code{values} (those allowed, for a text
+that takes only some) and \code{description}; with \code{tables}, the columns
+\code{name}, \code{group}, \code{columns} and \code{description}.
 }
 \description{
 The parameters of a run are declared in the root (study) workflow under
-\code{meta$Params}, each with a default, a type and a description.
+\code{meta$Params}, each with a default, a type, a description and, where it has
+them, its smallest and largest allowed values. \code{\link[=ds_run]{ds_run()}} refuses a value
+outside them. \code{meta$ParamSums} limits sums of parameters: \code{death_rate} plus
+\code{dropout_rate} is at most 1.
+}
+\details{
+Every parameter, and every reference table you can fill, belongs to one
+part of a study file (\code{group}; see \code{\link[=ds_config]{ds_config()}}): \code{protocol}, what the
+protocol says; \code{conduct}, how the trial is assumed to go; \code{findings},
+problems planted on purpose.
 }
 \examples{
 ds_params()
+ds_params(tables = TRUE)[, c("name", "group", "columns")]
 }

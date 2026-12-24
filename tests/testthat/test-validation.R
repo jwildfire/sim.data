@@ -140,3 +140,69 @@ test_that("file reads, session statements and quoted calls are refused", {
     expect_invalid(f, "draw with u\\(\\)")
   }
 })
+
+test_that("the limits of a parameter are checked when declared and when used", {
+  with_params <- function(from, to) {
+    f <- ok_files()
+    f[["study/study.yaml"]] <- sub(from, to, f[["study/study.yaml"]], fixed = TRUE)
+    f
+  }
+  n_kids <- "{type: integer, default: 3}"
+  prob <- "{type: number, default: 0.5}"
+  wf <- ds_workflows(write_workflows(with_params(n_kids, "{type: integer, default: 3, min: 1}")))
+  expect_error(ds_run(list(n_kids = 0), workflows = wf), "Parameter n_kids must be at least 1.", fixed = TRUE)
+  expect_equal(ds_params(wf)$min[[1]], "1")
+  expect_true(is.na(ds_params(wf)$max[[1]]))
+  wf <- ds_workflows(write_workflows(with_params(n_kids, "{type: integer, default: 3, max: 100000}")))
+  expect_error(ds_run(list(n_kids = 1e6), workflows = wf), "Parameter n_kids must be at most 100000.", fixed = TRUE)
+
+  expect_invalid(with_params(n_kids, "{type: integer, default: 3, min: 0.5}"), "n_kids has a min or max that is not of type integer")
+  expect_invalid(with_params(n_kids, "{type: integer, default: 3, min: 4}"), "Parameter n_kids must be at least 4")
+  expect_invalid(with_params(n_kids, "{type: string, default: a, min: 1}"), "n_kids is a string, so it takes no min or max")
+  expect_invalid(with_params("{type: date, default: '2024-01-01'}", "{type: date, default: '2024-01-01', max: soon}"),
+                 "start_dt has a min or max that is not of type date")
+  sums <- function(entry) with_params("steps:\n", paste0("  ParamSums:\n    - ", entry, "\nsteps:\n"))
+  expect_invalid(sums("{params: [prob, nope], max: 1}"), "each entry of meta\\$ParamSums needs params")
+  two <- function(max) {
+    f <- sums(paste0("{params: [prob, other], max: ", max, "}"))
+    f[["study/study.yaml"]] <- sub(prob, paste0(prob, "\n    other: ", prob), f[["study/study.yaml"]], fixed = TRUE)
+    f
+  }
+  expect_invalid(two(0.9), "the defaults are not allowed: Parameters prob and other must add up to at most 0.9")
+  wf <- ds_workflows(write_workflows(two(1)))
+  expect_error(ds_run(list(prob = 0.6), workflows = wf), "Parameters prob and other must add up to at most 1.", fixed = TRUE)
+})
+
+test_that("a parameter or a column with an unknown key is refused", {
+  # YAML cuts a description without quotes at its comma.
+  f <- ok_files()
+  f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, description: Kids, all of them}", f[["study/study.yaml"]], fixed = TRUE)
+  expect_invalid(f, "study: parameter n_kids has an unknown key 'all of them'")
+  f <- ok_files()
+  f[["leaf/rec.yaml"]] <- sub("{name: note, type: VARCHAR}", "{name: note, type: VARCHAR, description: A note, or none}", rec_leaf, fixed = TRUE)
+  expect_invalid(f, "rec: column note has an unknown key 'or none'")
+})
+
+test_that("the values, at_most and work_out of a parameter are checked when declared", {
+  with_kids <- function(more) {
+    f <- ok_files()
+    f[["study/study.yaml"]] <- sub("n_kids: {type: integer, default: 3}", more, f[["study/study.yaml"]], fixed = TRUE)
+    f
+  }
+  expect_invalid(with_kids("n_kids: {type: integer, default: 3, values: [3]}"), "n_kids lists values, so it must be a string")
+  expect_invalid(with_kids("n_kids: {type: string, default: a, values: [b, c]}"), "n_kids lists values, so it must be a string")
+  expect_invalid(with_kids("n_kids: {type: integer, default: 3, at_most: nope}"), "the at_most of parameter n_kids must be another number parameter")
+  expect_invalid(with_kids("n_kids: {type: integer, default: 3, work_out: {sql: SELECT 1}}"), "the work_out of parameter n_kids needs sql, and when")
+  end <- "end_by: {type: string, default: a, values: [a, b]}\n    n_kids: {type: integer, default: 3, work_out: {when: {end_by: b}, sql: %s}}"
+  expect_invalid(with_kids(sprintf(end, "SELECT random()")), "the work_out of parameter n_kids uses random")
+  wf <- ds_workflows(write_workflows(with_kids(sprintf(end, "SELECT 5"))))
+  r <- ds_run(list(end_by = "b"), workflows = wf)
+  on.exit(ds_close(r))
+  expect_equal(r$params$n_kids, 5)
+})
+
+test_that("a group that is no part of a study file is refused", {
+  f <- ok_files()
+  f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, group: other}", f[["study/study.yaml"]], fixed = TRUE)
+  expect_invalid(f, "study: parameter n_kids has the group 'other' \\(use one of protocol, conduct, findings\\)")
+})

@@ -18,6 +18,9 @@
 //
 // No dependencies. All data is simulated.
 
+import { configParts, GROUPS, STUDY_FORMAT, withoutProtocolPart } from "./config.mjs";
+import { brief, byCodePoint, isReadProtocol, isRecord, readProtocol, storable } from "./protocol.mjs";
+
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
 
 // R: step_params and deprecated_step_names in R/workflows.R. The step names
@@ -43,9 +46,9 @@ export function sqlQuote(x) {
 
 // R: format(v, digits = 17, scientific = FALSE) as used by param_literal().
 // Up to 17 significant digits, trailing zeros dropped, never in e-notation.
-function formatDouble(v) {
+function formatDouble(v, digits = 17) {
   if (!Number.isFinite(v)) throw new Error("A number parameter must be finite.");
-  let s = v.toPrecision(17);
+  let s = v.toPrecision(digits);
   if (s.includes("e")) s = expandExponent(s);
   if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, "");
   return s;
@@ -75,27 +78,40 @@ export function seedText(seed) {
     }
     return formatDouble(seed);
   }
-  if (typeof seed === "string") return seed;
+  if (typeof seed === "string") {
+    if (!storable(seed)) throw new Error("`seed` holds a character that cannot be stored.");
+    if (seed.length > 10000 && [...seed].length > 10000) throw new Error("A text `seed` must be at most 10,000 characters long.");
+    return seed;
+  }
   throw new Error("`seed` must be one number or one string.");
+}
+
+// The params or the reference given to a run. An empty array counts as
+// nothing given, as an empty list does in R, where the two are one thing.
+function namedList(x, what) {
+  if (Array.isArray(x) && !x.length) return {};
+  if (!isRecord(x)) throw new Error("`" + what + "` must be a named list.");
+  return x;
 }
 
 // R: resolve_params(). Returns { name: { type, value } } in declared order.
 // Accepts and rejects the same values as R, with the same messages: numbers
 // must be numbers (not text), finite, and whole for integers; dates must be
-// text written YYYY-MM-DD that names a real day; strings must be text.
-export function resolveParams(params, declared) {
-  if (params === null || typeof params !== "object" || Array.isArray(params)) {
-    throw new Error("`params` must be a named list.");
-  }
+// text written YYYY-MM-DD that names a real day; strings must be text. A
+// value outside its declared min and max is refused, never moved to the
+// nearest limit, and so is a sum of parameters above its max (sums).
+export function resolveParams(params, declared, sums = []) {
+  params = namedList(params, "params");
   // Own names only: `in` would also find names such as "constructor" or
   // "toString" on the object prototype, which R does not know.
-  const unknown = Object.keys(params).filter((k) => !Object.hasOwn(declared, k));
-  if (unknown.length) throw new Error("Unknown parameter(s): " + unknown.join(", ") + ". See ds_params().");
+  const unknown = Object.keys(params).filter((k) => !Object.hasOwn(declared, k)).sort(byCodePoint);
+  if (unknown.length) throw new Error("Unknown parameter(s): " + brief(unknown.join(", "), 1000) + ". See ds_params().");
   const out = {};
   for (const [nm, d] of Object.entries(declared)) {
     const type = d.type || "string";
     let v = Object.hasOwn(params, nm) ? params[nm] : d.default;
-    if (v === null || v === undefined || (typeof v === "number" && Number.isNaN(v))) {
+    const none = v === null || v === undefined || (typeof v === "number" && Number.isNaN(v));
+    if (none || (typeof v === "object" && !(v instanceof Date) && Object.keys(v).length !== 1)) {
       throw new Error("Parameter " + nm + " must be one value.");
     }
     if (type === "integer") {
@@ -110,12 +126,69 @@ export function resolveParams(params, declared) {
       if (!isIsoDate(v)) throw new Error("Parameter " + nm + " must be a date (YYYY-MM-DD).");
     } else if (type === "string") {
       if (typeof v !== "string") throw new Error("Parameter " + nm + " must be a string.");
+      if (!storable(v)) throw new Error("Parameter " + nm + " holds a character that cannot be stored.");
+      if (d.values && !d.values.includes(v)) throw new Error("Parameter " + nm + " must be " + d.values.join(" or ") + ".");
     } else {
       throw new Error("Parameter " + nm + " has unknown type '" + type + "'.");
     }
+    const problem = rangeProblem(v, d.min, d.max);
+    if (problem) throw new Error("Parameter " + nm + " " + problem);
     out[nm] = { type, value: v };
   }
+  const isGiven = (nm) => Object.hasOwn(params, nm);
+  const isWorkedOut = (nm) => workedOut(declared[nm], (other) => out[other].value);
+  for (const [nm, d] of Object.entries(declared)) {
+    if (isGiven(nm) && isWorkedOut(nm)) {
+      const [[other, value]] = Object.entries(d.work_out.when);
+      throw new Error("Parameter " + nm + " is worked out when " + other + " is " + value + ", so give one of the two, not both.");
+    }
+    // A default is cut to the other parameter; a value given is not moved.
+    const most = d.at_most;
+    if (!most || !out[most] || isWorkedOut(most) || out[nm].value <= out[most].value) continue;
+    if (isGiven(nm)) {
+      throw new Error("Parameter " + nm + " (" + out[nm].value + ") must be at most " + most + " (" + out[most].value + ").");
+    }
+    out[nm].value = out[most].value;
+  }
+  for (const s of sums) {
+    // The margin keeps shares such as 0.7 and 0.3 from failing on rounding.
+    if (s.params.reduce((a, nm) => a + out[nm].value, 0) > s.max + 1e-9) {
+      throw new Error("Parameters " + s.params.join(" and ") + " must add up to at most " + s.max + ".");
+    }
+  }
   return out;
+}
+
+// R: is_worked_out(). Whether the parameter declared as `d` is worked out by
+// its SELECT, given the values of the others (valueOf).
+function workedOut(d, valueOf) {
+  if (!d.work_out) return false;
+  const [[other, value]] = Object.entries(d.work_out.when);
+  return valueOf(other) === value;
+}
+
+// R: over_params(). The parameters `given` over those of `base`. The last one
+// to speak of the study's length decides it.
+function overParams(base, given, declared) {
+  const out = { ...base, ...given };
+  for (const [nm, d] of Object.entries(declared)) {
+    if (!d.work_out) continue;
+    const [[other, value]] = Object.entries(d.work_out.when);
+    if (Object.hasOwn(given, nm) && !Object.hasOwn(given, other)) delete out[other];
+    if (!Object.hasOwn(given, nm) && Object.hasOwn(given, other) && given[other] === value) delete out[nm];
+  }
+  return out;
+}
+
+// R: range_problem(). What is wrong with a value outside its limits (either
+// may be missing), or null. Dates are text YYYY-MM-DD, which sorts by day.
+export function rangeProblem(v, min, max) {
+  const lo = min !== null && min !== undefined;
+  const hi = max !== null && max !== undefined;
+  if ((!lo || v >= min) && (!hi || v <= max)) return null;
+  if (!hi) return "must be at least " + min + ".";
+  if (!lo) return "must be at most " + max + ".";
+  return "must be from " + min + " to " + max + ".";
 }
 
 // R: parse_date_param(). Text YYYY-MM-DD that names a real day.
@@ -145,7 +218,123 @@ async function columnsOf(db, from) {
 // R: load_macros()
 async function loadMacros(db, engine, seed) {
   const s = seed.replaceAll("'", "''");
-  for (const st of engine.macro_statements) await db.exec(st.replaceAll("{{seed}}", s));
+  // A function, so that $ signs in the seed are not read as a pattern.
+  for (const st of engine.macro_statements) await db.exec(st.replaceAll("{{seed}}", () => s));
+}
+
+// R: set_reference() and reference_rows() in R/reference.R. The engine data
+// with other rows in the reference tables named:
+//   { visit_forms: [{ form_visit: "Screening", form: "VISIT" }, ...], ... }
+// Accepts and rejects the same rows as R, with the same messages.
+export function setReference(engine, reference) {
+  if (reference === null || reference === undefined) return engine;
+  reference = namedList(reference, "reference");
+  if (Object.hasOwn(reference, "")) throw new Error("`reference` must be a named list.");
+  const all = engine.reference.map((r) => r.id);
+  const open = engine.reference.filter((r) => r.replace).map((r) => r.id);
+  // Names in one order and tables in the package's, so that both engines name
+  // the same one when several are wrong.
+  const given = Object.keys(reference).sort(byCodePoint);
+  const lost = given.find((id) => !all.includes(id));
+  if (lost !== undefined) throw new Error("There is no reference table named " + brief(lost) + ".");
+  const fixed = given.find((id) => !open.includes(id));
+  if (fixed !== undefined) {
+    throw new Error("The rows of reference table " + fixed + " are fixed. You can replace: " + open.join(", ") + ".");
+  }
+  const rows = new Map();
+  for (const ref of engine.reference) {
+    if (Object.hasOwn(reference, ref.id)) rows.set(ref.id, referenceRows(reference[ref.id], ref));
+  }
+  if (!rows.size) return engine;
+  return {
+    ...engine,
+    reference: engine.reference.map((r) => (rows.has(r.id) ? { ...r, rows: rows.get(r.id) } : r)),
+  };
+}
+
+function referenceRows(given, ref) {
+  const where = "Reference table " + ref.id;
+  const named = (r) => isRecord(r) && Object.keys(r).length > 0 && !Object.hasOwn(r, "");
+  if (!Array.isArray(given) || !given.every(named)) {
+    throw new Error(where + " must be a data frame or a list of rows, each with named values.");
+  }
+  if (!given.length) return [];
+  const cols = ref.columns.map((c) => c.name);
+  const have = [...new Set(given.flatMap((r) => Object.keys(r)))];
+  const [unknown] = have.filter((c) => !cols.includes(c)).sort(byCodePoint);
+  if (unknown !== undefined) throw new Error(where + " has no column named " + brief(unknown) + ".");
+  for (const c of ref.columns) {
+    if (!have.includes(c.name) && !c.optional && !c.number_rows) {
+      throw new Error(where + " needs the column " + c.name + ".");
+    }
+  }
+  return given.map((r, i) =>
+    ref.columns.map((c) => {
+      if (c.number_rows && !have.includes(c.name)) return String(i + 1);
+      return referenceValue(Object.hasOwn(r, c.name) ? r[c.name] : null, c, where + ", row " + (i + 1) + ": ");
+    })
+  );
+}
+
+function referenceValue(v, col, where) {
+  if (v === null || v === undefined) return null;
+  const bad = (what) => {
+    throw new Error(where + col.name + " must be " + what + ".");
+  };
+  switch (col.type) {
+    case "INTEGER":
+      if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) > 2147483647) bad("a whole number");
+      return String(v);
+    case "DOUBLE":
+      if (typeof v !== "number" || !Number.isFinite(v)) bad("a number");
+      return formatDouble(v);
+    case "BOOLEAN":
+      if (typeof v !== "boolean") bad("true or false");
+      return v ? "true" : "false";
+    case "DATE":
+      if (!isIsoDate(v)) bad("a date (YYYY-MM-DD)");
+      return v;
+    case "VARCHAR":
+      if (typeof v !== "string") bad("text");
+      if (!storable(v)) throw new Error(where + col.name + " holds a character that cannot be stored.");
+      return v;
+    default:
+      return bad("left out: columns of type " + col.type + " cannot be set");
+  }
+}
+
+// R: ds_reference(). The rows of one reference table, as objects that
+// runStudy() takes back in `reference`.
+export function referenceTable(engine, id) {
+  const ref = engine.reference.find((r) => r.id === id);
+  if (!ref) throw new Error("There is no reference table named " + id + ".");
+  const value = (x, type) => {
+    if (x === null) return null;
+    if (type === "INTEGER" || type === "DOUBLE") return Number(x);
+    return type === "BOOLEAN" ? String(x).toLowerCase() === "true" : x;
+  };
+  return ref.rows.map((r) => Object.fromEntries(ref.columns.map((c, i) => [c.name, value(r[i], c.type)])));
+}
+
+// R: work_out_params(). A parameter that declares `work_out` is worked out
+// by its SELECT when the parameter named in `when` has the value given there.
+async function workOutParams(run, declared) {
+  for (const [nm, d] of Object.entries(declared)) {
+    if (!workedOut(d, (other) => run.params[other])) continue;
+    const type = d.type === "integer" ? "INTEGER" : "DOUBLE";
+    await run.db.exec("UPDATE params SET " + nm + " = CAST((" + d.work_out.sql + ") AS " + type + ")");
+    run.params[nm] = (await run.db.query("SELECT " + nm + " AS v FROM params")).rows[0].v;
+  }
+}
+
+// R: check_reference(). The first problem the tables' checks find stops the run.
+async function checkReference(db, engine) {
+  for (const ref of engine.reference) {
+    for (const sql of ref.checks || []) {
+      const { columns, rows } = await db.query(sql);
+      if (rows.length) throw new Error(brief(rows[0][columns[0]], 1000));
+    }
+  }
 }
 
 // R: create_tables()
@@ -178,9 +367,9 @@ async function createTables(db, engine) {
 }
 
 // R: new_run(). The database must be empty of the run's tables.
-async function newRun(db, engine, { params = {}, seed = 1, maxDepth = 12, onProgress = null } = {}) {
+// values: the parameters as resolveParams() gives them.
+async function newRun(db, engine, values, { seed = 1, maxDepth = 12, onProgress = null } = {}) {
   const root = engine.root;
-  const values = resolveParams(params, engine.params || {});
   const run = {
     db,
     engine,
@@ -200,6 +389,9 @@ async function newRun(db, engine, { params = {}, seed = 1, maxDepth = 12, onProg
   await createTables(db, engine);
   const lit = Object.entries(values).map(([nm, v]) => paramLiteral(v) + " AS " + nm);
   await db.exec("CREATE TABLE params AS SELECT " + (lit.length ? lit.join(", ") : "1 AS no_params"));
+  // The checks come first: they are what says that a plan cannot be followed.
+  await checkReference(db, engine);
+  await workOutParams(run, engine.params || {});
   return run;
 }
 
@@ -218,9 +410,149 @@ function progress(run, workflow, depth) {
   });
 }
 
+// R: ds_config(). A study file, study.yaml, as a parsed document, read into
+// { id, seed, params, reference, protocol } and checked. runStudy() does it by
+// itself for its option `config`.
+const readHere = new WeakSet();
+export function readConfig(document, engine) {
+  if (typeof document === "object" && document !== null && readHere.has(document)) return document;
+  const config = configParts(document, engine);
+  // Every value is checked now, so that a file is refused when it is read.
+  studySettings(engine, { config }, false);
+  readHere.add(config);
+  return config;
+}
+
+// R: ds_write_config(). The study of a run as a study file: a plain object, to
+// be written as JSON or YAML, with every setting and every table in full.
+// Running it gives the same study. It lacks the parts `study` and `build`,
+// which other tools ask for. `months` is left out when study_end works it out.
+export function configOf(run) {
+  const { engine, params } = run;
+  const id = params.study_id;
+  if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(id)) {
+    const like = String(id ?? "").replace(/[A-Z]/g, (c) => c.toLowerCase()).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    throw new Error("A study file's id has only lower-case letters, digits and hyphens, and this study's is " + brief(id ?? "missing") +
+      ". Run it with another study_id" + (like ? ", such as " + brief(like) : "") + ".");
+  }
+  // A larger number stays a text, which some readers need to have it exactly;
+  // it draws the same.
+  const seed = /^(0|-?[1-9]\d{0,9})$/.test(run.seed) && Math.abs(Number(run.seed)) <= 2147483647 ? Number(run.seed) : run.seed;
+  const document = { format: STUDY_FORMAT, id, origin: "simulated", seed };
+  for (const part of GROUPS) {
+    document[part] = {};
+    for (const [nm, d] of Object.entries(engine.params)) {
+      if (nm !== "study_id" && d.group === part && !workedOut(d, (other) => params[other])) document[part][nm] = params[nm];
+    }
+    for (const ref of engine.reference.filter((r) => r.replace && r.group === part)) {
+      const rows = referenceTable(engine, ref.id);
+      const empty = ref.columns.filter((c) => c.optional && rows.every((r) => r[c.name] === null)).map((c) => c.name);
+      for (const r of rows) for (const name of empty) delete r[name];
+      document[part][ref.id] = rows;
+    }
+  }
+  return document;
+}
+
+// R: study_settings(). The settings of a study from what it is given, the
+// last to speak winning: the defaults, the protocol, the study file (config),
+// then params and reference. A protocol given beside a study file stands in for
+// the file's whole protocol part: the protocol, settings and tables there.
+function studySettings(shipped, { params = {}, reference = {}, protocol = null, config = null }, sized = true) {
+  const declared = shipped.params || {};
+  const notes = [];
+  const standsIn = config !== null && protocol !== null;
+  const said = params;
+  if (standsIn) {
+    config = withoutProtocolPart(config, shipped);
+    if (config.leftOut) {
+      notes.push("The protocol given in the call stands in for the study file's whole protocol part: " +
+        "the protocol file it names, and every setting and table there.");
+    }
+  }
+  if (config !== null) {
+    protocol ??= config.protocol;
+    params = overParams(config.params, namedList(params, "params"), declared);
+    reference = { ...config.reference, ...namedList(reference ?? {}, "reference") };
+  }
+  if (protocol !== null) {
+    const p = isReadProtocol(protocol) ? protocol : readProtocol(protocol, shipped);
+    params = overParams(p.params, namedList(params, "params"), declared);
+    reference = { ...p.reference, ...namedList(reference ?? {}, "reference") };
+    notes.push(...p.notes);
+  }
+  const engine = setReference(shipped, reference);
+  const values = resolveParams(params, declared, engine.param_sums || []);
+  if (protocol !== null) {
+    if (sized && !Object.hasOwn(params, "n_participants")) {
+      const size = plannedSize(values, declared.n_participants.max);
+      values.n_participants.value = size.n;
+      notes.push(size.note);
+    }
+    if (standsIn) {
+      // What the file says of the size and the length still holds, and the
+      // protocol's own notes say otherwise.
+      const fromFile = (nm) => [config.params, params].every((x) => Object.hasOwn(x, nm)) && !Object.hasOwn(said, nm);
+      if (fromFile("n_participants")) notes.push("The study file sets n_participants, so " + values.n_participants.value + " are screened.");
+      const set = ["months", "study_end"].find(fromFile);
+      if (set && !Object.hasOwn(said, "months") && values.study_end.value === "months") {
+        notes.push("The study file sets " + set + ", so the study ends at " + values.months.value +
+          " months, also when the protocol's last visit is later.");
+      }
+    }
+    const on = Object.entries(values).filter(([nm, v]) => declared[nm].group === "findings" && typeof v.value === "number" && v.value > 0);
+    if (on.length) {
+      notes.push("Errors planted on purpose, each of which 0 turns off: " +
+        on.map(([nm, v]) => nm + " " + formatDouble(v.value, 15)).join(", ") + ".");
+    }
+  }
+  return { engine, values, notes };
+}
+
+// R: planned_size(). How many a study with a protocol screens when it is not
+// told: as many as enroll the number planned, on average.
+function plannedSize(values, most) {
+  const planned = values.n_planned.value;
+  const rate = values.screen_fail_rate.value;
+  if (planned === 0) {
+    const n = values.n_participants.value;
+    return { n, note: "The study has no planned number of participants, so " + n + " are screened." };
+  }
+  const own = " Give n_participants, the number to screen.";
+  if (rate === 1) {
+    throw new Error("With a screen_fail_rate of 1 nobody is enrolled, so the " + planned + " participants planned cannot be reached." + own);
+  }
+  // The margin keeps 90 / (1 - 0.1) at 100 whatever the rounding.
+  const n = Math.ceil((planned / (1 - rate)) * (1 - 1e-9));
+  const share = formatDouble(rate, 15);
+  if (n > most) {
+    throw new Error("To enroll the " + planned + " participants planned at a screen_fail_rate of " + share + ", " + formatDouble(n, 15) +
+      " would have to be screened, and the most is " + most + "." + own);
+  }
+  return { n, note: planned + " participants are planned, and a share of " + share + " fails screening, so " + n + " are screened. " +
+    "That enrolls about the number planned: a few more or fewer, by chance." };
+}
+
 // R: ds_run(). Simulates a study and returns the run (keep it for snapshot()).
+// options: params, seed, reference (rows for reference tables, as for
+// setReference), protocol (a parsed protocol file, or the very object that
+// readProtocol() returned, not a copy of it), config (a parsed study file,
+// study.yaml, or what readConfig() returned: a whole study, its seed
+// included), maxDepth, onProgress.
+// What wins, from the last to the first: params, reference and seed; the
+// settings and tables of the study file; the protocol; the defaults. A
+// protocol given here stands in for the study file's whole protocol part: its
+// protocol.file, and every setting and table there.
 export async function runStudy(db, engine, options = {}) {
-  const run = await newRun(db, engine, options);
+  const protocol = options.protocol ?? null;
+  let config = options.config ?? null;
+  // Beside a protocol the file's own is not read, so it may be missing.
+  if (config !== null && !readHere.has(config)) {
+    config = protocol === null ? readConfig(config, engine) : configParts(config, engine, false);
+  }
+  const study = studySettings(engine, { ...options, protocol, config });
+  const run = await newRun(db, study.engine, study.values, { ...options, seed: options.seed === undefined ? config?.seed : options.seed });
+  run.notes = study.notes;
   const root = run.root;
   const dt = "start_dt" in run.params ? "CAST(start_dt AS DATE)" : "CAST(NULL AS DATE)";
   await db.exec(

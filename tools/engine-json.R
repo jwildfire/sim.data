@@ -11,6 +11,8 @@ engine_json <- function(wfs) {
   # JavaScript engine runs exactly the same text.
   sql_text <- getFromNamespace("sql_text", "sim.data")
   sql_split <- getFromNamespace("sql_split", "sim.data")
+  param_group <- getFromNamespace("param_group", "sim.data")
+  table_group <- getFromNamespace("table_group", "sim.data")
 
   list_field <- function(x) I(as.character(unlist(x)))
   meta_json <- function(m) {
@@ -60,7 +62,15 @@ engine_json <- function(wfs) {
   reference <- unname(lapply(wfs$reference, function(r) {
     list(
       id = r$id, name = r$name,
-      columns = lapply(r$columns, function(c) list(name = c$name, type = c$type)),
+      replace = isTRUE(r$replace),
+      # What a page needs to offer the table: its part of a study file, and words.
+      group = if (isTRUE(r$replace)) table_group(r) else NA_character_,
+      description = r$description %||% "",
+      columns = lapply(r$columns, function(c) {
+        c(list(name = c$name, type = c$type), if (isTRUE(c$optional)) list(optional = TRUE),
+          if (isTRUE(c$number_rows)) list(number_rows = TRUE))
+      }),
+      checks = I(as.character(r$checks)),
       # Values as the text the R engine casts (as.character of the YAML value).
       rows = lapply(r$rows, function(row) lapply(row, function(x) if (is.null(x)) NULL else as.character(x)))
     )
@@ -72,11 +82,17 @@ engine_json <- function(wfs) {
   root <- names(wfs$workflows)[vapply(wfs$workflows, function(w) identical(w$level, "study"), logical(1))]
   pdecl <- wfs$workflows[[root]]$meta$Params %||% list()
   params <- lapply(pdecl, function(d) {
-    list(
-      type = d$type %||% "string",
-      default = d$default,
-      description = if (is.character(d$description)) d$description else ""
+    c(
+      list(group = param_group(d), type = d$type %||% "string", default = d$default),
+      d[intersect(c("min", "max"), names(d))],
+      if (!is.null(d$values)) list(values = list_field(d$values)),
+      if (!is.null(d$at_most)) list(at_most = d$at_most),
+      if (!is.null(d$work_out)) list(work_out = list(when = d$work_out$when, sql = trimws(d$work_out$sql))),
+      list(description = if (is.character(d$description)) d$description else "")
     )
+  })
+  param_sums <- lapply(wfs$workflows[[root]]$meta$ParamSums %||% list(), function(s) {
+    list(params = list_field(s$params), max = s$max)
   })
 
   list(
@@ -84,6 +100,7 @@ engine_json <- function(wfs) {
     version = as.character(utils::packageVersion("sim.data")),
     root = root,
     params = params,
+    param_sums = param_sums,
     macros = macros,
     macro_statements = I(sql_split(macros)),
     tables = tables,

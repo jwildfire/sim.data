@@ -28,10 +28,10 @@ steps:
         INSERT INTO raw_pk BY NAME
         SELECT
           ev.study_id AS studyid,
-          ev.pktpt,
+          ev.pk_name AS pktpt,
           CASE WHEN u(ev.event_id, 'pk_done') < 0.95 THEN 'Yes' ELSE 'No' END AS pkperf,
           ev.subjid,
-          ev.visnam AS foldername,
+          ev.visit_name AS foldername,
           strftime(ev.event_dt, '%Y-%m-%d') AS pkdat,
           ev.pk_time,
           ev.event_id,

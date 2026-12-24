@@ -1,0 +1,193 @@
+{
+  "format": "study.builder/protocol/1",
+  "name": "'; DROP TABLE raw_visit; --",
+  "title": "<script>alert('x')</script> & \"quotes\"",
+  "source": {
+    "kind": "edited"
+  },
+  "phase": "P2' OR '1'='1",
+  "indication": "O'Hara; {{seed}} \\ %s $1",
+  "participants": 90,
+  "arms": [
+    "Placebo'; DELETE FROM arms; --",
+    "<b onmouseover=alert(1)>Low</b>",
+    "\"High\" é中😀"
+  ],
+  "epochs": [
+    "Screening",
+    "Treatment",
+    "Follow-up"
+  ],
+  "visits": [
+    {
+      "id": "v4",
+      "name": "{{seed}}",
+      "epoch": "Treatment",
+      "day": 43,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "id": "v1",
+      "name": "<img src=x onerror=alert(1)>",
+      "epoch": "Screening",
+      "day": -21,
+      "before": 0,
+      "after": 14
+    },
+    {
+      "id": "v2",
+      "name": "Baseline'); DROP TABLE params; --",
+      "epoch": "Treatment",
+      "day": 1
+    },
+    {
+      "id": "v2b",
+      "name": "a\"b'c;d",
+      "epoch": "Treatment",
+      "day": 1
+    },
+    {
+      "id": "v3",
+      "name": "Week 2 \\' || (SELECT 1) || '",
+      "epoch": "Treatment",
+      "day": 15,
+      "before": 1,
+      "after": 2
+    },
+    {
+      "id": "v5",
+      "name": "expr(stop('no'))",
+      "epoch": "Follow-up",
+      "day": 71,
+      "before": 7,
+      "after": 7
+    }
+  ],
+  "activities": [
+    {
+      "id": "a1",
+      "name": "Consent </textarea><script>",
+      "domain": null,
+      "collects": []
+    },
+    {
+      "id": "a2",
+      "name": "Vital signs",
+      "domain": "VS",
+      "collects": [
+        "Pulse"
+      ]
+    },
+    {
+      "id": "a3",
+      "name": "Chemistry panel tests",
+      "domain": "LB",
+      "collects": [
+        "Alanine aminotransferase (ALT)",
+        "Uric Acid Concentration in Serum/Plasma",
+        "Sodium Concentration in Urine",
+        "Glucose Presence in Urine",
+        "HIV",
+        "ALT'; DROP TABLE lab_tests; --",
+        "<svg/onload=alert(1)>"
+      ]
+    },
+    {
+      "id": "a4",
+      "name": "Hematology",
+      "domain": "LB",
+      "collects": []
+    },
+    {
+      "id": "a5",
+      "name": "Chemistry, coagulation",
+      "domain": "LB",
+      "collects": []
+    },
+    {
+      "id": "a6",
+      "name": "HbA1c",
+      "domain": "LB"
+    },
+    {
+      "id": "a7",
+      "name": "Stored serum sample",
+      "domain": "LB",
+      "collects": []
+    },
+    {
+      "id": "a8",
+      "name": "Adverse events",
+      "domain": "AE",
+      "collects": []
+    },
+    {
+      "id": "a9",
+      "name": "12-lead ECG",
+      "domain": null,
+      "collects": []
+    },
+    {
+      "id": "a10",
+      "name": "Lymphocyte count only",
+      "domain": "LB",
+      "collects": [
+        "Lymphocyte Count in Blood",
+        "Mean Cell Hemoglobin Concentration"
+      ]
+    }
+  ],
+  "schedule": {
+    "v1": [
+      "a1",
+      "a2",
+      "a3",
+      "a4",
+      "a6",
+      "a9"
+    ],
+    "v2": [
+      "a2",
+      "a7",
+      "a8"
+    ],
+    "v2b": [
+      "a10"
+    ],
+    "v3": [
+      "a2",
+      "a3",
+      "a8"
+    ],
+    "v4": [
+      "a2",
+      "a5",
+      "a8",
+      "a9"
+    ],
+    "v5": [
+      "a2"
+    ]
+  },
+  "design": {
+    "model": "Parallel Study",
+    "epochs": [
+      {
+        "name": "Screening",
+        "type": "Screening Epoch"
+      },
+      {
+        "name": "Treatment",
+        "type": "Treatment Epoch"
+      },
+      {
+        "name": "Follow-up",
+        "type": "Follow-Up Epoch"
+      }
+    ]
+  },
+  "notes": [
+    "Made up: every name here is hostile text."
+  ]
+}

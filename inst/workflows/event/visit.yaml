@@ -4,7 +4,8 @@ meta:
   Description: >-
     One visit and what is collected at it: the visit record, the lab panel,
     vital signs, pharmacokinetic samples, the response assessment, and one
-    data entry record per form listed for the visit in visit_forms. Each
+    data entry record per form listed for the visit in visit_forms (no lab
+    form at a visit where no lab test is drawn). Each
     form is entered a lag after the visit drawn as an adverse event's is
     (site factor times entry_lag_mean), and never before the visit's own
     VISIT form; a table is entered with its form. A pharmacokinetic sample
@@ -14,7 +15,7 @@ meta:
     taken. The End of Treatment visit
     of a participant whose treatment ran its planned course also writes the
     end of treatment record.
-  Reads: [ev, pk_samples, visit_forms]
+  Reads: [ev, lab_tests, pk_samples, visit_forms, visit_labs]
   Appends: []
   Calls: [data_entry, lab_panel, raw_overallresponse, raw_pk, raw_visit, raw_vs, treatment_end]
 steps:
@@ -33,7 +34,10 @@ steps:
       as: lab_panel
       key: "'LB'"
       where: >-
-        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'LB')
+        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'LB')
+        AND EXISTS (SELECT 1 FROM lab_tests)
+        AND (NOT EXISTS (SELECT 1 FROM visit_labs)
+             OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -44,7 +48,7 @@ steps:
     params:
       workflow: raw_vs
       where: >-
-        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'VS')
+        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'VS')
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -58,7 +62,7 @@ steps:
       from: pk_samples p
       key: p.pk_n
       where: >-
-        ev.pk_visit = ev.visnam
+        ev.pk_visit = ev.visit_name
         AND ev.event_dt + (ev.pk_day - 1) <= least(ev.end_dt, ev.study_end_dt)
       with:
         event_dt: ev.event_dt + (ev.pk_day - 1)
@@ -70,7 +74,7 @@ steps:
     params:
       workflow: raw_overallresponse
       where: >-
-        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'RS')
+        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'RS')
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -83,7 +87,13 @@ steps:
       as: entry
       from: visit_forms f
       key: f.form
-      where: ev.form_visit = ev.visnam
+      # No lab form where no lab test is drawn.
+      where: >-
+        ev.form_visit = ev.visit_name
+        AND (ev.form <> 'LB'
+             OR (EXISTS (SELECT 1 FROM lab_tests)
+                 AND (NOT EXISTS (SELECT 1 FROM visit_labs)
+                      OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))))
       with:
         activity_dt: ev.event_dt
         event_dt: >-
@@ -97,8 +107,8 @@ steps:
       workflow: treatment_end
       as: treatment_end
       where: >-
-        ev.visnam = 'End of Treatment'
-        AND ev.first_dose_dt + ev.visit_gaps * CAST(ev.visit_gap_days AS INTEGER) <= ev.end_dt
+        ev.ends_treatment
+        AND ev.first_dose_dt + plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days) <= ev.end_dt
       with:
         entry_lag: >-
           CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)

@@ -8,6 +8,9 @@
 //     with all their columns, and the column names and types of each;
 //   - the snapshot tables (as ds_snapshot() returns them) at a few dates,
 //     including the order of their rows;
+//   - the notes of a study with a protocol;
+//   - for a study read from a study file, the same study written by
+//     configOf() and read again by both engines: it must have the same rows;
 //   - the step trace (every statement each engine ran, its text and rows).
 // The fixture cases run the small workflow set in tools/parity/fixture,
 // which takes the engine's `when` and error paths, and a set of parameter
@@ -29,6 +32,7 @@
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,10 +40,50 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
 const require = createRequire(path.join(here, "package.json"));
 
-const { runStudy, snapshot, snapshotSql, tableNames } = await import(
+const { configOf, runStudy, snapshot, snapshotSql, tableNames } = await import(
   path.join(repo, "site", "engine", "sim.data-engine.mjs")
 );
 const { wrapConnection } = await import(path.join(repo, "site", "engine", "duckdb-db.mjs"));
+
+// A row for the reference table lab_tests.
+const lab = (lab_name, more = {}) => ({
+  lb_test_n: 1, lab_panel: "PANEL", lab_name, lb_unit: "U/L", lb_lo: 7, lb_hi: 56, lb_side: "H", lb_dec: 0,
+  lb_min: 1, lb_max: 2000, lb_graded: true, ...more,
+});
+
+// A visit plan with one form and no samples at each of its visits.
+const byDay = (visit_plan) => ({
+  visit_plan,
+  visit_forms: [...new Set(visit_plan.map((v) => v.visit_name || "A"))]
+    .flatMap((form_visit) => ["VISIT", "VS", "LB"].map((form) => ({ form_visit, form }))),
+  pk_samples: [],
+});
+
+// Protocol files made from the small one of the tests by replacing a piece of
+// its text, so that they can hold what no object can: a name given twice.
+const smallText = fs.readFileSync(path.join(repo, "tests", "testthat", "fixtures", "protocol_small.json"), "utf8");
+const madeDir = fs.mkdtempSync(path.join(os.tmpdir(), "parity-"));
+process.on("exit", () => fs.rmSync(madeDir, { recursive: true, force: true }));
+const made = (i, from, to) => {
+  if (!smallText.includes(from)) throw new Error("The small protocol does not hold " + from);
+  const file = path.join(madeDir, "protocol-" + i + ".json");
+  fs.writeFileSync(file, smallText.replace(from, () => to));
+  return file;
+};
+const madeAgain = (i, from, to) => {
+  const file = path.join(madeDir, "protocol-" + i + ".json");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(from, () => to));
+  return file;
+};
+const SMALL = "tests/testthat/fixtures/protocol_small.json";
+const smallStudy = { n_participants: 12, n_sites: 2 };
+
+// The made-up protocols of the tests, and any files named on the command
+// line; each engine reads the file with its own reader.
+const protocolFiles = [
+  ...["protocol_small.json", "protocol_hostile.json", "protocol_full.json"].map((f) => path.join(repo, "tests", "testthat", "fixtures", f)),
+  ...process.argv.slice(2).map((f) => path.resolve(f)),
+];
 
 const CASES = [
   { name: "default", seed: 1, params: {}, as_of: ["2024-04-15", "2024-12-31", "2099-12-31"] },
@@ -79,6 +123,228 @@ const CASES = [
     },
     as_of: ["2024-05-31", "2024-10-31", "2025-03-01"],
   },
+  // Text seeds that hold what a JavaScript replacement text would expand, then
+  // two that try to go on as SQL, and one with backslashes and the seed's token.
+  ...["a$$b", "$&", "$'", "$`", "$`) >> 11) / 9007199254740992.0; CREATE TABLE pwn AS SELECT 42 AS a; SELECT 1 --",
+    "a\nCREATE TABLE pwn AS SELECT 42 AS a; --", "a\\1\\\\b{{seed}}"].map(
+    (seed, i) => ({ name: "seed-text-" + (i + 1), seed, params: { n_participants: 8, n_sites: 2 }, as_of: ["2024-06-30"] })
+  ),
+  // Adverse events all treated, the entry lag at its largest and the visit
+  // gap at its smallest, in the shortest study.
+  {
+    name: "at-limits",
+    seed: 5,
+    params: {
+      n_participants: 30, n_sites: 1, months: 1, visit_gap_days: 1, entry_lag_mean: 365,
+      ae_rate: 3, conmed_prob: 1, query_rate: 2, pd_rate: 1, death_rate: 0.5, dropout_rate: 0.5,
+    },
+    as_of: ["2024-01-31", "2099-12-31"],
+  },
+  // Rows given for reference tables.
+  {
+    name: "own-reference-rows",
+    seed: 11,
+    params: { n_participants: 30, n_sites: 3 },
+    reference: {
+      lab_tests: [
+        lab("ALT; DROP TABLE raw_lb; --", { lb_side: "H", lb_dec: 1 }),
+        lab("It's \"<b>quoted</b>\"", { lb_test_n: 2, lb_dec: 3, lb_lo: 0.1, lb_hi: 0.30000000000000004, lb_min: 0, lb_max: 1e-7 + 5 }),
+      ],
+      pk_samples: [],
+    },
+    as_of: ["2024-06-30"],
+  },
+  {
+    name: "three-arms",
+    seed: 12,
+    params: { n_participants: 40, n_sites: 3, phase: "P3", study_title: "It's; a \"title\" -- <i>x</i>" },
+    reference: { arms: [
+      { arm_name: "Placebo", arm_weight: 2 }, { arm_name: "Low 'n' slow; --", arm_weight: 1 },
+      { arm_name: "<b>High</b>", arm_weight: 1 },
+    ] },
+    as_of: ["2024-09-30"],
+  },
+  {
+    name: "visits-by-day",
+    seed: 13,
+    params: { n_participants: 50, n_sites: 3, study_end: "last_visit", enroll_months: 3 },
+    reference: byDay([
+      { visit_name: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visit_name: "Run-in; -- 50%/x:1", visit_day: -3, visit_after: 9 },
+      { visit_name: "Day 1", visit_day: 1 }, { visit_name: "Also day 1", visit_day: 1 },
+      { visit_name: "Week 4", visit_day: 29, visit_before: 2, visit_after: 6 },
+      { visit_name: "<i>Last</i>", visit_day: 57, visit_before: 3, visit_after: 3, ends_treatment: true, if_left_early: true },
+    ]),
+    as_of: ["2024-05-31"],
+  },
+  { name: "to-the-last-visit", seed: 14, params: { n_participants: 20, n_sites: 2, study_end: "last_visit", visit_gap_days: 21 }, as_of: ["2024-12-31"] },
+  ...protocolFiles.map((protocol) => ({
+    name: path.basename(protocol), seed: 601, params: { n_participants: 40, n_sites: 4 }, protocol, as_of: ["2024-06-30"],
+  })),
+  {
+    name: "protocol-with-own-settings",
+    seed: 15,
+    params: { n_participants: 30, n_sites: 3, months: 5, phase: "P1" },
+    protocol: protocolFiles[0],
+    reference: { arms: [{ arm_name: "Drug", arm_weight: 2 }, { arm_name: "None", arm_weight: 1 }] },
+    as_of: ["2024-05-31"],
+  },
+  // Lab tests at the ends of what the checks allow, and one worked out from
+  // another whose range is next to nothing wide.
+  {
+    name: "lab-limits", seed: 18, params: { n_participants: 40, n_sites: 2 }, as_of: ["2024-06-30"],
+    reference: { lab_tests: [
+      lab("Wide", { lb_lo: -1, lb_hi: 1, lb_min: -1e9, lb_max: 1e9, lb_dec: 6 }),
+      lab("Thin", { lb_test_n: 2, lb_from: 1, lb_ratio_lo: 1e-300, lb_ratio_hi: 1000, lb_lo: 0, lb_hi: 1e-300, lb_min: -1e9, lb_max: 1e9 }),
+    ] },
+  },
+  // Texts and lists at their limit, and one past it.
+  { name: "seed-at-limit", seed: "\u{1F600}'".repeat(5000), params: { n_participants: 3, n_sites: 1 } },
+  { name: "seed-too-long", seed: "x".repeat(10001), params: {}, error: true },
+  {
+    name: "long-list", seed: 19, params: { n_participants: 2, n_sites: 1 },
+    protocol: made("list", '"collects": ["Pulse"]', '"collects": ' + JSON.stringify(Array.from({ length: 5000 }, (_, i) => "p" + i))),
+  },
+  {
+    name: "list-too-long", seed: 19, params: {}, error: true,
+    protocol: made("list2", '"collects": ["Pulse"]', '"collects": ' + JSON.stringify(Array.from({ length: 5001 }, (_, i) => "p" + i))),
+  },
+  {
+    name: "too-many-labs", seed: 19, params: {}, error: true,
+    protocol: made("labs", '"activities": [\n    { "id": "a1", "name": "Informed consent", "domain": null, "collects": [] }',
+      '"activities": [\n    ' + ["a1", ...Array.from({ length: 4 }, (_, i) => "b" + i)].map((id, k) => JSON.stringify(
+        { id, name: id, domain: "LB", collects: Array.from({ length: 5000 }, (_, i) => "t" + k + "x" + i) })).join(", "))
+      && madeAgain("labs", '"v1": ["a1"', '"v1": ["b0", "b1", "b2", "b3", "a1"'),
+  },
+  // A file whose own keys look like settings already read, and names twice.
+  ...[
+    ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
+    ['"day": 71', '"day": 29, "day": 71'],
+    ['"name": "Example 12"', '"name": "First", "name": "Second"'],
+    ['"v5": ["a2"]', '"v5": ["a2"], "v5": ["a6"]'],
+    ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": ["\\ud83d\\ude00", "\\\\u0000"]'],
+    ['"visits": [', '"\u{1F600}": 1, "zz": null, "__proto__": 1, "age": null, "acronym": "", "visits": ['],
+    ['"id": "a2", "name": "Vital signs", "domain": "VS"', '"id": "a2", "name": "VITAL \u017Figns"'],
+    // Sizes that are not a whole number above 0, and the file's own notes.
+    ...['"90"', "30.5", "-5", "0", "true", "[90]"].map((n) => ['"participants": 90', '"participants": ' + n]),
+    ['"participants": 90', '"participants": null'],
+    ['"notes": [', '"notes": ["One\\n\\u001b[31mtwo \\u202e", "", " One\\n\\u001b[31mtwo \\u202e ", 5, null, "' + "\u{1F600}y".repeat(501) + '", '],
+    ['"name": "Informed consent"', '"name": "Informed\\u0007\\nconsent"'],
+  ].map(([from, to], i) => ({ name: "made-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("ok" + i, from, to) })),
+  {
+    name: "protocol-weighted-arms", seed: 16, params: smallStudy,
+    protocol: made("weights", '"Low dose", "High dose"', '{ "name": "Low", "weight": 0.1 }, { "name": "High", "weight": 1.7 }, { "name": "Plain" }'),
+  },
+  // No number of participants given: worked out from the number planned.
+  { name: "protocol-planned-size", seed: 20, params: { n_planned: 20, screen_fail_rate: 0.3, n_sites: 2, conmed_dup_rate: 0.1 }, protocol: protocolFiles[2] },
+  { name: "protocol-nobody-enrolled", seed: 20, params: { screen_fail_rate: 1 }, protocol: protocolFiles[2], error: true },
+  { name: "protocol-too-many", seed: 20, params: { n_planned: 1000000, screen_fail_rate: 0.30000000000000004 }, protocol: protocolFiles[2], error: true },
+  // Protocols both engines refuse, with the same sentence.
+  ...[
+    ['"Low dose"', '{ "name": "Low dose", "weight": "2" }'], ['"Low dose"', '{ "name": "Low dose", "weight": 0 }'], ['"Low dose"', '{ "weight": 2 }'],
+    ['"format": "study.builder/protocol/1"', '"format": "nonsense", "params": {}, "reference": {}'],
+    ['"format": "study.builder/protocol/1"', '"study": { "versions": [] }, "usdmVersion": "4.0.0"'],
+    ['"Low dose"', '"Low\\u0000dose"'], ['"Low dose"', '"Low\\udc00dose"'], ['"source"', '"sou\\ud800rce"'],
+    ['"id": "v2", "name"', '"name"'], ['"schedule": {', '"schedule": { "zz": [], "7": [],'],
+    ['"schedule": {', '"schedule": { "": ["a1"],'], ['"A made-up protocol for tests"', '"' + "a".repeat(10001) + '"'],
+    ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": []'],
+    ['"day": 71', '"day": 2147483647'], ['"day": 71', '"day": 36500'], ['"participants": 90', '"participants": 3000000000'], ['"participants": 90', '"participants": 1000001'],
+    ['"notes": [', '"notes": { "a": 1 }, "more": ['], ['"notes": [', '"notes": ["' + "a".repeat(10001) + '", '],
+    ['"notes": [', '"notes": [' + '"n", '.repeat(5000)],
+    ['"Low dose"', '"Low\\u001b[31m\\ndose", "Low\\u001b[31m\\ndose"'], ['"after": 7', '"after": 2147483647'],
+  ].map(([from, to], i) => ({
+    name: "bad-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("bad" + i, from, to), error: true,
+  })),
+  // Study files, as both engines are given them once read. R opens the
+  // protocol file itself; JavaScript is given what is in it. `write` adds the
+  // case of the same study written by configOf().
+  ...keptStudies().map(({ file, document, error }) => ({ name: file, params: {}, config: document, error: !!error, write: !error })),
+  {
+    name: "config-under-a-call", seed: 8, params: { n_participants: 15, months: 7 }, write: true, protocol: protocolFiles[2],
+    reference: { arms: [{ arm_name: "One", arm_weight: 0.1 }, { arm_name: "Two", arm_weight: 1 / 3 }] },
+    config: study({
+      protocol: { file: SMALL, therapeutic_area: "Test \u2028 area", arms: [{ arm_name: "Lost", arm_weight: 1 }] },
+      conduct: { n_sites: 2, dropout_rate: 0.1 + 0.2, ae_rate: 0.9 },
+    }),
+  },
+  // A protocol in the call stands in for the file's protocol part: one written
+  // in full, one that names a file, and one with nothing there.
+  ...["protocol_small.json", "protocol_full.json"].map((file) => ({
+    name: "config-other-" + file, params: { n_participants: 20 }, protocol: path.join(repo, "tests", "testthat", "fixtures", file), write: true,
+    config: keptStudies().find((s) => s.file === "study_all-parts.yaml").document, as_of: ["2024-03-31"],
+  })),
+  {
+    name: "config-nothing-to-stand-in-for", params: {}, protocol: protocolFiles[2],
+    config: study({ protocol: { study_id: "case-1" }, conduct: { n_sites: 2, n_participants: 12, screen_fail_rate: 0.1 } }),
+  },
+  // What the file still sets of the size and the length is said in the notes.
+  ...[[{}, { months: 9 }], [{ study_end: "last_visit" }, { months: 9 }], [{ months: 7 }, { months: 9 }], [{}, { study_end: "months" }],
+    [{ n_participants: 9 }, { study_end: "last_visit" }]].map(([params, conduct], i) => ({
+    name: "config-size-and-length-" + (i + 1), params, protocol: protocolFiles[2],
+    config: study({ conduct: { n_sites: 2, n_participants: 12, ...conduct } }),
+  })),
+  {
+    name: "config-names-a-lost-file", params: {}, protocol: protocolFiles[2],
+    config: study({ protocol: { file: "gone.json", phase: "P9" }, conduct: { n_sites: 2, n_participants: 12 } }),
+  },
+  { name: "config-planned-size", params: {}, config: study({ protocol: { file: SMALL, n_planned: 9 }, conduct: { n_sites: 2 } }), write: true },
+  ...[
+    { findings: { ae_rate: 0.3 } }, { conduct: { arms: [] } }, { conduct: { file: SMALL } }, { conduct: { n_people: 3, 7: 1 } },
+    { conduct: { n_sites: "2" } }, { conduct: { dropout_rate: 1.5 } }, { conduct: { enroll_months: 9, months: 8 } }, { conduct: { n_sites: null } },
+    { conduct: { study_end: "last_visit", months: 8 } }, { protocol: { arms: null } }, { protocol: { arms: [{ arm_name: "A", arm_weight: "x" }] } },
+    { protocol: { study_id: "other" } }, { protocol: { study_id: 5 } }, { protocol: { phase: "x".repeat(10001) } }, { protocol: { phase: "x\uffff" } },
+    { protocol: { phase: { a: 1 } } }, { conduct: 5 }, { conduct: [1] }, { conduct: "x" }, { conduct: { "": 1 } }, { extra: 1, Z: 1 }, { constructor: 1 },
+    { id: "a b" }, { id: 5 }, { id: "a\n" }, { id: "-a" }, { seed: 1.5 }, { seed: true }, { seed: "" }, { seed: [1] }, { seed: 2 ** 53 }, { seed: "a\uffff" },
+    { origin: "public" }, { origin: null }, { origin: ["public"] }, { format: null }, { format: "study.portfolio/study/2" },
+    { conduct: JSON.parse("[".repeat(150) + "]".repeat(150)) }, { protocol: { file: 5 } }, { protocol: { file: { format: "nonsense" } } },
+    { protocol: { file: { study: {}, usdmVersion: "3.0.0" } } }, { protocol: { arms: { a: 1 } } },
+    { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { arm_effects: [] } }, { protocol: { scores: 1 } }, { findings: { arm_effects: null } },
+    { conduct: { "a\u001b[31m\nError: \u202eb\u2028": 1 } }, { "x\r\ny": 1 },
+    { conduct: JSON.parse('{"__proto__": 1}') }, { conduct: { toString: 1 } }, JSON.parse('{"__proto__": 1}'),
+  ].map((more, i) => ({ name: "bad-config-" + (i + 1), params: {}, config: study(more), error: true })),
+  ...[5, [], [1], {}].map((config, i) => ({ name: "no-config-" + (i + 1), params: {}, config, error: true })),
+  // Empty lists are nothing given; the other shapes are refused alike.
+  { name: "empty-lists", seed: 17, params: [], reference: [], as_of: ["2024-06-30"] },
+  { name: "bad-params-list", seed: 1, params: [5], error: true },
+  { name: "bad-reference-list", seed: 1, params: {}, reference: [5], error: true },
+  { name: "bad-params-text", seed: 1, params: { study_title: "x\uffff" }, error: true },
+  { name: "bad-params-names", seed: 1, params: { zz: 1, 7: 1, Z: 1 }, error: true },
+  // Rows both engines refuse, with the same sentence.
+  ...[
+    { visit_plan: [] }, byDay([{ visit_name: "A" }, { visit_name: "B" }]), byDay([{ visit_name: "A", visit_day: 1 }, { visit_name: "B" }]),
+    byDay([{ visit_name: "A", visit_day: 0 }]), byDay([{ visit_name: "A", visit_day: "1" }]), byDay([{ visit_name: "A", visit_day: -1 }]),
+    byDay([{ visit_name: "A", visit_day: 1 }, { visit_name: "A", visit_day: 2 }]), byDay([{ visit_name: "A", visit_day: 1, visit_gaps: 0 }]),
+    byDay([{ visit_name: "A", visit_day: 5 }, { visit_name: "B", visit_day: 2 }]), byDay([{ visit_name: "", visit_day: 1 }]),
+    byDay([{ visit_name: "A", visit_day: 1, visit_before: -1 }]), byDay([{ visit_name: "A", visit_day: 40000 }]),
+    byDay([{ visit_name: "A", visit_day: -100 }, { visit_name: "B", visit_day: 1 }]),
+    byDay([{ visit_name: "A", visit_day: 1, ends_treatment: true }, { visit_name: "B", visit_day: 2, ends_treatment: true }]),
+    byDay([{ visit_name: "A", visit_day: -2, if_left_early: true }, { visit_name: "B", visit_day: 2 }]),
+    { visit_plan: [{ visit_name: "A", visit_day: 1 }] },
+    { arms: [] }, { arms: [{ arm_name: "A" }] },
+    ...[0, -1, 1000001, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
+    { arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "A", arm_weight: 1 }] }, { arms: [{ arm_name: " ", arm_weight: 1 }] },
+    { arms: [{ arm_n: 1, arm_name: "A", arm_weight: 1 }, { arm_n: 1, arm_name: "B", arm_weight: 1 }] },
+    { arms: { a: { arm_name: "A", arm_weight: 1 } } }, { arms: {} }, { "": [] }, { zz: [], 7: [] },
+    { arms: [{ zz: 1, 7: 1 }] }, { arms: [{ arm_name: "x\uffff", arm_weight: 1 }] },
+    { visit_plan: [{ visit_name: "A", visit_day: 2147483647, visit_after: 3 }] },
+    { lab_tests: [lab("INR", { lb_lo: 0.8, lb_hi: 1.1, lb_dec: 1, lb_min: 0.5, lb_max: 15 })] },
+    { lab_tests: [lab("Low", { lb_lo: 0.8, lb_hi: 1.1, lb_dec: 1, lb_min: 0.5, lb_max: 15, lb_side: "L" })] },
+    { lab_tests: [lab("No room", { lb_max: 56 })] },
+    { lab_tests: [lab("Huge", { lb_max: 1.7e308 })] }, { lab_tests: [lab("Huge", { lb_min: -1.7e308, lb_hi: 1.7e308, lb_max: 1.7e308 })] },
+    { lab_tests: [lab("A"), lab("B", { lb_test_n: 2, lb_from: 1, lb_ratio_lo: 1, lb_ratio_hi: 1e300 })] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 36501, pk_name: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 2147483647, pk_name: "A", pk_time: "B" }] },
+    { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
+    { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
+    { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },
+    { visit_forms: [{ form_visit: "Screening", form: null }] },
+    { visit_forms: [{ form_visit: "Screening", form: "VS" }, { form_visit: "Screening", form: "VS" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 1.5, pk_name: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 0, pk_name: "A\u001b[31m\nB", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 1, pktpt: "A", pk_time: "B" }] },
+    { lab_tests: [lab("A", { lb_lo: "7" })] }, { lab_tests: [lab("A", { lb_lo: 60 })] },
+    { lab_tests: [lab("A", { lb_graded: "yes" })] }, { lab_tests: [lab("A"), lab("A", { lb_test_n: 2 })] },
+    { lab_tests: [lab("A", { lb_from: 9, lb_ratio_lo: 1, lb_ratio_hi: 2 })] },
+  ].map((reference, i) => ({ name: "bad-reference-" + (i + 1), seed: 1, params: {}, reference, error: true })),
   // The fixture: `when` true, false and NULL, then the error paths.
   { name: "fixture", fixture: true, seed: 3, params: {}, as_of: ["2024-01-03", "2024-12-31"] },
   { name: "fixture-no-when", fixture: true, seed: 3, params: { prob: 0.2, n_kids: 0 }, as_of: ["2024-12-31"] },
@@ -87,17 +353,50 @@ const CASES = [
   { name: "fixture-max-depth", fixture: true, seed: 3, params: { mode: 3 }, max_depth: 6, error: true },
   // Parameter and seed values: both engines accept or reject each alike.
   ...[
-    [{ n_kids: "60" }, true], [{ n_kids: "" }, true], [{ n_kids: true }, true], [{ n_kids: [2] }, true],
+    [{ n_kids: "60" }, true], [{ n_kids: "" }, true], [{ n_kids: true }, true], [{ n_kids: [2] }, true], [{ n_kids: [] }, true], [{ prob: [1, 2] }, true], [{ label: {} }, true], [{ label: { a: 1 } }, true],
     [{ n_kids: 2.5 }, true], [{ n_kids: 3000000000 }, true], [{ prob: "0.5" }, true],
     [{ start_dt: "2024-02-30" }, true], [{ start_dt: "2024/01/05" }, true], [{ start_dt: "2024-1-5" }, true],
     [{ start_dt: 20240105 }, true], [{ label: 5 }, true], [{ label: "ok" }, false], [{ nope: 1 }, true],
     // Names on every JavaScript object, which are not parameters.
     [{ constructor: 1 }, true], [{ toString: 1 }, true], [{ hasOwnProperty: 1 }, true],
   ].map(([params, error], i) => ({ name: "params-" + (i + 1), fixture: true, seed: 1, params, error })),
+  // The declared limits of the package's own study: one step outside each, the
+  // limit on a sum, and the values of issue 8.
+  ...rangeCases(),
   ...[[2 ** 53, false], [2 ** 53 + 2, true], [-(2 ** 53) - 2, true], [1.5, true], ["123456789012345678", false]].map(
     ([seed, error], i) => ({ name: "seed-" + (i + 1), fixture: true, seed, params: {}, error })
   ),
 ];
+
+// A study file with these parts, and the small protocol as it is named there.
+function study(more) {
+  return Object.assign(Object.create(null), { format: "study.portfolio/study/1", id: "case-1", origin: "simulated", seed: 3 }, more);
+}
+
+// The study files of the tests, already read (tools/config-settings.R).
+function keptStudies() {
+  const dir = path.join(repo, "tests", "testthat", "fixtures");
+  return JSON.parse(fs.readFileSync(path.join(dir, "study_files.json"), "utf8")).map((s) => {
+    if (typeof s.document.protocol?.file === "string") s.document.protocol.file = "tests/testthat/fixtures/" + s.document.protocol.file;
+    return s;
+  });
+}
+
+// One case per limit in site/data/engine.json, built from the file so that a
+// new parameter is covered. A function, so it can stand above its use.
+function rangeCases() {
+  const engine = JSON.parse(fs.readFileSync(path.join(repo, "site", "data", "engine.json"), "utf8"));
+  const bad = [];
+  for (const [nm, d] of Object.entries(engine.params)) {
+    if (d.type === "date") bad.push({ [nm]: "1899-12-31" }, { [nm]: "2101-01-01" });
+    if (d.type !== "integer" && d.type !== "number") continue;
+    const step = d.type === "integer" ? 1 : 0.001;
+    bad.push({ [nm]: d.min - step }, { [nm]: d.max + step });
+  }
+  bad.push({ death_rate: 0.6, dropout_rate: 0.5 }, { death_rate: 0.9 });
+  bad.push({ months: 8, enroll_months: 9 }, { enroll_months: 13 }, { study_end: "never" }, { study_end: "last_visit", months: 9 });
+  return bad.map((params, i) => ({ name: "range-" + (i + 1), seed: 1, params, error: true }));
+}
 
 // --- DuckDB-Wasm in Node --------------------------------------------------
 const duckdb = require("@duckdb/duckdb-wasm/blocking");
@@ -168,8 +467,15 @@ async function jsCase(c) {
   const engine = c.fixture ? fixtureEngine : siteEngine;
   const { conn, api } = await openDb();
   let run;
+  let config = c.config;
+  const file = config?.protocol?.file;
+  // A file that is not there is not read: a protocol in the call stands in for it.
+  if (typeof file === "string" && fs.existsSync(path.join(repo, file))) {
+    config = { ...config, protocol: { ...config.protocol, file: JSON.parse(fs.readFileSync(path.join(repo, file), "utf8")) } };
+  }
   try {
-    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12 });
+    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12, reference: c.reference, config,
+      protocol: c.protocol ? JSON.parse(fs.readFileSync(c.protocol, "utf8")) : undefined });
   } catch (e) {
     conn.close();
     return { error: e && e.message ? e.message : String(e) };
@@ -203,8 +509,9 @@ async function jsCase(c) {
     workflow: t.workflow, batch: t.batch, events: t.events, depth: t.depth, step: t.step,
     kind: t.kind, target: t.target, statement: t.statement, rows: t.rows,
   }));
+  const written = c.write ? JSON.parse(JSON.stringify(configOf(run))) : null;
   conn.close();
-  return { items, trace, elapsed: run.elapsed };
+  return { items, written, trace, notes: run.notes ?? [], elapsed: run.elapsed };
 }
 
 // --- R side ------------------------------------------------------------------
@@ -234,9 +541,15 @@ function same(a, b) {
 let bad = 0;
 const js = [];
 for (const c of CASES) js.push(await jsCase(c));
+for (const [i, c] of [...CASES.entries()].filter(([, c]) => c.write && c.error !== true)) {
+  if (js[i].error) continue;
+  CASES.push({ name: c.name + " written and read", params: {}, config: js[i].written, like: i });
+  js.push(await jsCase(CASES.at(-1)));
+}
 const payload = {
   cases: CASES.map((c, i) => ({
-    name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12,
+    name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12, reference: c.reference ?? {}, protocol: c.protocol ?? null,
+    config: c.config ?? null,
     workflows: c.fixture ? fixtureDir : null,
     digests: (js[i].items || []).map((it) => ({ name: it.name, sql: it.sql, snapshot: it.snapshot || null })),
   })),
@@ -271,6 +584,14 @@ for (let i = 0; i < CASES.length; i++) {
         String(it.js.n).padStart(7) + "  " + (ok ? "equal" : "DIFFERENT")
     );
   }
+  if (c.like !== undefined) {
+    const lost = js[i].items.filter((it, k) => !same(it.js, js[c.like].items[k].js));
+    bad += lost.length;
+    console.log("  " + "rows as before writing".padEnd(w) + "  " + (lost.length ? "DIFFERENT: " + lost.map((it) => it.name).join(", ") : "equal"));
+  }
+  const nOk = same(rc.notes, js[i].notes);
+  if (!nOk) bad++;
+  console.log("  " + "notes".padEnd(w) + "  " + String(rc.notes.length).padStart(7) + "  " + String(js[i].notes.length).padStart(7) + "  " + (nOk ? "equal" : "DIFFERENT"));
   const rt = rc.trace;
   const jt = js[i].trace;
   let tOk = rt.length === jt.length;
