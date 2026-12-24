@@ -8,6 +8,7 @@
 //     with all their columns, and the column names and types of each;
 //   - the snapshot tables (as ds_snapshot() returns them) at a few dates,
 //     including the order of their rows;
+//   - the notes of a study with a protocol;
 //   - the step trace (every statement each engine ran, its text and rows).
 // The fixture cases run the small workflow set in tools/parity/fixture,
 // which takes the engine's `when` and error paths, and a set of parameter
@@ -225,6 +226,10 @@ const CASES = [
     name: "protocol-weighted-arms", seed: 16, params: smallStudy,
     protocol: made("weights", '"Low dose", "High dose"', '{ "name": "Low", "weight": 0.1 }, { "name": "High", "weight": 1.7 }, { "name": "Plain" }'),
   },
+  // No number of participants given: worked out from the number planned.
+  { name: "protocol-planned-size", seed: 20, params: { n_planned: 20, screen_fail_rate: 0.3, n_sites: 2, conmed_dup_rate: 0.1 }, protocol: protocolFiles[2] },
+  { name: "protocol-nobody-enrolled", seed: 20, params: { screen_fail_rate: 1 }, protocol: protocolFiles[2], error: true },
+  { name: "protocol-too-many", seed: 20, params: { n_planned: 1000000, screen_fail_rate: 0.30000000000000004 }, protocol: protocolFiles[2], error: true },
   // Protocols both engines refuse, with the same sentence.
   ...[
     ['"Low dose"', '{ "name": "Low dose", "weight": "2" }'], ['"Low dose"', '{ "name": "Low dose", "weight": 0 }'], ['"Low dose"', '{ "weight": 2 }'],
@@ -425,7 +430,7 @@ async function jsCase(c) {
     kind: t.kind, target: t.target, statement: t.statement, rows: t.rows,
   }));
   conn.close();
-  return { items, trace, elapsed: run.elapsed };
+  return { items, trace, notes: run.notes ?? [], elapsed: run.elapsed };
 }
 
 // --- R side ------------------------------------------------------------------
@@ -492,6 +497,9 @@ for (let i = 0; i < CASES.length; i++) {
         String(it.js.n).padStart(7) + "  " + (ok ? "equal" : "DIFFERENT")
     );
   }
+  const nOk = same(rc.notes, js[i].notes);
+  if (!nOk) bad++;
+  console.log("  " + "notes".padEnd(w) + "  " + String(rc.notes.length).padStart(7) + "  " + String(js[i].notes.length).padStart(7) + "  " + (nOk ? "equal" : "DIFFERENT"));
   const rt = rc.trace;
   const jt = js[i].trace;
   let tOk = rt.length === jt.length;

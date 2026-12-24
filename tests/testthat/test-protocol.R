@@ -55,8 +55,8 @@ test_that("a protocol's visits, labs, arms and facts are read", {
 test_that("a study follows its protocol, and what the caller gives wins", {
   r <- ds_run(list(n_participants = 60, n_sites = 4), seed = 2, protocol = small)
   on.exit(ds_close(r))
-  expect_length(r$notes, 8)
-  expect_output(print(r), "notes on the protocol: 8")
+  expect_length(r$notes, 9)
+  expect_output(print(r), "notes on the protocol: 9")
   p <- ds_protocol(small)
   s <- ds_table(r, "raw_subj")
   v <- ds_table(r, "raw_visit")
@@ -104,6 +104,47 @@ test_that("the format's own examples are read: facts, weighted arms, and what is
   m <- ds_run(list(n_participants = 10, n_sites = 2), protocol = bare, reference = list(arms = data.frame(arm_name = "Drug", arm_weight = 1)))
   on.exit(ds_close(m), add = TRUE)
   expect_setequal(ds_table(m, "raw_visit")$foldername, c("v1", "v2"))
+})
+
+test_that("a protocol study with no number of its own screens enough to enroll those planned", {
+  size <- function(..., file = small) {
+    s <- study_settings(list(...), list(), file, ds_workflows())
+    list(n = s$values$n_participants, notes = s$notes)
+  }
+  x <- size()
+  expect_identical(x$n, 120L)
+  expect_match(x$notes, "^90 participants are planned, and a share of 0.25 fails screening, so 120 are screened\\.$", all = FALSE)
+  expect_identical(size(screen_fail_rate = 0.1)$n, 100L)
+  expect_identical(size(screen_fail_rate = 0)$n, 90L)
+  expect_identical(size(screen_fail_rate = 0.3, n_planned = 100)$n, 143L)
+  # A number given wins, and nothing is said of it.
+  x <- size(n_participants = 40)
+  expect_identical(x$n, 40L)
+  expect_false(any(grepl("are screened", x$notes)))
+  p <- small_list()
+  p$participants <- NULL
+  x <- size(file = p)
+  expect_identical(x$n, 100L)
+  expect_match(x$notes, "^The protocol does not say how many participants are planned, so 100 are screened\\.$", all = FALSE)
+  expect_error(size(screen_fail_rate = 1),
+               "^With a screen_fail_rate of 1 nobody is enrolled, so the 90 participants planned cannot be reached\\. Give n_participants")
+  p$participants <- 100000L
+  expect_error(size(file = p), "at a screen_fail_rate of 0.25, 133334 would have to be screened, and the most is 100000\\. Give n_participants")
+  # A study without a protocol keeps its default, whatever is planned.
+  expect_identical(study_settings(list(n_planned = 500), list(), NULL, ds_workflows())$values$n_participants, 100L)
+  r <- ds_run(list(screen_fail_rate = 0.5, n_planned = 10, n_sites = 2), protocol = small)
+  on.exit(ds_close(r))
+  expect_equal(nrow(ds_table(r, "raw_subj")), 20)
+})
+
+test_that("a protocol study says which errors it plants, and none are added without one", {
+  notes <- function(...) study_settings(list(...), list(), small, ds_workflows())$notes
+  expect_match(notes(), "^Errors planted on purpose, each of which 0 turns off: ie_violation_rate 0.05, burden_missing_rate 0.08,", all = FALSE)
+  expect_match(notes(ie_violation_rate = 0, conmed_dup_rate = 0.1),
+               "turns off: conmed_dup_rate 0.1, burden_missing_rate 0.08, sdr_missing_rate 0.08, site_status_missing_rate 0.08\\.$", all = FALSE)
+  none <- notes(ie_violation_rate = 0, burden_missing_rate = 0, sdr_missing_rate = 0, site_status_missing_rate = 0)
+  expect_false(any(grepl("planted on purpose", none)))
+  expect_null(study_settings(list(), list(), NULL, ds_workflows())$notes)
 })
 
 test_that("a field sim.data does not know is named in a note", {

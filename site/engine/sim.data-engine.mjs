@@ -45,9 +45,9 @@ export function sqlQuote(x) {
 
 // R: format(v, digits = 17, scientific = FALSE) as used by param_literal().
 // Up to 17 significant digits, trailing zeros dropped, never in e-notation.
-function formatDouble(v) {
+function formatDouble(v, digits = 17) {
   if (!Number.isFinite(v)) throw new Error("A number parameter must be finite.");
-  let s = v.toPrecision(17);
+  let s = v.toPrecision(digits);
   if (s.includes("e")) s = expandExponent(s);
   if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, "");
   return s;
@@ -365,10 +365,9 @@ async function createTables(db, engine) {
 }
 
 // R: new_run(). The database must be empty of the run's tables.
-async function newRun(db, shipped, { params = {}, seed = 1, reference = {}, maxDepth = 12, onProgress = null } = {}) {
-  const engine = setReference(shipped, reference);
+// values: the parameters as resolveParams() gives them.
+async function newRun(db, engine, values, { seed = 1, maxDepth = 12, onProgress = null } = {}) {
   const root = engine.root;
-  const values = resolveParams(params, engine.params || {}, engine.param_sums || []);
   const run = {
     db,
     engine,
@@ -409,25 +408,66 @@ function progress(run, workflow, depth) {
   });
 }
 
+// R: study_settings(). The settings of a study from what it is given: the
+// defaults, the protocol over them, and params and reference over both.
+function studySettings(shipped, { params = {}, reference = {}, protocol = null }) {
+  const declared = shipped.params || {};
+  let notes = [];
+  if (protocol !== null) {
+    const p = isReadProtocol(protocol) ? protocol : readProtocol(protocol, shipped);
+    params = overParams(p.params, namedList(params, "params"), declared);
+    reference = { ...p.reference, ...namedList(reference ?? {}, "reference") };
+    notes = [...p.notes];
+  }
+  const engine = setReference(shipped, reference);
+  const values = resolveParams(params, declared, engine.param_sums || []);
+  if (protocol !== null) {
+    if (!Object.hasOwn(params, "n_participants")) {
+      const size = plannedSize(values, declared.n_participants.max);
+      values.n_participants.value = size.n;
+      notes.push(size.note);
+    }
+    const on = Object.entries(values).filter(([nm, v]) => declared[nm].group === "findings" && typeof v.value === "number" && v.value > 0);
+    if (on.length) {
+      notes.push("Errors planted on purpose, each of which 0 turns off: " +
+        on.map(([nm, v]) => nm + " " + formatDouble(v.value, 15)).join(", ") + ".");
+    }
+  }
+  return { engine, values, notes };
+}
+
+// R: planned_size(). How many a study with a protocol screens when it is not
+// told: enough to enroll the number planned.
+function plannedSize(values, most) {
+  const planned = values.n_planned.value;
+  const rate = values.screen_fail_rate.value;
+  if (planned === 0) {
+    const n = values.n_participants.value;
+    return { n, note: "The protocol does not say how many participants are planned, so " + n + " are screened." };
+  }
+  const own = " Give n_participants, the number to screen.";
+  if (rate === 1) {
+    throw new Error("With a screen_fail_rate of 1 nobody is enrolled, so the " + planned + " participants planned cannot be reached." + own);
+  }
+  // The margin keeps 90 / (1 - 0.1) at 100 whatever the rounding.
+  const n = Math.ceil((planned / (1 - rate)) * (1 - 1e-9));
+  const share = formatDouble(rate, 15);
+  if (n > most) {
+    throw new Error("To enroll the " + planned + " participants planned at a screen_fail_rate of " + share + ", " + formatDouble(n, 15) +
+      " would have to be screened, and the most is " + most + "." + own);
+  }
+  return { n, note: planned + " participants are planned, and a share of " + share + " fails screening, so " + n + " are screened." };
+}
+
 // R: ds_run(). Simulates a study and returns the run (keep it for snapshot()).
 // options: params, seed, reference (rows for reference tables, as for
 // setReference), protocol (a parsed protocol file, or the very object that
 // readProtocol() returned, not a copy of it; params and reference win over
 // it), maxDepth, onProgress.
 export async function runStudy(db, engine, options = {}) {
-  let given = options;
-  let notes = [];
-  if (options.protocol !== null && options.protocol !== undefined) {
-    const p = isReadProtocol(options.protocol) ? options.protocol : readProtocol(options.protocol, engine);
-    given = {
-      ...options,
-      params: overParams(p.params, namedList(options.params === undefined ? {} : options.params, "params"), engine.params || {}),
-      reference: { ...p.reference, ...namedList(options.reference ?? {}, "reference") },
-    };
-    notes = p.notes;
-  }
-  const run = await newRun(db, engine, given);
-  run.notes = notes;
+  const study = studySettings(engine, { ...options, protocol: options.protocol ?? null });
+  const run = await newRun(db, study.engine, study.values, options);
+  run.notes = study.notes;
   const root = run.root;
   const dt = "start_dt" in run.params ? "CAST(start_dt AS DATE)" : "CAST(NULL AS DATE)";
   await db.exec(

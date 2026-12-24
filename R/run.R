@@ -25,12 +25,17 @@
 #'   of the format `study.builder/protocol/1`, or what [ds_protocol()] returns.
 #'   It sets the visits, arms, labs and study record, and a study length that
 #'   reaches the last visit; anything given in `params` or `reference` wins.
+#'   Without `n_participants` the study screens enough participants to enroll
+#'   the number the protocol plans, `n_planned / (1 - screen_fail_rate)`, or 100
+#'   when it plans none.
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
 #'   trace, the elapsed seconds and, with a protocol, `notes`: what the
-#'   protocol asks for that is not simulated. The notes are about the protocol
-#'   as it was read, before anything in `params` or `reference` replaced it.
+#'   protocol asks for that is not simulated, how many are screened when you did
+#'   not say, and the errors planted on purpose (the findings of [ds_params()]),
+#'   with their values. What the notes say of the protocol is about it as it was
+#'   read, before anything in `params` or `reference` replaced it.
 #' @export
 #' @examples
 #' r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
@@ -39,16 +44,9 @@
 #' ds_close(r)
 ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = NULL,
                    max_depth = 12, verbose = FALSE, reference = list(), protocol = NULL) {
-  notes <- NULL
-  if (!is.null(protocol)) {
-    if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
-    params <- over_params(protocol$params, params, workflows)
-    reference <- over(protocol$reference, reference %||% list(), "`reference` must be a named list.")
-    notes <- protocol$notes
-  }
-  workflows <- set_reference(workflows, reference)
-  run <- new_run(params, seed, workflows, con, max_depth, verbose)
-  run$notes <- notes
+  study <- study_settings(params, reference, protocol, workflows)
+  run <- new_run(study$values, seed, study$workflows, con, max_depth, verbose)
+  run$notes <- study$notes
   root <- run$root
   DBI::dbExecute(run$con, paste0(
     "CREATE TEMP TABLE _ev_root AS SELECT ",
@@ -98,13 +96,16 @@ ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = 
 #' ds_close(r)
 ds_run_workflow <- function(id, events, params = list(), seed = 1, workflows = ds_workflows(),
                             con = NULL, max_depth = 12, verbose = FALSE) {
+  if (!inherits(workflows, "sim_data_workflows")) stop(not_workflows, call. = FALSE)
   if (!id %in% names(workflows$workflows)) {
     stop("Unknown workflow: ", id, call. = FALSE)
   }
   if (!is.data.frame(events) || !"event_id" %in% names(events)) {
     stop("`events` must be a data frame with an event_id column.", call. = FALSE)
   }
-  run <- new_run(params, seed, workflows, con, max_depth, verbose)
+  meta <- workflows$workflows[[root_id(workflows)]]$meta
+  values <- resolve_params(params, meta$Params %||% list(), meta$ParamSums %||% list())
+  run <- new_run(values, seed, workflows, con, max_depth, verbose)
   con <- run$con
   n <- nrow(events)
   if (!"parent_id" %in% names(events)) events$parent_id <- rep(NA_character_, n)
@@ -133,6 +134,73 @@ ds_run_workflow <- function(id, events, params = list(), seed = 1, workflows = d
   run
 }
 
+not_workflows <- "`workflows` must come from ds_workflows()."
+
+# The settings of a study from what it is given: the defaults, the protocol
+# over them, and `params` and `reference` over both. Gives `values`, every
+# parameter, checked; `workflows`, with the rows of its reference tables; and
+# `notes`, for a study with a protocol.
+study_settings <- function(params, reference, protocol, workflows) {
+  if (!inherits(workflows, "sim_data_workflows")) stop(not_workflows, call. = FALSE)
+  notes <- NULL
+  if (!is.null(protocol)) {
+    if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
+    params <- over_params(protocol$params, params, workflows)
+    reference <- over(protocol$reference, reference %||% list(), "`reference` must be a named list.")
+    notes <- protocol$notes
+  }
+  workflows <- set_reference(workflows, reference)
+  meta <- workflows$workflows[[root_id(workflows)]]$meta
+  declared <- meta$Params %||% list()
+  values <- resolve_params(params, declared, meta$ParamSums %||% list())
+  if (!is.null(protocol)) {
+    if (!"n_participants" %in% names(params)) {
+      size <- planned_size(values, declared$n_participants$max)
+      values$n_participants <- size$n
+      notes <- c(notes, size$note)
+    }
+    notes <- c(notes, planted_errors(values, declared))
+  }
+  list(values = values, workflows = workflows, notes = notes)
+}
+
+# How many a study with a protocol screens when it is not told: enough to
+# enroll the number planned.
+planned_size <- function(values, most) {
+  planned <- limit_text(values$n_planned)
+  rate <- values$screen_fail_rate
+  if (values$n_planned == 0) {
+    return(list(n = values$n_participants, note = paste0(
+      "The protocol does not say how many participants are planned, so ", limit_text(values$n_participants), " are screened."
+    )))
+  }
+  own <- " Give n_participants, the number to screen."
+  if (rate == 1) {
+    stop("With a screen_fail_rate of 1 nobody is enrolled, so the ", planned, " participants planned cannot be reached.", own,
+      call. = FALSE
+    )
+  }
+  # The margin keeps 90 / (1 - 0.1) at 100 whatever the rounding.
+  n <- ceiling(values$n_planned / (1 - rate) * (1 - 1e-9))
+  if (n > most) {
+    stop("To enroll the ", planned, " participants planned at a screen_fail_rate of ", limit_text(rate), ", ", limit_text(n),
+      " would have to be screened, and the most is ", limit_text(most), ".", own,
+      call. = FALSE
+    )
+  }
+  list(n = as.integer(n), note = paste0(
+    planned, " participants are planned, and a share of ", limit_text(rate), " fails screening, so ", limit_text(n), " are screened."
+  ))
+}
+
+# A note on the errors a study plants on purpose, with their values.
+planted_errors <- function(values, declared) {
+  on <- Filter(function(nm) param_group(declared[[nm]]) == "findings" && is.numeric(values[[nm]]) && values[[nm]] > 0, names(values))
+  if (!length(on)) return(NULL)
+  said <- paste0(on, " ", vapply(values[on], limit_text, ""), collapse = ", ")
+  paste0("Errors planted on purpose, each of which 0 turns off: ", said, ".")
+}
+
 # The settings `given` over those of `base`, name by name.
 over <- function(base, given, not_named) {
   if (!is.list(given) || is.data.frame(given) || (length(given) && is.null(names(given)))) stop(not_named, call. = FALSE)
@@ -156,10 +224,8 @@ over_params <- function(base, given, workflows) {
   out
 }
 
-new_run <- function(params, seed, workflows, con, max_depth, verbose) {
-  if (!inherits(workflows, "sim_data_workflows")) {
-    stop("`workflows` must come from ds_workflows().", call. = FALSE)
-  }
+# A run ready to start: `values` are the parameters as resolve_params() gives them.
+new_run <- function(values, seed, workflows, con, max_depth, verbose) {
   if (length(seed) != 1L || is.na(seed) || !(is.numeric(seed) || is.character(seed))) {
     stop("`seed` must be one number or one string.", call. = FALSE)
   }
@@ -176,8 +242,6 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
     stop("A numeric `seed` must be at most 2^53 in size; give a larger seed as a string.", call. = FALSE)
   }
   root <- root_id(workflows)
-  meta <- workflows$workflows[[root]]$meta
-  values <- resolve_params(params, meta$Params %||% list(), meta$ParamSums %||% list())
 
   if (is.null(con)) {
     con <- if ("shared_home" %in% names(formals(duckdb::duckdb))) {
@@ -212,7 +276,7 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
   ))
   # The checks come first: they are what says that a plan cannot be followed.
   check_reference(con, workflows)
-  work_out_params(run, meta$Params)
+  work_out_params(run, workflows$workflows[[root]]$meta$Params)
   started <- TRUE
   run
 }

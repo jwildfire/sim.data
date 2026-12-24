@@ -81,7 +81,7 @@ one_case <- function(c) {
       statement = tr$statement[[i]], rows = tr$rows[[i]]
     )
   })
-  list(name = c$name, digests = out, trace = trace)
+  list(name = c$name, digests = out, notes = I(as.character(r$notes)), trace = trace)
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a

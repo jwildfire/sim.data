@@ -203,7 +203,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   if (is_whole(planned) && planned > 0) {
     params$n_planned <- as.integer(planned)
     notes <- c(notes, paste0(
-      "The protocol plans ", params$n_planned, " participants; the setting n_participants says how many are screened."
+      "The protocol plans ", limit_text(params$n_planned), " participants. A run screens enough to enroll them, unless it is given n_participants."
     ))
   }
 

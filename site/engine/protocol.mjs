@@ -254,7 +254,7 @@ export function readProtocol(protocol, engine) {
   if (isWhole(planned) && planned > 0) {
     params.n_planned = planned;
     notes.push(
-      "The protocol plans " + planned + " participants; the setting n_participants says how many are screened."
+      "The protocol plans " + planned + " participants. A run screens enough to enroll them, unless it is given n_participants."
     );
   }
 

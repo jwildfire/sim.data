@@ -138,5 +138,5 @@
       }
     ]
   },
-  "notes": ["The protocol plans 90 participants; the setting n_participants says how many are screened.", "In the protocol and not simulated: acronym, short_title, age, eligibility.", "Activities that are not simulated (1): Symptom score."]
+  "notes": ["The protocol plans 90 participants. A run screens enough to enroll them, unless it is given n_participants.", "In the protocol and not simulated: acronym, short_title, age, eligibility.", "Activities that are not simulated (1): Symptom score."]
 }
