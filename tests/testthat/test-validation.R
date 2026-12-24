@@ -260,3 +260,34 @@ test_that("a group that is no part of a study file is refused", {
   f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, group: other}", f[["study/study.yaml"]], fixed = TRUE)
   expect_invalid(f, "study: parameter n_kids has the group 'other' \\(use one of protocol, conduct, findings\\)")
 })
+
+test_that("what a table declares for gsm's names is checked", {
+  with <- function(from, to) {
+    f <- ok_files()
+    f[["leaf/rec.yaml"]] <- sub(from, to, rec_leaf, fixed = TRUE)
+    f
+  }
+  note <- function(more) with("{name: note, type: VARCHAR}", paste0("{name: note, type: VARCHAR, ", more, "}"))
+  expect_invalid(note("gsm: a b"), "rec: a gsm name is letters, digits and _")
+  expect_invalid(note("gsm: 5"), "rec: a gsm name is letters, digits and _")
+  expect_invalid(note("gsm: Parent"), "rec: two columns of a snapshot with gsm's names have one name")
+  expect_invalid(note("gsm: Event_ID"), "rec: two columns of a snapshot with gsm's names have one name")
+  expect_invalid(note("sql_gsm: 'note || random()'"), "rec: a sql_gsm uses random\\(\\)")
+  expect_invalid(note("sql_gsm: (SELECT max(x) FROM gone)"), "rec: a sql_gsm uses gone")
+  expect_invalid(note("sql_gsm: 'note; DROP TABLE rec'"), "rec: a sql_gsm uses something other than one expression")
+  expect_invalid(note("sql_gsm: 5"), "rec: a sql_gsm uses something other than one expression")
+  only <- function(col) with("steps:\n", paste0("  only_gsm:\n    - ", col, "\nsteps:\n"))
+  expect_invalid(only("{name: note, type: VARCHAR}"), "rec: two columns of a snapshot with gsm's names have one name")
+  expect_invalid(only("{name: more, type: TEXT}"), "rec: column more has type 'TEXT'")
+  # A name and a column that are fine; the default names do not show them.
+  f <- only("{name: more, type: INTEGER, sql_gsm: rep + 1}")
+  f[["leaf/rec.yaml"]] <- sub("{name: etype,", "{name: etype, gsm: Kind,", f[["leaf/rec.yaml"]], fixed = TRUE)
+  r <- ds_run(workflows = ds_workflows(write_workflows(f)))
+  on.exit(ds_close(r))
+  s <- ds_snapshot(r, "2030-01-01", engine_columns = FALSE)$rec
+  g <- ds_snapshot(r, "2030-01-01", engine_columns = FALSE, names = "gsm")$rec
+  expect_identical(names(s), c("parent", "etype", "rep", "note"))
+  expect_identical(names(g), c("parent", "Kind", "rep", "note", "more"))
+  expect_identical(g$more, s$rep + 1L)
+  expect_gt(nrow(g), 0)
+})

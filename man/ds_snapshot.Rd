@@ -4,7 +4,7 @@
 \alias{ds_snapshot}
 \title{Raw tables as they stood on a date}
 \usage{
-ds_snapshot(run, as_of, engine_columns = TRUE)
+ds_snapshot(run, as_of, engine_columns = TRUE, names = "sim.data")
 }
 \arguments{
 \item{run}{A \code{sim_data_run} from \code{\link[=ds_run]{ds_run()}}.}
@@ -13,14 +13,18 @@ ds_snapshot(run, as_of, engine_columns = TRUE)
 
 \item{engine_columns}{Keep the engine's columns \code{event_id} (which event
 made the row) and \code{entered_dt} (when it was entered) as the last two
-columns of every table.}
+columns of every table. Leave them out (\code{FALSE}) for gsm's workflows, which
+take every column of the site and study tables for a fact about them.}
+
+\item{names}{\code{"sim.data"} for the tables' own column names, or \code{"gsm"} for
+the names the workflows of gsm's packages read (see \code{\link[=ds_snapshot]{ds_snapshot()}}).}
 }
 \value{
 A named list of data frames, one per declared table, named by the
 table's gsm name (\code{Raw_STUDY}, \code{Raw_SITE}, \code{Raw_SUBJ}, ...), with the raw
 column names and types. Internal columns are left out. A table the study
 does not collect (\code{Raw_EG} without ECGs) is left out too. Rows are ordered
-by \code{event_id}, then by every returned column, then by \code{entered_dt}, so
+by \code{event_id}, then by every column of the table, then by \code{entered_dt}, so
 the order does not depend on the thread count.
 }
 \description{
@@ -33,9 +37,48 @@ depend on the date (time on study and on treatment, whether an adverse
 event is still ongoing). Every snapshot of a run is therefore a subset of
 every later one, apart from those date-dependent columns.
 }
+\section{Names for gsm}{
+
+With \code{names = "gsm"} the tables can go straight into the workflows of
+gsm.mapping (tried with 1.1.6 and 1.4.0) and into the metrics of gsm.kri.
+They have the same rows in the same order, and the same columns with the same
+types, but for the differences listed here.
+
+Raw_SUBJ then shows each enrolled participant's treatment arm, so a caller who
+holds the treatment codes must hide its \code{arm}, as that of Raw_Randomization.
+
+gsm.mapping's \code{Ingest()} renames columns itself, so give it the default names.
+}
+
+\section{What differs with gsm's names}{
+
+\itemize{
+\item Raw_BURDEN: \code{edc_site_id} is \code{invid}.
+\item Raw_DATACHG: \code{subjectname} is \code{subject_nsv}.
+\item Raw_DATAENT: \code{subjectname} is \code{subject_nsv}.
+\item Raw_ENROLL: \code{sfreas} is \code{sf_reason}.
+\item Raw_LB also has \code{lbresn}. The same number as rptresn, under gsm.mapping's older name for it.
+\item Raw_LB also has \code{lbresu}. Unit of the result.
+\item Raw_LB also has \code{lbnrlo}. Low end of the normal range.
+\item Raw_LB also has \code{lbnrhi}. High end of the normal range.
+\item Raw_OverallResponse: \code{foldername} is \code{response_folder}.
+\item Raw_PD: \code{subjectenrollmentnumber} is \code{subjid}, \code{crocategory} is \code{dvdecod}, \code{description} is \code{dvterm}, \code{deviationdate} is \code{dvdtm}.
+\item Raw_PK: \code{foldername} is \code{visit}.
+\item Raw_QUERY: \code{subjectname} is \code{subject_nsv}.
+\item Raw_SDRWORKLOAD: \code{study_id} is \code{studyid}, \code{site_id} is \code{invid}.
+\item Raw_SITE: \code{protocol} is \code{studyid}, \code{pi_number} is \code{invid}, \code{pi_first_name} is \code{InvestigatorFirstName}, \code{pi_last_name} is \code{InvestigatorLastName}, \code{city} is \code{City}, \code{state} is \code{State}, \code{country} is \code{Country}.
+\item Raw_STUDY: \code{protocol_number} is \code{studyid}.
+\item Raw_SUBJ also has \code{arm}. Treatment arm of an enrolled participant, blank for others; shown from the day of enrollment, which may be before Raw_Randomization has the record.
+\item Raw_VISIT: \code{foldername} is \code{visit}.
+\item Raw_VS: \code{project} is \code{studyid}, \code{bsaentry} is \code{bsa}, \code{foldername} is \code{visit}.
+\item Site ids, in every table that has one, start with \code{SITE} and not with \verb{0X} (\code{SITE001}), so that a CSV file keeps them as text.
+}
+}
+
 \examples{
 r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
 s <- ds_snapshot(r, "2024-06-30")
 sapply(s, nrow)
+names(ds_snapshot(r, "2024-06-30", engine_columns = FALSE, names = "gsm")$Raw_LB)
 ds_close(r)
 }

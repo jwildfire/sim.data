@@ -36,6 +36,9 @@ what the SQL and the steps actually do, so the declared graph cannot
 drift from the code, and every table read is a known one;
 \item a table marked \code{run_only: true} has no gsm name: it is kept with the run
 and is in no snapshot;
+\item the names and SQL a table declares for snapshots with gsm's names (\code{gsm},
+\code{sql_gsm} and \code{only_gsm}, see \code{\link[=ds_snapshot]{ds_snapshot()}}) are names, each once in the
+table, and expressions over known tables;
 \item a table marked \code{optional: true} is left out of the snapshots of a run that
 has no row of it, at any date;
 \item only a leaf appends to its own table, always with

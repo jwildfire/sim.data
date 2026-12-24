@@ -18,7 +18,7 @@ table:
   gsm: Raw_SDRWORKLOAD
   columns:
     - {name: study_id, type: VARCHAR, gsm: studyid}
-    - {name: site_id, type: VARCHAR, gsm: invid}
+    - {name: site_id, type: VARCHAR, gsm: invid, sql_gsm: "replace(site_id, '0X', 'SITE')"}
     - {name: pending_sdr_visit_count, type: INTEGER, description: "Visits at the site entered on or before as_of_date and not before its last IMV; recomputed by the snapshot for its date."}
     - {name: upcoming_imv_flag, type: VARCHAR, description: "Yes when the site's next IMV, on or before the study end, falls within six weeks (41 days) of as_of_date; recomputed by the snapshot."}
     - {name: next_imv_start_date, type: DATE, description: "The next IMV, set only when upcoming_imv_flag is Yes; recomputed by the snapshot."}

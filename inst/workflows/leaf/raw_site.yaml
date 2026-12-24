@@ -14,7 +14,7 @@ table:
   gsm: Raw_SITE
   columns:
     - {name: protocol, type: VARCHAR, gsm: studyid}
-    - {name: pi_number, type: VARCHAR, gsm: invid}
+    - {name: pi_number, type: VARCHAR, gsm: invid, sql_gsm: "replace(pi_number, '0X', 'SITE')"}
     - {name: pi_first_name, type: VARCHAR, gsm: InvestigatorFirstName}
     - {name: pi_last_name, type: VARCHAR, gsm: InvestigatorLastName}
     - {name: site_status, type: VARCHAR, description: "Active up to the study end and Closed after it, recomputed by the snapshot for its date; blank ('') for a site with no status on file."}

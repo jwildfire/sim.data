@@ -17,7 +17,7 @@ table:
     - {name: foldername, type: VARCHAR, gsm: visit}
     - {name: instancename, type: VARCHAR}
     - {name: subjid, type: VARCHAR}
-    - {name: invid, type: VARCHAR}
+    - {name: invid, type: VARCHAR, sql_gsm: "replace(invid, '0X', 'SITE')"}
 steps:
   - name: sim.data::Sql
     output: rows

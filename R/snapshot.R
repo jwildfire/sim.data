@@ -13,21 +13,39 @@
 #' @param as_of The snapshot date.
 #' @param engine_columns Keep the engine's columns `event_id` (which event
 #'   made the row) and `entered_dt` (when it was entered) as the last two
-#'   columns of every table.
+#'   columns of every table. Leave them out (`FALSE`) for gsm's workflows, which
+#'   take every column of the site and study tables for a fact about them.
+#' @param names `"sim.data"` for the tables' own column names, or `"gsm"` for
+#'   the names the workflows of gsm's packages read (see [ds_snapshot()]).
+#'
+#' @section Names for gsm:
+#' With `names = "gsm"` the tables can go straight into the workflows of
+#' gsm.mapping (tried with 1.1.6 and 1.4.0) and into the metrics of gsm.kri.
+#' They have the same rows in the same order, and the same columns with the same
+#' types, but for the differences listed here.
+#'
+#' Raw_SUBJ then shows each enrolled participant's treatment arm, so a caller who
+#' holds the treatment codes must hide its `arm`, as that of Raw_Randomization.
+#'
+#' gsm.mapping's `Ingest()` renames columns itself, so give it the default names.
+#'
+#' @eval help_gsm_names()
 #'
 #' @return A named list of data frames, one per declared table, named by the
 #'   table's gsm name (`Raw_STUDY`, `Raw_SITE`, `Raw_SUBJ`, ...), with the raw
 #'   column names and types. Internal columns are left out. A table the study
 #'   does not collect (`Raw_EG` without ECGs) is left out too. Rows are ordered
-#'   by `event_id`, then by every returned column, then by `entered_dt`, so
+#'   by `event_id`, then by every column of the table, then by `entered_dt`, so
 #'   the order does not depend on the thread count.
 #' @export
 #' @examples
 #' r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
 #' s <- ds_snapshot(r, "2024-06-30")
 #' sapply(s, nrow)
+#' names(ds_snapshot(r, "2024-06-30", engine_columns = FALSE, names = "gsm")$Raw_LB)
 #' ds_close(r)
-ds_snapshot <- function(run, as_of, engine_columns = TRUE) {
+ds_snapshot <- function(run, as_of, engine_columns = TRUE, names = "sim.data") {
+  if (!isTRUE(names %in% c("sim.data", "gsm"))) stop("`names` must be \"sim.data\" or \"gsm\".", call. = FALSE)
   as_of <- as.Date(as_of)
   if (length(as_of) != 1L || is.na(as_of)) stop("`as_of` must be one date.", call. = FALSE)
   con <- run$con
@@ -69,12 +87,13 @@ ds_snapshot <- function(run, as_of, engine_columns = TRUE) {
   for (t in names(wfs$tables)) {
     tb <- wfs$tables[[t]]
     if (isTRUE(tb$optional) && !has_rows(con, t)) next
-    cols <- Filter(function(c) !isTRUE(c$internal), tb$columns)
-    nm <- vapply(cols, `[[`, character(1), "name")
-    sel <- c(nm, if (engine_columns) c("event_id", "entered_dt"))
+    cols <- snapshot_columns(tb, names)
+    sel <- c(vapply(cols, function(c) paste(c$sql, "AS", c$name), ""), if (engine_columns) c("event_id", "entered_dt"))
+    # By the table's own columns, whatever they are called here.
+    own <- vapply(snapshot_columns(tb), `[[`, "", "name")
     df <- DBI::dbGetQuery(con, paste0(
       "SELECT ", paste(sel, collapse = ", "), " FROM out_", t,
-      " ORDER BY event_id, ", paste(c(nm, "entered_dt"), collapse = ", ")
+      " ORDER BY ", paste0("out_", t, ".", c("event_id", own, "entered_dt"), collapse = ", ")
     ))
     for (c in cols) df[[c$name]] <- coerce_col(df[[c$name]], c$type)
     if (engine_columns) {
@@ -99,11 +118,35 @@ ds_snapshot <- function(run, as_of, engine_columns = TRUE) {
 #' s <- ds_snapshots(r, c("2024-03-31", "2024-06-30"))
 #' sapply(s, function(x) nrow(x$Raw_SUBJ))
 #' ds_close(r)
-ds_snapshots <- function(run, dates, engine_columns = TRUE) {
+ds_snapshots <- function(run, dates, engine_columns = TRUE, names = "sim.data") {
   dates <- sort(as.Date(dates))
-  out <- lapply(dates, function(d) ds_snapshot(run, d, engine_columns = engine_columns))
+  out <- lapply(dates, function(d) ds_snapshot(run, d, engine_columns = engine_columns, names = names))
   names(out) <- format(dates, "%Y-%m-%d")
   out
+}
+
+# The columns of a table in a snapshot: the name, the type and the SQL that
+# gives each.
+snapshot_columns <- function(tb, names = "sim.data") {
+  cols <- Filter(function(c) !isTRUE(c$internal), tb$columns)
+  if (names != "gsm") return(lapply(cols, function(c) list(name = c$name, type = c$type, sql = c$name)))
+  lapply(c(cols, tb$only_gsm), function(c) {
+    list(name = c$gsm %||% c$name, type = c$type, sql = c$sql_gsm %||% c$name)
+  })
+}
+
+# The list in the help of ds_snapshot(), from the workflow files.
+help_gsm_names <- function() {
+  lines <- function(tb) {
+    was <- vapply(snapshot_columns(tb), `[[`, "", "name")
+    now <- vapply(snapshot_columns(tb, "gsm"), `[[`, "", "name")[seq_along(was)]
+    new <- was != now
+    c(if (any(new)) paste0("* ", tb$gsm, ": ", paste0("`", was[new], "` is `", now[new], "`", collapse = ", "), "."),
+      vapply(tb$only_gsm, function(c) paste0("* ", tb$gsm, " also has `", c$name, "`. ", c$description), ""))
+  }
+  c("@section What differs with gsm's names:",
+    unlist(lapply(ds_workflows()$tables, lines)),
+    "* Site ids, in every table that has one, start with `SITE` and not with `0X` (`SITE001`), so that a CSV file keeps them as text.")
 }
 
 has_rows <- function(con, table) nrow(DBI::dbGetQuery(con, paste("SELECT 1 AS x FROM", table, "LIMIT 1"))) > 0

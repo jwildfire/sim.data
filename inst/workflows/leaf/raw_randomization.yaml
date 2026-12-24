@@ -21,7 +21,7 @@ table:
     - {name: rgmn_dt, type: DATE}
     - {name: status, type: VARCHAR, description: "Active, as in gsm.datasim."}
     - {name: subjid, type: VARCHAR}
-    - {name: invid, type: VARCHAR}
+    - {name: invid, type: VARCHAR, sql_gsm: "replace(invid, '0X', 'SITE')"}
     - {name: country, type: VARCHAR}
     - {name: arm, type: VARCHAR, description: "Treatment arm, one of the reference table arms. sim.data's own extra column; gsm.datasim's table does not have it."}
 steps:

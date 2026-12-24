@@ -27,7 +27,7 @@ table:
     - {name: compreas, type: VARCHAR}
     - {name: mincreated_dts, type: TIMESTAMP}
     - {name: subjid, type: VARCHAR}
-    - {name: invid, type: VARCHAR}
+    - {name: invid, type: VARCHAR, sql_gsm: "replace(invid, '0X', 'SITE')"}
     - {name: study_end_dt, type: DATE, description: "The participant's last day on study: the day they completed, withdrew, was lost to follow-up or died, or the study's last day for one still on study then. sim.data's own extra column; gsm.datasim's table does not have it."}
 steps:
   - name: sim.data::Sql

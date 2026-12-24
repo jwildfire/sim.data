@@ -50,6 +50,7 @@ ds_close(run)
 ```
 
 - `ds_params()` lists the study parameters with a plain label, a unit, the default and the limits (see "Parameters" below).
+- `ds_snapshot(run, "2024-12-31", names = "gsm")` gives the tables with the names the workflows of gsm.mapping read, and joins each participant's arm and each lab result's unit and limits. Its help lists what differs.
 - `ds_event_log(run)` lists every event, and `ds_trace(run)` shows which step made what.
 - `ds_graph()` describes every workflow, for drawing.
 - `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
