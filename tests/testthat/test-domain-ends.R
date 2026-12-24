@@ -305,13 +305,14 @@ test_that("anticancer starts one or two therapies after first dose and by the en
 })
 
 test_that("enrollment randomizes enrolled participants only", {
-  ev <- fixture_ev(enrolled = c(TRUE, FALSE, TRUE), sfreas = c(NA, "Withdrew consent", NA))
+  ev <- fixture_ev(enrolled = c(TRUE, FALSE, TRUE), sfreas = c(NA, "Withdrew consent", NA), arm = c("A", "A", "B"))
   r <- ds_run_workflow("enrollment", ev)
   on.exit(ds_close(r))
   x <- ds_table(r, "raw_randomization")
   expect_equal(x$subjid, c("S0001", "S0003"))
   expect_equal(x$rgmn_dt, as.Date(c("2024-05-01", "2024-07-01")))
   expect_equal(x$event_id, c("p1/randomization:1", "p3/randomization:1"))
+  expect_equal(x$arm, c("A", "B"))
   e <- ds_table(r, "raw_enroll")
   expect_equal(nrow(e), 3)
   expect_equal(e$enrollyn, c("Y", "N", "Y"))

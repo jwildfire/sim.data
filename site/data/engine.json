@@ -2306,6 +2306,39 @@
       ]
     },
     {
+      "id": "arms",
+      "name": "arms",
+      "replace": true,
+      "columns": [
+        {
+          "name": "arm_n",
+          "type": "INTEGER",
+          "number_rows": true
+        },
+        {
+          "name": "arm_name",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "arm_weight",
+          "type": "INTEGER"
+        }
+      ],
+      "checks": ["SELECT 'A study needs at least one arm.' AS problem FROM arms a HAVING count(*) = 0", "SELECT 'arms needs a number of its own (arm_n) for every arm.' AS problem FROM arms a HAVING count(*) > count(DISTINCT a.arm_n)", "SELECT 'Every arm needs a name.' AS problem FROM arms a WHERE trim(coalesce(a.arm_name, '')) = ''", "SELECT 'There is more than one arm called ' || a.arm_name || '.' AS problem FROM arms a GROUP BY a.arm_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The arm ' || a.arm_name || ' needs a weight of 1 or more.' AS problem FROM arms a WHERE coalesce(a.arm_weight, 0) < 1 ORDER BY 1"],
+      "rows": [
+        [
+          "1",
+          "Arm A",
+          "1"
+        ],
+        [
+          "2",
+          "Arm B",
+          "1"
+        ]
+      ]
+    },
+    {
       "id": "form_codes",
       "name": "form_codes",
       "replace": false,
@@ -4801,7 +4834,7 @@
       "meta": {
         "Type": "leaf",
         "ID": "raw_randomization",
-        "Description": "The randomization record (Raw_Randomization) of one enrolled participant, dated the day of enrollment and entered no earlier than the enrollment record (enroll_entered_dt). Its status is Active, as in gsm.datasim, where every randomization record is Active. The arm is one of two, each with chance one half. It is sim.data's own extra column, which gsm.datasim's table does not have, so it comes after gsm.datasim's columns.",
+        "Description": "The randomization record (Raw_Randomization) of one enrolled participant, dated the day of enrollment and entered no earlier than the enrollment record (enroll_entered_dt). Its status is Active, as in gsm.datasim, where every randomization record is Active. The arm is the participant's (drawn from the reference table arms: two arms at even chances unless other arms are given). It is sim.data's own extra column, which gsm.datasim's table does not have, so it comes after gsm.datasim's columns.",
         "Reads": ["ev"],
         "Appends": ["raw_randomization"],
         "Calls": []
@@ -4811,9 +4844,9 @@
           "name": "sim.data::Sql",
           "output": "rows",
           "params": {
-            "sql": "INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"
+            "sql": "INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  ev.arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"
           },
-          "statements": ["INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"]
+          "statements": ["INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  ev.arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"]
         }
       ]
     },
@@ -5008,8 +5041,8 @@
       "meta": {
         "Type": "participant",
         "ID": "participant",
-        "Description": "One screened participant. The draws were made when the participant was created; this step turns them into the participant's dates and fate, which everything below conforms to. Screening ends by the end of enrollment and the first dose comes by the end of the study, so a short study never enrolls or doses a participant after it ends. A nonstarter leaves end_day days after enrollment; anyone else enrolled leaves end_day days after the first dose. A participant whose planned end falls after the study end is 'ongoing': still on study on the study's last day, which becomes the last day on study. A screen failure has a reason: half fail an eligibility criterion (sfreas blank; the criterion is in Raw_IE), the rest withdraw consent, are lost to follow-up, fall outside the visit window, have an adverse event, are not enrolled at the investigator's discretion, or fail for another reason (sfreas).",
-        "Reads": ["ev"],
+        "Description": "One screened participant. The draws were made when the participant was created; this step turns them into the participant's dates, arm and fate, which everything below conforms to. Screening ends by the end of enrollment and the first dose comes by the end of the study, so a short study never enrolls or doses a participant after it ends. A nonstarter leaves end_day days after enrollment; anyone else enrolled leaves end_day days after the first dose. A participant whose planned end falls after the study end is 'ongoing': still on study on the study's last day, which becomes the last day on study. A screen failure has a reason: half fail an eligibility criterion (sfreas blank; the criterion is in Raw_IE), the rest withdraw consent, are lost to follow-up, fall outside the visit window, have an adverse event, are not enrolled at the investigator's discretion, or fail for another reason (sfreas).",
+        "Reads": ["arms", "ev"],
         "Appends": [],
         "Calls": ["participant_record"]
       },
@@ -5021,6 +5054,7 @@
             "workflow": "participant_record",
             "with": {
               "screen_dt": "ev.event_dt",
+              "arm": "(SELECT a.arm_name\n FROM (SELECT b.arm_name, b.arm_weight, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto,\n              (SELECT sum(c.arm_weight) FROM arms c) AS total\n       FROM arms b) a\n WHERE u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total >= a.upto - a.arm_weight\n   AND u(ev.event_id || '/enrollment:1/randomization:1', 'arm') * a.total < a.upto)",
               "enroll_lag": "CAST(least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) - ev.event_dt AS INTEGER)",
               "enroll_dt": "CASE WHEN ev.enrolled THEN least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) END",
               "first_dose_dt": "CASE WHEN ev.enrolled AND NOT ev.nonstarter\n     THEN least(ev.study_end_dt,\n                least(ev.enroll_end_dt, ev.event_dt + ev.enroll_lag) + ev.dose_lag) END",

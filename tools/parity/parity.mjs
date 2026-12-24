@@ -116,8 +116,22 @@ const CASES = [
     },
     as_of: ["2024-06-30"],
   },
+  {
+    name: "three-arms",
+    seed: 12,
+    params: { n_participants: 40, n_sites: 3, phase: "P3", study_title: "It's; a \"title\" -- <i>x</i>" },
+    reference: { arms: [
+      { arm_name: "Placebo", arm_weight: 2 }, { arm_name: "Low 'n' slow; --", arm_weight: 1 },
+      { arm_name: "<b>High</b>", arm_weight: 1 },
+    ] },
+    as_of: ["2024-09-30"],
+  },
   // Rows both engines refuse, with the same sentence.
   ...[
+    { arms: [] }, { arms: [{ arm_name: "A" }] },
+    ...[0, -1, 1.5, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
+    { arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "A", arm_weight: 1 }] }, { arms: [{ arm_name: " ", arm_weight: 1 }] },
+    { arms: [{ arm_n: 1, arm_name: "A", arm_weight: 1 }, { arm_n: 1, arm_name: "B", arm_weight: 1 }] },
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },

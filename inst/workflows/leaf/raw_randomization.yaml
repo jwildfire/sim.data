@@ -5,8 +5,9 @@ meta:
     The randomization record (Raw_Randomization) of one enrolled participant,
     dated the day of enrollment and entered no earlier than the enrollment
     record (enroll_entered_dt). Its status is Active, as in gsm.datasim,
-    where every randomization record is Active. The arm is one of two, each
-    with chance one half. It is sim.data's own extra column, which
+    where every randomization record is Active. The arm is the participant's
+    (drawn from the reference table arms: two arms at even chances unless
+    other arms are given). It is sim.data's own extra column, which
     gsm.datasim's table does not have, so it comes after gsm.datasim's
     columns.
   Reads: [ev]
@@ -22,7 +23,7 @@ table:
     - {name: subjid, type: VARCHAR}
     - {name: invid, type: VARCHAR}
     - {name: country, type: VARCHAR}
-    - {name: arm, type: VARCHAR, description: "Treatment arm, Arm A or Arm B. sim.data's own extra column; gsm.datasim's table does not have it."}
+    - {name: arm, type: VARCHAR, description: "Treatment arm, one of the reference table arms. sim.data's own extra column; gsm.datasim's table does not have it."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -36,7 +37,7 @@ steps:
           ev.subjid,
           ev.invid,
           ev.country,
-          CASE WHEN u(ev.event_id, 'arm') < 0.5 THEN 'Arm A' ELSE 'Arm B' END AS arm,
+          ev.arm,
           ev.event_id,
           greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt
         FROM ev
