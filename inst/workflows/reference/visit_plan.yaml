@@ -11,7 +11,9 @@ meta:
     day 1 is the screening visit. visit_before and visit_after are the
     window, in days either side of the planned day. Treatment ends at the
     visit marked ends_treatment. The visit marked if_left_early is also held
-    on the last day of a participant who leaves early.
+    on the last day of a participant who leaves early. In a plan by study day a
+    visit's draws follow its name, so a visit put in leaves the others as they
+    were; in a plan by visit gaps they follow its number.
 table:
   name: visit_plan
   replace: true

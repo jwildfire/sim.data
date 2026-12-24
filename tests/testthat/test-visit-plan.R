@@ -141,3 +141,29 @@ test_that("a plan that cannot be followed stops the run with one sentence", {
     "^visit_forms names the visit End of Treatment, which visit_plan does not have\\.$"
   )
 })
+
+test_that("a visit put in by study day leaves the rows of the others as they were", {
+  more <- by_day
+  more$visit_plan <- rbind(by_day$visit_plan[1:4, ], by_day$visit_plan[5, ], by_day$visit_plan[5:7, ])
+  # A name that reads like the path of another event is still a visit of its own.
+  more$visit_plan$visit_name[[5]] <- "Week 4/lab_panel:LB"
+  more$visit_forms <- rbind(more$visit_forms, data.frame(form_visit = "Week 4/lab_panel:LB", form = c("VISIT", "VS", "LB")))
+  p <- list(n_participants = 30, n_sites = 3, study_end = "last_visit")
+  a <- ds_run(p, seed = 6, reference = by_day)
+  b <- ds_run(p, seed = 6, reference = more)
+  on.exit({
+    ds_close(a)
+    ds_close(b)
+  })
+  expect_true("Week 4/lab_panel:LB" %in% ds_table(b, "raw_visit")$foldername)
+  expect_identical(anyDuplicated(ds_event_log(b)$event_id), 0L)
+  for (t in c("raw_visit", "raw_vs", "raw_lb")) {
+    x <- ds_table(a, t)
+    y <- ds_table(b, t)
+    visit <- if (t == "raw_lb") "visnam" else "foldername"
+    y <- y[y[[visit]] != "Week 4/lab_panel:LB", ]
+    rownames(y) <- NULL
+    expect_gt(nrow(x), 100)
+    expect_identical(y, x, info = t)
+  }
+})

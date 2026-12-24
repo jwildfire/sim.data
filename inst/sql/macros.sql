@@ -53,3 +53,12 @@ CREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS
   CAST(CASE WHEN ds_day > 0 THEN ds_day - 1
             WHEN ds_day IS NOT NULL THEN ds_day
             ELSE ds_gaps * ds_gap_days END AS INTEGER);
+
+-- visit_key: what a visit's event id ends in, and so what its draws follow.
+-- In a plan by study day that is the visit's name, so a visit put in or moved
+-- leaves the draws of the others as they were; / and % are written as in an
+-- address, since an event id is a path. In a plan by visit gaps it is the
+-- visit's number.
+CREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS
+  CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)
+       ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END;

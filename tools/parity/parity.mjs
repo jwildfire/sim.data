@@ -165,7 +165,7 @@ const CASES = [
     seed: 13,
     params: { n_participants: 50, n_sites: 3, study_end: "last_visit", enroll_months: 3 },
     reference: byDay([
-      { visit_name: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visit_name: "Run-in; --", visit_day: -3, visit_after: 9 },
+      { visit_name: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visit_name: "Run-in; -- 50%/x:1", visit_day: -3, visit_after: 9 },
       { visit_name: "Day 1", visit_day: 1 }, { visit_name: "Also day 1", visit_day: 1 },
       { visit_name: "Week 4", visit_day: 29, visit_before: 2, visit_after: 6 },
       { visit_name: "<i>Last</i>", visit_day: 57, visit_before: 3, visit_after: 3, ends_treatment: true, if_left_early: true },

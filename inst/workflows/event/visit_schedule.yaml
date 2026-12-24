@@ -25,7 +25,7 @@ steps:
       workflow: visit
       as: visit
       from: visit_plan v
-      key: v.visit_n
+      key: visit_key(v.visit_day, v.visit_n, v.visit_name)
       where: >-
         coalesce(plan_offset(ev.visit_day, ev.visit_gaps, ev.visit_gap_days), -1) < 0
         OR (ev.first_dose_dt IS NOT NULL

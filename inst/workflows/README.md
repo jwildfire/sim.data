@@ -208,6 +208,8 @@ run seed, an id and a draw name:
   places gives the same value in both.
 - Rows that share an event id (a Call with `repeat` but no `as`) need the rep in the
   name: `'cm_start_' || CAST(ev.rep AS VARCHAR)`.
+- `visit_key(day, n, name)` gives what a visit's event id ends in: its name in a
+  plan by study day, its number in a plan by visit gaps.
 - Weighted choices are a CASE over one draw:
   `CASE WHEN u(ev.event_id, 'grade') < 0.45 THEN 1 WHEN u(ev.event_id, 'grade') < 0.75 THEN 2 ... END`.
 - Counts over time are slots with a chance each (see `adverse_events`), never an

@@ -100,21 +100,19 @@ test_that("hostile names are stored as written and change nothing else", {
   st <- ds_table(a, "raw_study")
   expect_identical(c(st$protocol_title, st$protocol_indication, st$phase), c(given$title, given$indication, given$phase))
   expect_identical(DBI::dbListTables(a$con), DBI::dbListTables(b$con))
-  # The same study under other names: every table without a name in it is the same.
-  # (It has two more lab tests, the ones with hostile names.)
-  events <- function(r) {
-    e <- ds_event_log(r)
-    e$event_id[e$event_type != "lab"]
-  }
-  expect_identical(events(a), events(b))
-  for (t in setdiff(names(a$workflows$tables), "raw_lb")) {
+  # The same study under other names: a visit's draws follow its name, and
+  # everything that is not of a visit is the same.
+  of_visits <- c(
+    "raw_visit", "raw_vs", "raw_lb", "raw_overallresponse", "raw_sdrgcomp", "raw_dataent", "raw_datachg", "raw_query"
+  )
+  expect_identical(nrow(ds_table(a, "raw_visit")), nrow(ds_table(b, "raw_visit")))
+  for (t in setdiff(names(a$workflows$tables), of_visits)) {
     x <- ds_table(a, t)
     y <- ds_table(b, t)
     same <- setdiff(names(x), c(
       "studyid", "project", "protocol_number", "protocol", "study_id", "foldername", "instancename", "visnam", "arm",
-      "subjectid", "phase", "protocol_title", "protocol_indication"
+      "subjectid", "phase", "protocol_title", "protocol_indication", "timeontreatment", "trt_end_dt"
     ))
-    if (t == "raw_sdrgcomp") same <- union(same, "phase")
     expect_identical(x[same], y[same], info = t)
   }
   shot <- ds_snapshot(a, "2024-12-31")
