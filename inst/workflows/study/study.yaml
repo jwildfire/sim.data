@@ -46,6 +46,12 @@ meta:
     burden_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
     sdr_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
     site_status_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
+    phase: {type: string, default: "", description: "Phase on the study record, for example P2; empty draws one of P1 to P4."}
+    therapeutic_area: {type: string, default: Oncology, description: Therapeutic area on the study record. A label only; it changes no rate.}
+    indication: {type: string, default: "", description: Indication on the study record; empty draws an oncology one.}
+    study_title: {type: string, default: "", description: Protocol title on the study record; empty draws a placeholder.}
+    product: {type: string, default: "", description: Product name on the study record; empty draws a placeholder.}
+    n_planned: {type: integer, default: 0, min: 0, max: 1000000, description: "Planned enrollment on the study record; 0 works it out from n_participants and screen_fail_rate."}
   # Parameters whose sum has a limit: a participant dies, leaves early or completes.
   ParamSums:
     - {params: [death_rate, dropout_rate], max: 1}

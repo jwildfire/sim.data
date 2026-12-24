@@ -84,8 +84,8 @@ at_limit <- function(nm, which) {
   p
 }
 
-test_that("every parameter but the study id has a minimum and a maximum", {
-  expect_equal(limits$name[is.na(limits$min) | is.na(limits$max)], "study_id")
+test_that("every parameter but the texts has a minimum and a maximum", {
+  expect_equal(is.na(limits$min) | is.na(limits$max), limits$type == "string")
 })
 
 test_that("a value just outside a limit is refused, with the limits in the message", {
@@ -134,7 +134,7 @@ test_that("without the limits, these values do break the study", {
 test_that("the study is whole with each parameter at each of its limits", {
   # The two largest studies are too slow here: tools/param-limits-check.R runs them.
   slow <- c("n_participants max", "n_sites max")
-  for (nm in setdiff(limits$name, "study_id")) {
+  for (nm in limits$name[limits$type != "string"]) {
     for (which in c("min", "max")) {
       if (paste(nm, which) %in% slow) next
       expect_equal(whole(at_limit(nm, which)), character(), info = paste(nm, which))
