@@ -78,6 +78,22 @@ test_that("a line of % and a second document are refused", {
   for (x in c("---\na: 1", "# c\n---\na: 1\n...", "a: 1\n... # c\n# d\n", "--- # c\na: 1\n...\n...")) expect_identical(read_yaml(x), list(a = 1), info = x)
 })
 
+test_that("a byte order mark may only start the file", {
+  bom <- "\ufeff"
+  expect_identical(read_yaml(paste0(bom, "a: 1")), list(a = 1))
+  said <- "The study file could not be read: it holds a byte order mark (U+FEFF) that is not at its start. Take it out, or write it as an escape in a quoted text: \"\\ufeff\"."
+  # The yaml package skips the mark at the start of a line, so all of these reach it as YAML.
+  after <- c("a: 1", "&a b: 1", "*a : 1", "!!str a: 1", "<<: {b: 1}", "? a", "[a]: 1", "%x", "---", "# it's", "\"a\\0b\": 1", "'x: \"': 1")
+  for (x in c(paste0(bom, bom, after), paste0("a: {b: 1,\n", bom, after), paste0("a: 1\n", bom, after), paste0("a: 1\r", bom, after), paste0("a: 1\r\n", bom, after))) {
+    expect_error(read_yaml(x), said, fixed = TRUE, info = x)
+  }
+  # Inside a line it is refused too: one rule, and nothing of a text is lost unseen.
+  for (x in c("a: b\ufeffc", "a: \"\ufeff\"", "a: 1 # \ufeff", "a: |\n  \ufeffx")) expect_error(read_yaml(x), said, fixed = TRUE, info = x)
+  expect_identical(read_yaml("a: \"\\ufeffb\""), list(a = "\ufeffb"))
+  protocol <- yaml_file(paste0("format: study.builder/protocol/1\n", bom, "name: &a b"), "p.yaml")
+  expect_error(ds_protocol(protocol, shared), sub("study", "protocol", said), fixed = TRUE)
+})
+
 test_that("the same signs inside a text or a comment are only text", {
   plain <- c(
     "R&D", "a & b", "a &b", "5 * 3", "a *b", "up !20%", "Now !merged", "x !!merge", "100% !m%65rge", "a <<, b", "a << b!", "a <<", "<<x", "<< x", "<<",

@@ -128,6 +128,20 @@ test_that("a file at the size limit is read, or refused, in seconds", {
     time <- system.time(expect_error(ds_protocol(written(yaml[[nm]], "p.yaml"), shared), "^The protocol file could not be read: line [0-9]+ holds an anchor", info = nm))
     expect_lt(time[["elapsed"]], 60)
   }
+  # The yaml package skips a byte order mark at the start of a line, so a quote or
+  # an anchor behind one is not the plain text it looks like.
+  hidden <- c("study: {", "\ufeff'x: \"': 1,", paste0(sub("^  ", "", aliases(8)), ","), "? *a8 : 1, z: \"'\"}")
+  for (x in list(c(head_of, hidden), c(paste0("\ufeff\ufeff", head_of[1]), head_of[-1], "study:", aliases(8), "  ? *a8", "  : 1"))) {
+    f <- written(x)
+    before <- readBin(f, "raw", 1e4)
+    time <- system.time({
+      expect_error(ds_config(f, shared), "holds a byte order mark")
+      expect_error(ds_write_config(f, f, shared), "holds a byte order mark")
+      expect_error(ds_protocol(written(c("format: study.builder/protocol/1", hidden), "p.yaml"), shared), "holds a byte order mark")
+    })
+    expect_lt(time[["elapsed"]], 60)
+    expect_identical(readBin(f, "raw", 1e4), before)
+  }
   # Writing over a file with as many names as are read: it is read once.
   f <- written(c(head_of, paste0("study:\n", one_each("  k%d: 1\n"))))
   before <- readBin(f, "raw", 1e6)

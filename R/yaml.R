@@ -42,6 +42,14 @@ checked_yaml <- function(bytes, what, unread) {
       call. = FALSE
     )
   }
+  # A byte order mark, U+FEFF. The caller took off the one that may start a file.
+  # The yaml package skips one more there and at the start of any line, so what
+  # follows it is YAML and not the text it would be here.
+  if (any(b == 0xEFL & next_b == 0xBBL & c(next_b[-1L], 0L) == 0xBFL)) {
+    stop(unread, "it holds a byte order mark (U+FEFF) that is not at its start. Take it out, or write it as an escape in a quoted text: \"\\ufeff\".",
+      call. = FALSE
+    )
+  }
   if (yaml_marks(b) > most_yaml_marks) {
     stop("The ", what, " file holds more than ", format(most_yaml_marks, big.mark = ","),
       " of the marks : , [ { and - (with a space after it), the most that are read as YAML. Save it as JSON.",
