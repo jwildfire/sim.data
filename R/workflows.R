@@ -259,7 +259,7 @@ print.sim_data_workflows <- function(x, ...) {
 workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot")
 
 param_types <- c("integer", "number", "date", "string")
-param_keys <- c("group", "type", "default", "min", "max", "values", "at_most", "work_out", "description")
+param_keys <- c("group", "type", "default", "min", "max", "values", "at_most", "work_out", "label", "unit", "description")
 # The parts of a study file that a setting can be in (see ds_config()): what
 # the protocol says, how the trial is assumed to go, and problems planted on
 # purpose.
@@ -270,8 +270,18 @@ bad_group <- function(group, what) {
   if (is.null(group) || isTRUE(group %in% setting_groups)) return(character())
   sprintf("%s has the group '%s' (use one of %s)", what, paste(group, collapse = " "), paste(setting_groups, collapse = ", "))
 }
+# What a setting is called where people read it, and what its numbers count.
+bad_words <- function(d, what) {
+  problems <- character()
+  for (key in intersect(c("label", "unit"), names(d))) {
+    x <- d[[key]]
+    if (is.character(x) && length(x) == 1L && !is.na(x) && nchar(x) <= 60L && !is_blank(x) && identical(x, one_line(x))) next
+    problems <- c(problems, sprintf("%s needs a %s that is one line of text, of at most 60 characters", what, key))
+  }
+  problems
+}
 column_keys <- c("name", "type", "gsm", "internal", "description")
-reference_column_keys <- c("name", "type", "optional", "number_rows", "description")
+reference_column_keys <- c("name", "type", "optional", "number_rows", "label", "unit", "description")
 
 # A key a map does not take. Mostly this is the end of a description: YAML
 # cuts text without quotes at a comma inside { }.
@@ -293,7 +303,7 @@ check_params <- function(p) {
     d <- p[[nm]]
     if (!is_ident(nm)) problems <- c(problems, sprintf("study: parameter name '%s' is not lower case", nm))
     problems <- c(problems, unknown_keys(d, param_keys, paste0("study: parameter ", nm)))
-    if (is.list(d)) problems <- c(problems, bad_group(d$group, paste0("study: parameter ", nm)))
+    if (is.list(d)) problems <- c(problems, bad_group(d$group, paste0("study: parameter ", nm)), bad_words(d, paste0("study: parameter ", nm)))
     if (!is.list(d) || is.null(d$default)) {
       problems <- c(problems, sprintf("study: parameter %s needs a default", nm))
       next
@@ -387,14 +397,14 @@ check_table <- function(tb, id, reference) {
   }
   for (i in seq_along(cols)) {
     problems <- c(problems, unknown_keys(cols[[i]], if (reference) reference_column_keys else column_keys,
-                                         sprintf("%s: column %s", id, nm[[i]])))
+                                         sprintf("%s: column %s", id, nm[[i]])), bad_words(cols[[i]], sprintf("%s: column %s", id, nm[[i]])))
   }
   bad <- !ty %in% column_types
   if (any(bad)) {
     problems <- c(problems, sprintf("%s: column %s has type '%s' (use one of %s)", id, nm[bad],
                                     ty[bad], paste(column_types, collapse = ", ")))
   }
-  problems <- c(problems, bad_group(tb$group, sprintf("%s: table %s", id, tb$name)))
+  problems <- c(problems, bad_group(tb$group, sprintf("%s: table %s", id, tb$name)), bad_words(tb, sprintf("%s: table %s", id, tb$name)))
   if (!reference && any(nm %in% c("event_id", "entered_dt"))) {
     problems <- c(problems, sprintf("%s: event_id and entered_dt are added by the engine", id))
   }
@@ -657,18 +667,24 @@ root_id <- function(workflows) {
 #' protocol says; `conduct`, how the trial is assumed to go; `findings`,
 #' problems planted on purpose.
 #'
+#' `label` names it in a few plain words, for a page that shows the settings, and
+#' `unit` says what its number counts. The columns of a table have both too:
+#' `ds_workflows()$reference$arms$columns`.
+#'
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
 #' @param tables `TRUE` lists the reference tables you can fill instead (see
 #'   [ds_reference()]).
 #' @return A data frame with columns `name`, `group`, `type`, `default`, `min`,
 #'   `max` (as text, `NA` for no limit), `values` (those allowed, for a text
-#'   that takes only some) and `description`; with `tables`, the columns
-#'   `name`, `group`, `columns` and `description`.
+#'   that takes only some), `description`, `label` and `unit` (`NA` where there
+#'   is none; a share from 0 to 1 has the unit `share`); with `tables`, the columns
+#'   `name`, `group`, `columns`, `description` and `label`.
 #' @export
 #' @examples
 #' ds_params()
 #' ds_params(tables = TRUE)[, c("name", "group", "columns")]
 ds_params <- function(workflows = ds_workflows(), tables = FALSE) {
+  words <- function(x, key) vapply(x, function(d) d[[key]] %||% NA_character_, "", USE.NAMES = FALSE)
   if (isTRUE(tables)) {
     open <- unname(Filter(function(r) isTRUE(r$replace), workflows$reference))
     return(data.frame(
@@ -676,6 +692,7 @@ ds_params <- function(workflows = ds_workflows(), tables = FALSE) {
       group = vapply(open, table_group, ""),
       columns = vapply(open, function(r) paste(vapply(r$columns, `[[`, "", "name"), collapse = ", "), ""),
       description = vapply(open, function(r) r$description %||% "", ""),
+      label = words(open, "label"),
       stringsAsFactors = FALSE
     ))
   }
@@ -689,6 +706,8 @@ ds_params <- function(workflows = ds_workflows(), tables = FALSE) {
     max = vapply(p, function(x) limit_text(x$max %||% NA_character_), character(1), USE.NAMES = FALSE),
     values = vapply(p, function(x) if (length(x$values)) paste(x$values, collapse = ", ") else NA_character_, "", USE.NAMES = FALSE),
     description = vapply(p, function(x) x$description %||% "", character(1), USE.NAMES = FALSE),
+    label = words(p, "label"),
+    unit = words(p, "unit"),
     stringsAsFactors = FALSE
   )
 }

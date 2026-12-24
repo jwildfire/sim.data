@@ -7,8 +7,9 @@ meta:
 table:
   name: visit_ecgs
   replace: true
+  label: Visits with an ECG
   columns:
-    - {name: ecg_visit, type: VARCHAR}
+    - {name: ecg_visit, type: VARCHAR, label: Visit name}
 rows: []
 checks:
   - >-

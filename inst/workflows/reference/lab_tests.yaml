@@ -22,22 +22,23 @@ meta:
 table:
   name: lab_tests
   replace: true
+  label: Lab tests
   group: protocol
   columns:
-    - {name: lb_test_n, type: INTEGER, number_rows: true}
-    - {name: lab_panel, type: VARCHAR}
-    - {name: lab_name, type: VARCHAR}
-    - {name: lb_unit, type: VARCHAR}
-    - {name: lb_lo, type: DOUBLE}
-    - {name: lb_hi, type: DOUBLE}
-    - {name: lb_side, type: VARCHAR}
-    - {name: lb_dec, type: INTEGER}
-    - {name: lb_min, type: DOUBLE}
-    - {name: lb_max, type: DOUBLE}
-    - {name: lb_from, type: INTEGER, optional: true}
-    - {name: lb_ratio_lo, type: DOUBLE, optional: true}
-    - {name: lb_ratio_hi, type: DOUBLE, optional: true}
-    - {name: lb_graded, type: BOOLEAN}
+    - {name: lb_test_n, type: INTEGER, number_rows: true, label: Test number}
+    - {name: lab_panel, type: VARCHAR, label: Lab panel}
+    - {name: lab_name, type: VARCHAR, label: Test name}
+    - {name: lb_unit, type: VARCHAR, label: Unit of the result}
+    - {name: lb_lo, type: DOUBLE, label: Lower normal limit}
+    - {name: lb_hi, type: DOUBLE, label: Upper normal limit}
+    - {name: lb_side, type: VARCHAR, label: Side of abnormal results}
+    - {name: lb_dec, type: INTEGER, label: Decimal places}
+    - {name: lb_min, type: DOUBLE, label: Lowest possible result}
+    - {name: lb_max, type: DOUBLE, label: Highest possible result}
+    - {name: lb_from, type: INTEGER, optional: true, label: Worked out from test}
+    - {name: lb_ratio_lo, type: DOUBLE, optional: true, label: Smallest factor, unit: times}
+    - {name: lb_ratio_hi, type: DOUBLE, optional: true, label: Largest factor, unit: times}
+    - {name: lb_graded, type: BOOLEAN, label: Has severity grades}
 rows:
   - [1, CHEMISTRY PANEL, Alanine Aminotransferase, U/L, 7, 56, H, 0, 1, 2000, ~, ~, ~, true]
   - [2, CHEMISTRY PANEL, Aspartate Aminotransferase, U/L, 10, 40, H, 0, 1, 2000, ~, ~, ~, true]

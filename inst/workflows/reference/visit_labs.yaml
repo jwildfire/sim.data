@@ -9,10 +9,11 @@ meta:
 table:
   name: visit_labs
   replace: true
+  label: Lab tests by visit
   group: protocol
   columns:
-    - {name: lab_visit, type: VARCHAR}
-    - {name: lab_name, type: VARCHAR}
+    - {name: lab_visit, type: VARCHAR, label: Visit name}
+    - {name: lab_name, type: VARCHAR, label: Test name}
 rows: []
 checks:
   - >-

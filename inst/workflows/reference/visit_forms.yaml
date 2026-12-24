@@ -9,10 +9,11 @@ meta:
 table:
   name: visit_forms
   replace: true
+  label: Forms at each visit
   group: protocol
   columns:
-    - {name: form_visit, type: VARCHAR}
-    - {name: form, type: VARCHAR}
+    - {name: form_visit, type: VARCHAR, label: Visit name}
+    - {name: form, type: VARCHAR, label: Form code}
 rows:
   - [Screening, VISIT]
   - [Screening, DM]

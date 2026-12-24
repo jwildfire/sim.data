@@ -17,16 +17,17 @@ meta:
 table:
   name: visit_plan
   replace: true
+  label: Visit schedule
   group: protocol
   columns:
-    - {name: visit_n, type: INTEGER, number_rows: true}
-    - {name: visit_name, type: VARCHAR}
-    - {name: visit_gaps, type: INTEGER, optional: true}
-    - {name: visit_day, type: INTEGER, optional: true}
-    - {name: visit_before, type: INTEGER, optional: true}
-    - {name: visit_after, type: INTEGER, optional: true}
-    - {name: ends_treatment, type: BOOLEAN, optional: true}
-    - {name: if_left_early, type: BOOLEAN, optional: true}
+    - {name: visit_n, type: INTEGER, number_rows: true, label: Visit number}
+    - {name: visit_name, type: VARCHAR, label: Visit name}
+    - {name: visit_gaps, type: INTEGER, optional: true, label: Time after first dose, unit: visit gaps}
+    - {name: visit_day, type: INTEGER, optional: true, label: Study day}
+    - {name: visit_before, type: INTEGER, optional: true, label: Time allowed before, unit: days}
+    - {name: visit_after, type: INTEGER, optional: true, label: Time allowed after, unit: days}
+    - {name: ends_treatment, type: BOOLEAN, optional: true, label: Ends treatment}
+    - {name: if_left_early, type: BOOLEAN, optional: true, label: Held when leaving early}
 rows:
   - [1, Screening, ~, ~, ~, ~, false, false]
   - [2, VISIT 1, 0, ~, ~, ~, false, false]

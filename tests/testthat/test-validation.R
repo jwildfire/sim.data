@@ -230,6 +230,31 @@ test_that("the values, at_most and work_out of a parameter are checked when decl
   expect_equal(r$params$n_kids, 5)
 })
 
+test_that("a label or unit that is not one short line of text is refused, and a set may have none", {
+  bad <- c("3", "~", "[a, b]", "\"\"", "\" \"", "\"two\\nlines\"", "\"a\\u202eb\"", paste0("\"", strrep("x", 61), "\""))
+  for (key in c("label", "unit")) {
+    for (x in bad) {
+      f <- ok_files()
+      f[["study/study.yaml"]] <- sub("default: 3}", paste0("default: 3, ", key, ": ", x, "}"), f[["study/study.yaml"]], fixed = TRUE)
+      expect_invalid(f, paste0("study: parameter n_kids needs a ", key, " that is one line of text, of at most 60 characters"))
+    }
+  }
+  sizes <- function(table = "", column = "") {
+    c(ok_files(), "reference/sizes.yaml" = paste0("meta: {Type: reference, ID: sizes, Description: Sizes.}\ntable:\n  name: sizes\n  replace: true\n", table,
+      "  columns:\n    - {name: size, type: INTEGER", column, "}\nrows: [[1]]\n"))
+  }
+  expect_invalid(sizes("  label: [a, b]\n"), "sizes: table sizes needs a label that is one line")
+  expect_invalid(sizes(column = ", label: 5"), "sizes: column size needs a label that is one line")
+  expect_invalid(sizes(column = ", unit: true"), "sizes: column size needs a unit that is one line")
+  wf <- ds_workflows(write_workflows(sizes()))
+  expect_identical(ds_params(wf)$label, rep(NA_character_, 3))
+  expect_identical(ds_params(wf)$unit, rep(NA_character_, 3))
+  expect_identical(ds_params(wf, tables = TRUE)$label, NA_character_)
+  wf <- ds_workflows(write_workflows(sizes("  label: Sizes of things\n", ", label: One size, unit: \u00b5m")))
+  expect_identical(ds_params(wf, tables = TRUE)$label, "Sizes of things")
+  expect_identical(wf$reference$sizes$columns[[1]]$unit, "\u00b5m")
+})
+
 test_that("a group that is no part of a study file is refused", {
   f <- ok_files()
   f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, group: other}", f[["study/study.yaml"]], fixed = TRUE)

@@ -21,18 +21,19 @@ meta:
 table:
   name: scores
   replace: true
+  label: Questionnaire and rating scores
   group: conduct
   columns:
-    - {name: score_name, type: VARCHAR}
-    - {name: score_base, type: DOUBLE}
-    - {name: score_sd, type: DOUBLE}
-    - {name: score_base_sd, type: DOUBLE, optional: true}
-    - {name: score_change, type: DOUBLE, optional: true}
-    - {name: score_day, type: INTEGER, optional: true}
-    - {name: score_own, type: DOUBLE, optional: true}
-    - {name: score_min, type: DOUBLE, optional: true}
-    - {name: score_max, type: DOUBLE, optional: true}
-    - {name: score_dec, type: INTEGER, optional: true}
+    - {name: score_name, type: VARCHAR, label: Score name}
+    - {name: score_base, type: DOUBLE, label: Average before treatment}
+    - {name: score_sd, type: DOUBLE, label: Spread of the change}
+    - {name: score_base_sd, type: DOUBLE, optional: true, label: Spread before treatment}
+    - {name: score_change, type: DOUBLE, optional: true, label: Average change}
+    - {name: score_day, type: INTEGER, optional: true, label: Day the change is reached}
+    - {name: score_own, type: DOUBLE, optional: true, label: Participant's own share, unit: share}
+    - {name: score_min, type: DOUBLE, optional: true, label: Lowest possible score}
+    - {name: score_max, type: DOUBLE, optional: true, label: Highest possible score}
+    - {name: score_dec, type: INTEGER, optional: true, label: Decimal places}
 rows: []
 checks:
   - >-

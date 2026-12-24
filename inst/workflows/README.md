@@ -35,7 +35,7 @@ workflows/
 | `Appends` | Tables it inserts into (`INSERT INTO`). A leaf appends exactly its own table, and no other workflow appends to a leaf's table. |
 | `Calls` | Workflows its Call steps run. |
 | `Creates` | Snapshot workflows only: the views they create. |
-| `Params` | `study` only: the run parameters, each `{group, type, default, min, max, values, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. `group` is `protocol`, `conduct` or `findings`, the part of a study file it is written under. `values` lists the only texts a string may be. `at_most` names another parameter it may not be above (`enroll_months`). `work_out` is `{when: {parameter: value}, sql}`: a `SELECT` over `params` and reference tables that works the value out in that case (`months` when `study_end` is `last_visit`). |
+| `Params` | `study` only: the run parameters, each `{group, type, default, min, max, values, label, unit, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. `group` is `protocol`, `conduct` or `findings`, the part of a study file it is written under. `values` lists the only texts a string may be. `label` names the parameter in 2 to 5 plain words, for a page that shows the settings, and `unit` says what its number counts, where it counts something (`participants`, `days`; `share` for a share from 0 to 1). Each is one line of at most 60 characters. `at_most` names another parameter it may not be above (`enroll_months`). `work_out` is `{when: {parameter: value}, sql}`: a `SELECT` over `params` and reference tables that works the value out in that case (`months` when `study_end` is `last_visit`). |
 | `Notes` | `study` only, optional: `SELECT` statements over `params` and reference tables. Each row one returns is a sentence added to the run's `notes`: something its settings ask for that it cannot do. Both engines run them before the study starts. |
 | `ParamSums` | `study` only, optional: limits on sums of number parameters, each `{params: [a, b], max: 1}`. |
 
@@ -343,6 +343,7 @@ the rows are then no longer yours:
 table:
   name: lab_tests
   replace: true
+  label: Lab tests
   columns:
     - {name: test_n, type: INTEGER, number_rows: true}  # left out by the caller: numbered 1, 2, 3
     - {name: lab_name, type: VARCHAR}                    # needed
@@ -358,6 +359,8 @@ checks:
   a `group` too, `conduct` by default. `site_traits`, `scores` and `arm_effects`
   say how the trial goes, not what the protocol asks for, so they have
   `group: conduct`.
+- The table and each of its columns have a `label`, and a column a `unit` where one
+  holds, by the rules for a parameter.
 - A check is one `SELECT` over reference tables and `params` that returns one plain
   sentence per problem and no row when all is well. Both engines run the same text,
   before any workflow runs, and stop with the first sentence found.
@@ -484,7 +487,7 @@ core of them, without what an unusual site adds. Protocol deviations per enrolle
 30 days on study. First declare the rate in `study/study.yaml` under `Params`:
 
 ```yaml
-    pd_rate: {type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
+    pd_rate: {type: number, default: 0.25, min: 0, max: 1, label: Protocol deviations per participant, unit: per 30 days, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
 ```
 
 `event/deviations.yaml` (the first Call; the real file adds a second, keyed

@@ -113,6 +113,25 @@ test_that("every parameter and every table a caller may fill has its part of a s
   expect_match(tables$columns[tables$name == "visit_labs"], "lab_visit, lab_name")
 })
 
+test_that("every parameter, table and column of settings has a plain label, and a unit where one holds", {
+  tables <- ds_params(wfs, tables = TRUE)
+  expect_identical(names(limits), c("name", "group", "type", "default", "min", "max", "values", "description", "label", "unit"))
+  expect_identical(names(tables), c("name", "group", "columns", "description", "label"))
+  columns <- unlist(lapply(wfs$reference[tables$name], `[[`, "columns"), recursive = FALSE)
+  in_columns <- function(key) vapply(columns, function(c) c[[key]] %||% NA_character_, "", USE.NAMES = FALSE)
+  for (x in list(limits$label, tables$label, in_columns("label"))) {
+    # Two to five words, the first with a capital, and no name of the code.
+    expect_match(x, "^[A-Z][A-Za-z']*( [A-Za-z]+(-[a-z]+)?){1,4}$")
+  }
+  expect_false(anyDuplicated(c(limits$label, tables$label)) > 0)
+  # A number has a unit, but for the chance of a query, which goes up to 2.
+  expect_identical(limits$name[is.na(limits$unit)], limits$name[limits$type %in% c("string", "date") | limits$name == "query_rate"])
+  share <- limits$type == "number" & limits$min == "0" & limits$max == "1" & limits$name != "pd_rate"
+  expect_identical(limits$name[limits$unit %in% "share"], limits$name[share])
+  expect_setequal(limits$unit, c(NA, "share", "participants", "sites", "months", "days", "per 30 days"))
+  expect_setequal(in_columns("unit"), c(NA, "share", "times", "days", "visit gaps"))
+})
+
 test_that("a value just outside a limit is refused, with the limits in the message", {
   for (i in seq_len(nrow(numeric_limits))) {
     x <- numeric_limits[i, ]

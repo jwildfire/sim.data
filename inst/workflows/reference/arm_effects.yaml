@@ -18,13 +18,14 @@ meta:
 table:
   name: arm_effects
   replace: true
+  label: Effects of each arm
   group: conduct
   columns:
-    - {name: effect_arm, type: VARCHAR}
-    - {name: effect_on, type: VARCHAR}
-    - {name: effect_of, type: VARCHAR, optional: true}
-    - {name: effect_times, type: DOUBLE, optional: true}
-    - {name: effect_add, type: DOUBLE, optional: true}
+    - {name: effect_arm, type: VARCHAR, label: Treatment arm}
+    - {name: effect_on, type: VARCHAR, label: What changes}
+    - {name: effect_of, type: VARCHAR, optional: true, label: Which event or result}
+    - {name: effect_times, type: DOUBLE, optional: true, label: Times as often, unit: times}
+    - {name: effect_add, type: DOUBLE, optional: true, label: Added to the mean}
 rows: []
 checks:
   - >-

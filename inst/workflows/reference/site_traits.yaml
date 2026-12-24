@@ -22,15 +22,16 @@ meta:
 table:
   name: site_traits
   replace: true
+  label: Unusual sites
   group: conduct
   columns:
-    - {name: trait_site, type: INTEGER}
-    - {name: size, type: DOUBLE, optional: true}
-    - {name: ae_factor, type: DOUBLE, optional: true}
-    - {name: pd_factor, type: DOUBLE, optional: true}
-    - {name: pd_last_day, type: INTEGER, optional: true}
-    - {name: lab_factor, type: DOUBLE, optional: true}
-    - {name: lag_factor, type: DOUBLE, optional: true}
+    - {name: trait_site, type: INTEGER, label: Site number}
+    - {name: size, type: DOUBLE, optional: true, label: Size compared with other sites, unit: times}
+    - {name: ae_factor, type: DOUBLE, optional: true, label: Adverse event factor, unit: times}
+    - {name: pd_factor, type: DOUBLE, optional: true, label: Protocol deviation factor, unit: times}
+    - {name: pd_last_day, type: INTEGER, optional: true, label: Last day for deviations}
+    - {name: lab_factor, type: DOUBLE, optional: true, label: Severe lab result factor, unit: times}
+    - {name: lag_factor, type: DOUBLE, optional: true, label: Data entry time factor, unit: times}
 rows: []
 checks:
   - >-
