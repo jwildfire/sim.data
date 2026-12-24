@@ -90,6 +90,25 @@ test_that("every parameter but the texts has a minimum and a maximum", {
   expect_equal(is.na(limits$min) | is.na(limits$max), limits$type == "string")
 })
 
+test_that("every parameter and every table a caller may fill has its part of a study file", {
+  declared <- wfs$workflows$study$meta$Params
+  expect_true(all(vapply(declared, function(d) is.character(d$group), TRUE)))
+  expect_true(all(nzchar(limits$description)))
+  part <- function(group) limits$name[limits$group == group]
+  expect_setequal(part("protocol"), c(
+    "study_id", "study_title", "phase", "therapeutic_area", "indication", "product", "n_planned", "visit_gap_days"
+  ))
+  expect_setequal(part("findings"), c(
+    "ie_violation_rate", "burden_missing_rate", "sdr_missing_rate", "site_status_missing_rate", "conmed_dup_rate"
+  ))
+  expect_setequal(limits$group, c("protocol", "conduct", "findings"))
+  expect_identical(limits$values[limits$name == "study_end"], "months, last_visit")
+  tables <- ds_params(wfs, tables = TRUE)
+  expect_setequal(tables$name, names(ds_reference(workflows = wfs)))
+  expect_true(all(tables$group == "protocol" & nzchar(tables$description)))
+  expect_match(tables$columns[tables$name == "visit_labs"], "lab_visit, lab_name")
+})
+
 test_that("a value just outside a limit is refused, with the limits in the message", {
   for (i in seq_len(nrow(numeric_limits))) {
     x <- numeric_limits[i, ]

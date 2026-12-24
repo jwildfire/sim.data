@@ -8,11 +8,12 @@ meta:
   Appends: []
   Calls: [raw_study, site]
   Params:
-    study_id: {type: string, default: DS-001, description: "Study identifier, the studyid of every table."}
-    n_participants: {type: integer, default: 100, min: 0, max: 100000, description: Participants screened.}
-    n_sites: {type: integer, default: 10, min: 1, max: 5000, description: Sites.}
-    start_dt: {type: date, default: "2024-01-01", min: "1900-01-01", max: "2100-12-31", description: First day of the study.}
+    study_id: {group: protocol, type: string, default: DS-001, description: "Study identifier, the studyid of every table."}
+    n_participants: {group: conduct, type: integer, default: 100, min: 0, max: 100000, description: Participants screened.}
+    n_sites: {group: conduct, type: integer, default: 10, min: 1, max: 5000, description: Sites.}
+    start_dt: {group: conduct, type: date, default: "2024-01-01", min: "1900-01-01", max: "2100-12-31", description: First day of the study.}
     months:
+      group: conduct
       type: integer
       default: 12
       min: 1
@@ -30,12 +31,13 @@ meta:
                 + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)
                                    + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)
                                 AS INTEGER) FROM visit_plan p)
-    study_end: {type: string, default: months, values: [months, last_visit], description: "What ends the study: months runs it for the number of months given; last_visit runs it, in whole months, until the last participant enrolled has had the last planned visit. With a protocol the default is last_visit, unless months is given."}
-    enroll_months: {type: integer, default: 6, min: 1, max: 240, at_most: months, description: "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."}
-    screen_fail_rate: {type: number, default: 0.25, min: 0, max: 1, description: Share of screened participants who fail screening.}
-    ae_rate: {type: number, default: 0.5, min: 0, max: 3, description: Adverse events per participant per 30 days on study (at most 3).}
-    conmed_prob: {type: number, default: 0.4, min: 0, max: 1, description: Chance that an adverse event is treated with concomitant medication.}
+    study_end: {group: conduct, type: string, default: months, values: [months, last_visit], description: "What ends the study: months runs it for the number of months given; last_visit runs it, in whole months, until the last participant enrolled has had the last planned visit. With a protocol the default is last_visit, unless months is given."}
+    enroll_months: {group: conduct, type: integer, default: 6, min: 1, max: 240, at_most: months, description: "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."}
+    screen_fail_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 1, description: Share of screened participants who fail screening.}
+    ae_rate: {group: conduct, type: number, default: 0.5, min: 0, max: 3, description: Adverse events per participant per 30 days on study (at most 3).}
+    conmed_prob: {group: conduct, type: number, default: 0.4, min: 0, max: 1, description: Chance that an adverse event is treated with concomitant medication.}
     conmed_repeat_prob:
+      group: conduct
       type: number
       default: 0.1
       min: 0
@@ -45,6 +47,7 @@ meta:
         time after the first course ends. There is no second course when it would start after the
         participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings.
     conmed_dup_rate:
+      group: findings
       type: number
       default: 0
       min: 0
@@ -52,24 +55,24 @@ meta:
       description: >-
         Share, from 0 to 1, of medication records entered twice. The copy equals its original in every
         column but event_id, which ends in /dup:1, and entered_dt.
-    visit_gap_days: {type: integer, default: 28, min: 1, max: 365, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}
-    entry_lag_mean: {type: number, default: 4, min: 0, max: 365, description: "Mean days from an activity to its data entry, before the site factor."}
-    query_rate: {type: number, default: 0.25, min: 0, max: 2, description: "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."}
-    death_rate: {type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}
-    dropout_rate: {type: number, default: 0.15, min: 0, max: 1, description: Share of enrolled participants who leave the study early.}
-    ie_violation_rate: {type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}
-    pd_rate: {type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
-    consent_withdrawal_share: {type: number, default: 0.4, min: 0, max: 1, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
-    anticancer_prob: {type: number, default: 0.5, min: 0, max: 1, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
-    burden_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
-    sdr_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
-    site_status_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
-    phase: {type: string, default: "", description: "Phase on the study record, for example P2; empty draws one of P1 to P4."}
-    therapeutic_area: {type: string, default: Oncology, description: Therapeutic area on the study record. A label only; it changes no rate.}
-    indication: {type: string, default: "", description: Indication on the study record; empty draws an oncology one.}
-    study_title: {type: string, default: "", description: Protocol title on the study record; empty draws a placeholder.}
-    product: {type: string, default: "", description: Product name on the study record; empty draws a placeholder.}
-    n_planned: {type: integer, default: 0, min: 0, max: 1000000, description: "Planned enrollment on the study record; 0 works it out from n_participants and screen_fail_rate."}
+    visit_gap_days: {group: protocol, type: integer, default: 28, min: 1, max: 365, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}
+    entry_lag_mean: {group: conduct, type: number, default: 4, min: 0, max: 365, description: "Mean days from an activity to its data entry, before the site factor."}
+    query_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 2, description: "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."}
+    death_rate: {group: conduct, type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}
+    dropout_rate: {group: conduct, type: number, default: 0.15, min: 0, max: 1, description: Share of enrolled participants who leave the study early.}
+    ie_violation_rate: {group: findings, type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}
+    pd_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
+    consent_withdrawal_share: {group: conduct, type: number, default: 0.4, min: 0, max: 1, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
+    anticancer_prob: {group: conduct, type: number, default: 0.5, min: 0, max: 1, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
+    burden_missing_rate: {group: findings, type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
+    sdr_missing_rate: {group: findings, type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
+    site_status_missing_rate: {group: findings, type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
+    phase: {group: protocol, type: string, default: "", description: "Phase on the study record, for example P2; empty draws one of P1 to P4."}
+    therapeutic_area: {group: protocol, type: string, default: Oncology, description: Therapeutic area on the study record. A label only; it changes no rate.}
+    indication: {group: protocol, type: string, default: "", description: Indication on the study record; empty draws an oncology one.}
+    study_title: {group: protocol, type: string, default: "", description: Protocol title on the study record; empty draws a placeholder.}
+    product: {group: protocol, type: string, default: "", description: Product name on the study record; empty draws a placeholder.}
+    n_planned: {group: protocol, type: integer, default: 0, min: 0, max: 1000000, description: "Planned enrollment on the study record; 0 works it out from n_participants and screen_fail_rate."}
   # Parameters whose sum has a limit: a participant dies, leaves early or completes.
   ParamSums:
     - {params: [death_rate, dropout_rate], max: 1}

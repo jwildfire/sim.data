@@ -11,6 +11,7 @@ meta:
 table:
   name: pk_samples
   replace: true
+  group: protocol
   columns:
     - {name: pk_n, type: INTEGER, number_rows: true}
     - {name: pk_visit, type: VARCHAR}

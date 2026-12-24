@@ -17,6 +17,7 @@ meta:
 table:
   name: visit_plan
   replace: true
+  group: protocol
   columns:
     - {name: visit_n, type: INTEGER, number_rows: true}
     - {name: visit_name, type: VARCHAR}

@@ -4,11 +4,13 @@
   "root": "study",
   "params": {
     "study_id": {
+      "group": "protocol",
       "type": "string",
       "default": "DS-001",
       "description": "Study identifier, the studyid of every table."
     },
     "n_participants": {
+      "group": "conduct",
       "type": "integer",
       "default": 100,
       "min": 0,
@@ -16,6 +18,7 @@
       "description": "Participants screened."
     },
     "n_sites": {
+      "group": "conduct",
       "type": "integer",
       "default": 10,
       "min": 1,
@@ -23,6 +26,7 @@
       "description": "Sites."
     },
     "start_dt": {
+      "group": "conduct",
       "type": "date",
       "default": "2024-01-01",
       "min": "1900-01-01",
@@ -30,6 +34,7 @@
       "description": "First day of the study."
     },
     "months": {
+      "group": "conduct",
       "type": "integer",
       "default": 12,
       "min": 1,
@@ -43,12 +48,14 @@
       "description": "Length of the study in calendar months; the study ends the day before start_dt plus months. Worked out when study_end is last_visit."
     },
     "study_end": {
+      "group": "conduct",
       "type": "string",
       "default": "months",
       "values": ["months", "last_visit"],
       "description": "What ends the study: months runs it for the number of months given; last_visit runs it, in whole months, until the last participant enrolled has had the last planned visit. With a protocol the default is last_visit, unless months is given."
     },
     "enroll_months": {
+      "group": "conduct",
       "type": "integer",
       "default": 6,
       "min": 1,
@@ -57,6 +64,7 @@
       "description": "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."
     },
     "screen_fail_rate": {
+      "group": "conduct",
       "type": "number",
       "default": 0.25,
       "min": 0,
@@ -64,6 +72,7 @@
       "description": "Share of screened participants who fail screening."
     },
     "ae_rate": {
+      "group": "conduct",
       "type": "number",
       "default": 0.5,
       "min": 0,
@@ -71,6 +80,7 @@
       "description": "Adverse events per participant per 30 days on study (at most 3)."
     },
     "conmed_prob": {
+      "group": "conduct",
       "type": "number",
       "default": 0.4,
       "min": 0,
@@ -78,6 +88,7 @@
       "description": "Chance that an adverse event is treated with concomitant medication."
     },
     "conmed_repeat_prob": {
+      "group": "conduct",
       "type": "number",
       "default": 0.1,
       "min": 0,
@@ -85,6 +96,7 @@
       "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
     },
     "conmed_dup_rate": {
+      "group": "findings",
       "type": "number",
       "default": 0,
       "min": 0,
@@ -92,6 +104,7 @@
       "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
     },
     "visit_gap_days": {
+      "group": "protocol",
       "type": "integer",
       "default": 28,
       "min": 1,
@@ -99,6 +112,7 @@
       "description": "Days between scheduled visits; planned time on study is 7 gaps from first dose."
     },
     "entry_lag_mean": {
+      "group": "conduct",
       "type": "number",
       "default": 4,
       "min": 0,
@@ -106,6 +120,7 @@
       "description": "Mean days from an activity to its data entry, before the site factor."
     },
     "query_rate": {
+      "group": "conduct",
       "type": "number",
       "default": 0.25,
       "min": 0,
@@ -113,6 +128,7 @@
       "description": "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."
     },
     "death_rate": {
+      "group": "conduct",
       "type": "number",
       "default": 0.05,
       "min": 0,
@@ -120,6 +136,7 @@
       "description": "Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then."
     },
     "dropout_rate": {
+      "group": "conduct",
       "type": "number",
       "default": 0.15,
       "min": 0,
@@ -127,6 +144,7 @@
       "description": "Share of enrolled participants who leave the study early."
     },
     "ie_violation_rate": {
+      "group": "findings",
       "type": "number",
       "default": 0.05,
       "min": 0,
@@ -134,6 +152,7 @@
       "description": "Share of enrolled participants enrolled although one eligibility criterion was not met."
     },
     "pd_rate": {
+      "group": "conduct",
       "type": "number",
       "default": 0.25,
       "min": 0,
@@ -141,6 +160,7 @@
       "description": "Protocol deviations per enrolled participant per 30 days on study (at most 1)."
     },
     "consent_withdrawal_share": {
+      "group": "conduct",
       "type": "number",
       "default": 0.4,
       "min": 0,
@@ -148,6 +168,7 @@
       "description": "Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up."
     },
     "anticancer_prob": {
+      "group": "conduct",
       "type": "number",
       "default": 0.5,
       "min": 0,
@@ -155,6 +176,7 @@
       "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
     },
     "burden_missing_rate": {
+      "group": "findings",
       "type": "number",
       "default": 0.08,
       "min": 0,
@@ -162,6 +184,7 @@
       "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
     },
     "sdr_missing_rate": {
+      "group": "findings",
       "type": "number",
       "default": 0.08,
       "min": 0,
@@ -169,6 +192,7 @@
       "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
     },
     "site_status_missing_rate": {
+      "group": "findings",
       "type": "number",
       "default": 0.08,
       "min": 0,
@@ -176,31 +200,37 @@
       "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
     },
     "phase": {
+      "group": "protocol",
       "type": "string",
       "default": "",
       "description": "Phase on the study record, for example P2; empty draws one of P1 to P4."
     },
     "therapeutic_area": {
+      "group": "protocol",
       "type": "string",
       "default": "Oncology",
       "description": "Therapeutic area on the study record. A label only; it changes no rate."
     },
     "indication": {
+      "group": "protocol",
       "type": "string",
       "default": "",
       "description": "Indication on the study record; empty draws an oncology one."
     },
     "study_title": {
+      "group": "protocol",
       "type": "string",
       "default": "",
       "description": "Protocol title on the study record; empty draws a placeholder."
     },
     "product": {
+      "group": "protocol",
       "type": "string",
       "default": "",
       "description": "Product name on the study record; empty draws a placeholder."
     },
     "n_planned": {
+      "group": "protocol",
       "type": "integer",
       "default": 0,
       "min": 0,
@@ -1772,6 +1802,8 @@
       "id": "ae_reported_terms",
       "name": "ae_reported_terms",
       "replace": false,
+      "group": null,
+      "description": "How a site might write each adverse event term in its own words: six wordings per term of ae_terms, the first (word_n 1) the coded term itself, the last a misspelling. Every wording belongs to one term only. The other five were written for sim.data in plain English, without a coding dictionary or any real record. raw_ae draws one for each event.",
       "columns": [
         {
           "name": "term_n",
@@ -2184,6 +2216,8 @@
       "id": "ae_terms",
       "name": "ae_terms",
       "replace": false,
+      "group": null,
+      "description": "Adverse event terms, their body systems and two medications that treat each. Terms 1 to 10 are drawn for adverse events on study; the terms with a fatal_n are drawn only for the fatal adverse event of a death caused by one, which has no medication.",
       "columns": [
         {
           "name": "term_n",
@@ -2322,6 +2356,8 @@
       "id": "arms",
       "name": "arms",
       "replace": true,
+      "group": "protocol",
+      "description": "The treatment arms and their randomization weights: an arm's chance is its weight over the sum of the weights, so weights 2, 1 and 1 randomize two in four participants to the first arm.",
       "columns": [
         {
           "name": "arm_n",
@@ -2355,6 +2391,8 @@
       "id": "form_codes",
       "name": "form_codes",
       "replace": false,
+      "group": null,
+      "description": "The form code a data entry record (Raw_DATAENT) and a data change record (Raw_DATACHG) carry for each form, in gsm.datasim's vocabulary of eight codes, form1 to form8. The ten forms share eight codes: a code is shared only by two forms that are never collected at the same visit in visit_forms (EX and DS; PK and RS), so a participant's visit never has two forms under one code apart from its adverse event forms. A form not listed here keeps its own name. The form itself stays in the record as form_domain.",
       "columns": [
         {
           "name": "code_form",
@@ -2413,6 +2451,8 @@
       "id": "form_fields",
       "name": "form_fields",
       "replace": false,
+      "group": null,
+      "description": "The data points of each form, one row per field; a form not listed here uses the fields of form \"*\".",
       "columns": [
         {
           "name": "field_form",
@@ -2515,6 +2555,8 @@
       "id": "geography",
       "name": "geography",
       "replace": false,
+      "group": null,
+      "description": "Site locations; a site draws one row.",
       "columns": [
         {
           "name": "geo_n",
@@ -2577,6 +2619,8 @@
       "id": "ie_criteria",
       "name": "ie_criteria",
       "replace": false,
+      "group": null,
+      "description": "The inclusion and exclusion criteria assessed at screening; every screened participant is assessed on every row. The codes incl1 to incl10 and excl1 to excl10 are those gsm.datasim writes.",
       "columns": [
         {
           "name": "crit_n",
@@ -2723,6 +2767,8 @@
       "id": "lab_catalog",
       "name": "lab_catalog",
       "replace": false,
+      "group": null,
+      "description": "The lab tests a protocol may ask for by name: what a protocol's schedule is matched against to fill lab_tests and visit_labs. No workflow reads it. A row of kind test has a battery, unit, usual adult range and the other columns of lab_tests; a row of kind yes_no is a test with no number to report (such as an infection test), which is left out; a row of kind panel says which battery a panel's name stands for when the protocol does not list its tests. lab_names holds the names each goes by, in lower case with spaces only, separated by |. Tests 1 to 30 are those of lab_tests, with the same units and ranges; the shares of leukocytes are lower here, so that five kinds of cell never add up to more than the total. Glucose is the fasting range. Units and ranges are generic adult values written for simulation, one range for every participant, not from a cited source or a laboratory; they are not for clinical use.",
       "columns": [
         {
           "name": "cat_n",
@@ -3733,6 +3779,8 @@
       "id": "lab_tests",
       "name": "lab_tests",
       "replace": true,
+      "group": "protocol",
+      "description": "The laboratory panel drawn at a lab visit: battery (CHEMISTRY PANEL or HEMATOLOGY&DIFFERENTIAL PANEL, the two battery names of gsm.datasim), test, unit, normal range, the side of the range an abnormal result falls on (H or L), the decimals reported, and the lowest and highest plausible values (lb_min and lb_max), which no result goes beyond. A test with lb_from is worked out from the result of test lb_from in the same panel, times a factor drawn from lb_ratio_lo to lb_ratio_hi: hematocrit and erythrocytes from hemoglobin, neutrophils and lymphocytes from leukocytes (their factors add up to less than 1, so the differential never exceeds the total). lb_graded is false for a test with no toxicity grading scale (total protein, blood urea nitrogen, chloride, lactate dehydrogenase, hematocrit, erythrocytes, mean corpuscular volume): its results carry a blank grade, as such results do in gsm.datasim. A test may be listed with no range at all (lb_lo to lb_max, lb_side and lb_dec empty): it is then recorded as drawn, with no result and a blank grade. Units and ranges are generic adult values written for simulation, one range for every participant, not from a cited source or a laboratory; they are not for clinical use.",
       "columns": [
         {
           "name": "lb_test_n",
@@ -4283,6 +4331,8 @@
       "id": "pd_terms",
       "name": "pd_terms",
       "replace": false,
+      "group": null,
+      "description": "Protocol deviation terms and their categories. A deviation slot draws one row with equal chance, so informed consent, missing data and study procedures come out at a third each. Inclusion and exclusion criteria deviations are not drawn here: they come only from a failed eligibility criterion (see deviations).",
       "columns": [
         {
           "name": "term_n",
@@ -4395,6 +4445,8 @@
       "id": "pk_samples",
       "name": "pk_samples",
       "replace": true,
+      "group": "protocol",
+      "description": "Pharmacokinetic samples of cycle 1 and the visit whose folder they are filed under (that visit also lists the PK form in visit_forms). pk_day is the day of the cycle the sample is taken, counted from 1 on the visit's day (the day of first dose for VISIT 1); pk_time is the nominal time of the sample. Three samples are taken on day 1, one each on days 2, 4, 8 and 15.",
       "columns": [
         {
           "name": "pk_n",
@@ -4475,6 +4527,8 @@
       "id": "protocol_counts",
       "name": "protocol_counts",
       "replace": false,
+      "group": null,
+      "description": "How many protocols a site's investigator runs at once (the active-protocol count of Raw_BURDEN), as cumulative chances: a draw u picks the smallest count whose cum_p is above u. The chances are 1 plus a negative binomial count with size 1.5 and mean 2.5, so most investigators run 1 to 5 protocols and a few run many; the tail is cut at 20.",
       "columns": [
         {
           "name": "protocol_count",
@@ -4573,6 +4627,8 @@
       "id": "visit_forms",
       "name": "visit_forms",
       "replace": true,
+      "group": "protocol",
+      "description": "The forms collected at each visit. A visit writes one data entry record per form, and its lab panel, vital signs, pharmacokinetic samples and response assessment only where the matching form (LB, VS, PK, RS) is listed.",
       "columns": [
         {
           "name": "form_visit",
@@ -4739,6 +4795,8 @@
       "id": "visit_labs",
       "name": "visit_labs",
       "replace": true,
+      "group": "protocol",
+      "description": "Which lab tests, by their name in lab_tests, are drawn at which visit. Empty, as here, every visit that lists the LB form in visit_forms draws every test of lab_tests; with any row in it, a visit draws the tests listed for it and no others, and a visit with none listed has no lab form.",
       "columns": [
         {
           "name": "lab_visit",
@@ -4756,6 +4814,8 @@
       "id": "visit_plan",
       "name": "visit_plan",
       "replace": true,
+      "group": "protocol",
+      "description": "The visit schedule, in one of two ways. By visit gaps, as here: a screening visit, then visits a whole number of visit gaps after first dose (visit_gaps; empty for screening); treatment runs five gaps and the follow-up visit comes two gaps after the end of treatment, seven gaps from first dose. Or by study day (visit_day): day 1 is the first dose and day -1 the day before it, there is no day 0, and the first visit before day 1 is the screening visit. visit_before and visit_after are the window, in days either side of the planned day. Treatment ends at the visit marked ends_treatment. The visit marked if_left_early is also held on the last day of a participant who leaves early. In a plan by study day a visit's draws follow its name, so a visit put in leaves the others as they were; in a plan by visit gaps they follow its number.",
       "columns": [
         {
           "name": "visit_n",
@@ -6617,11 +6677,13 @@
         "Calls": ["raw_study", "site"],
         "Params": {
           "study_id": {
+            "group": "protocol",
             "type": "string",
             "default": "DS-001",
             "description": "Study identifier, the studyid of every table."
           },
           "n_participants": {
+            "group": "conduct",
             "type": "integer",
             "default": 100,
             "min": 0,
@@ -6629,6 +6691,7 @@
             "description": "Participants screened."
           },
           "n_sites": {
+            "group": "conduct",
             "type": "integer",
             "default": 10,
             "min": 1,
@@ -6636,6 +6699,7 @@
             "description": "Sites."
           },
           "start_dt": {
+            "group": "conduct",
             "type": "date",
             "default": "2024-01-01",
             "min": "1900-01-01",
@@ -6643,6 +6707,7 @@
             "description": "First day of the study."
           },
           "months": {
+            "group": "conduct",
             "type": "integer",
             "default": 12,
             "min": 1,
@@ -6656,12 +6721,14 @@
             }
           },
           "study_end": {
+            "group": "conduct",
             "type": "string",
             "default": "months",
             "values": ["months", "last_visit"],
             "description": "What ends the study: months runs it for the number of months given; last_visit runs it, in whole months, until the last participant enrolled has had the last planned visit. With a protocol the default is last_visit, unless months is given."
           },
           "enroll_months": {
+            "group": "conduct",
             "type": "integer",
             "default": 6,
             "min": 1,
@@ -6670,6 +6737,7 @@
             "description": "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."
           },
           "screen_fail_rate": {
+            "group": "conduct",
             "type": "number",
             "default": 0.25,
             "min": 0,
@@ -6677,6 +6745,7 @@
             "description": "Share of screened participants who fail screening."
           },
           "ae_rate": {
+            "group": "conduct",
             "type": "number",
             "default": 0.5,
             "min": 0,
@@ -6684,6 +6753,7 @@
             "description": "Adverse events per participant per 30 days on study (at most 3)."
           },
           "conmed_prob": {
+            "group": "conduct",
             "type": "number",
             "default": 0.4,
             "min": 0,
@@ -6691,6 +6761,7 @@
             "description": "Chance that an adverse event is treated with concomitant medication."
           },
           "conmed_repeat_prob": {
+            "group": "conduct",
             "type": "number",
             "default": 0.1,
             "min": 0,
@@ -6698,6 +6769,7 @@
             "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
           },
           "conmed_dup_rate": {
+            "group": "findings",
             "type": "number",
             "default": 0,
             "min": 0,
@@ -6705,6 +6777,7 @@
             "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
           },
           "visit_gap_days": {
+            "group": "protocol",
             "type": "integer",
             "default": 28,
             "min": 1,
@@ -6712,6 +6785,7 @@
             "description": "Days between scheduled visits; planned time on study is 7 gaps from first dose."
           },
           "entry_lag_mean": {
+            "group": "conduct",
             "type": "number",
             "default": 4,
             "min": 0,
@@ -6719,6 +6793,7 @@
             "description": "Mean days from an activity to its data entry, before the site factor."
           },
           "query_rate": {
+            "group": "conduct",
             "type": "number",
             "default": 0.25,
             "min": 0,
@@ -6726,6 +6801,7 @@
             "description": "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."
           },
           "death_rate": {
+            "group": "conduct",
             "type": "number",
             "default": 0.05,
             "min": 0,
@@ -6733,6 +6809,7 @@
             "description": "Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then."
           },
           "dropout_rate": {
+            "group": "conduct",
             "type": "number",
             "default": 0.15,
             "min": 0,
@@ -6740,6 +6817,7 @@
             "description": "Share of enrolled participants who leave the study early."
           },
           "ie_violation_rate": {
+            "group": "findings",
             "type": "number",
             "default": 0.05,
             "min": 0,
@@ -6747,6 +6825,7 @@
             "description": "Share of enrolled participants enrolled although one eligibility criterion was not met."
           },
           "pd_rate": {
+            "group": "conduct",
             "type": "number",
             "default": 0.25,
             "min": 0,
@@ -6754,6 +6833,7 @@
             "description": "Protocol deviations per enrolled participant per 30 days on study (at most 1)."
           },
           "consent_withdrawal_share": {
+            "group": "conduct",
             "type": "number",
             "default": 0.4,
             "min": 0,
@@ -6761,6 +6841,7 @@
             "description": "Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up."
           },
           "anticancer_prob": {
+            "group": "conduct",
             "type": "number",
             "default": 0.5,
             "min": 0,
@@ -6768,6 +6849,7 @@
             "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
           },
           "burden_missing_rate": {
+            "group": "findings",
             "type": "number",
             "default": 0.08,
             "min": 0,
@@ -6775,6 +6857,7 @@
             "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
           },
           "sdr_missing_rate": {
+            "group": "findings",
             "type": "number",
             "default": 0.08,
             "min": 0,
@@ -6782,6 +6865,7 @@
             "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
           },
           "site_status_missing_rate": {
+            "group": "findings",
             "type": "number",
             "default": 0.08,
             "min": 0,
@@ -6789,31 +6873,37 @@
             "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
           },
           "phase": {
+            "group": "protocol",
             "type": "string",
             "default": "",
             "description": "Phase on the study record, for example P2; empty draws one of P1 to P4."
           },
           "therapeutic_area": {
+            "group": "protocol",
             "type": "string",
             "default": "Oncology",
             "description": "Therapeutic area on the study record. A label only; it changes no rate."
           },
           "indication": {
+            "group": "protocol",
             "type": "string",
             "default": "",
             "description": "Indication on the study record; empty draws an oncology one."
           },
           "study_title": {
+            "group": "protocol",
             "type": "string",
             "default": "",
             "description": "Protocol title on the study record; empty draws a placeholder."
           },
           "product": {
+            "group": "protocol",
             "type": "string",
             "default": "",
             "description": "Product name on the study record; empty draws a placeholder."
           },
           "n_planned": {
+            "group": "protocol",
             "type": "integer",
             "default": 0,
             "min": 0,

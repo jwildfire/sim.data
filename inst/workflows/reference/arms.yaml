@@ -8,6 +8,7 @@ meta:
 table:
   name: arms
   replace: true
+  group: protocol
   columns:
     - {name: arm_n, type: INTEGER, number_rows: true}
     - {name: arm_name, type: VARCHAR}

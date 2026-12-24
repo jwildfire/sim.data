@@ -9,6 +9,7 @@ meta:
 table:
   name: visit_forms
   replace: true
+  group: protocol
   columns:
     - {name: form_visit, type: VARCHAR}
     - {name: form, type: VARCHAR}

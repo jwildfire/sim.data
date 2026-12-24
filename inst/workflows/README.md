@@ -335,6 +335,9 @@ checks:
     GROUP BY t.lab_name HAVING count(*) > 1 ORDER BY 1
 ```
 
+- `group:` says which part of a study file (`ds_config()`) the table is set in:
+  `protocol` (the default for a table), `conduct` or `findings`. A parameter has
+  a `group` too, `conduct` by default.
 - A check is one `SELECT` over reference tables and `params` that returns one plain
   sentence per problem and no row when all is well. Both engines run the same text,
   before any workflow runs, and stop with the first sentence found.

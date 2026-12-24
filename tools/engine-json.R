@@ -11,6 +11,8 @@ engine_json <- function(wfs) {
   # JavaScript engine runs exactly the same text.
   sql_text <- getFromNamespace("sql_text", "sim.data")
   sql_split <- getFromNamespace("sql_split", "sim.data")
+  param_group <- getFromNamespace("param_group", "sim.data")
+  table_group <- getFromNamespace("table_group", "sim.data")
 
   list_field <- function(x) I(as.character(unlist(x)))
   meta_json <- function(m) {
@@ -61,6 +63,9 @@ engine_json <- function(wfs) {
     list(
       id = r$id, name = r$name,
       replace = isTRUE(r$replace),
+      # What a page needs to offer the table: its part of a study file, and words.
+      group = if (isTRUE(r$replace)) table_group(r) else NA_character_,
+      description = r$description %||% "",
       columns = lapply(r$columns, function(c) {
         c(list(name = c$name, type = c$type), if (isTRUE(c$optional)) list(optional = TRUE),
           if (isTRUE(c$number_rows)) list(number_rows = TRUE))
@@ -78,7 +83,7 @@ engine_json <- function(wfs) {
   pdecl <- wfs$workflows[[root]]$meta$Params %||% list()
   params <- lapply(pdecl, function(d) {
     c(
-      list(type = d$type %||% "string", default = d$default),
+      list(group = param_group(d), type = d$type %||% "string", default = d$default),
       d[intersect(c("min", "max"), names(d))],
       if (!is.null(d$values)) list(values = list_field(d$values)),
       if (!is.null(d$at_most)) list(at_most = d$at_most),

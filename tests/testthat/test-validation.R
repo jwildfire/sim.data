@@ -200,3 +200,9 @@ test_that("the values, at_most and work_out of a parameter are checked when decl
   on.exit(ds_close(r))
   expect_equal(r$params$n_kids, 5)
 })
+
+test_that("a group that is no part of a study file is refused", {
+  f <- ok_files()
+  f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, group: other}", f[["study/study.yaml"]], fixed = TRUE)
+  expect_invalid(f, "study: parameter n_kids has the group 'other' \\(use one of protocol, conduct, findings\\)")
+})

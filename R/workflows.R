@@ -112,6 +112,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
         }
       }
       ref$id <- id
+      ref$description <- meta$Description
       ref$checks <- vapply(wf$checks, function(x) if (is.character(x)) trimws(x)[[1]] else "", character(1))
       reference[[id]] <- ref
       next
@@ -219,7 +220,17 @@ print.sim_data_workflows <- function(x, ...) {
 workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot")
 
 param_types <- c("integer", "number", "date", "string")
-param_keys <- c("type", "default", "min", "max", "values", "at_most", "work_out", "description")
+param_keys <- c("group", "type", "default", "min", "max", "values", "at_most", "work_out", "description")
+# The parts of a study file that a setting can be in (see ds_config()): what
+# the protocol says, how the trial is assumed to go, and problems planted on
+# purpose.
+setting_groups <- c("protocol", "conduct", "findings")
+param_group <- function(d) d$group %||% "conduct"
+table_group <- function(ref) ref$group %||% "protocol"
+bad_group <- function(group, what) {
+  if (is.null(group) || isTRUE(group %in% setting_groups)) return(character())
+  sprintf("%s has the group '%s' (use one of %s)", what, paste(group, collapse = " "), paste(setting_groups, collapse = ", "))
+}
 column_keys <- c("name", "type", "gsm", "internal", "description")
 reference_column_keys <- c("name", "type", "optional", "number_rows", "description")
 
@@ -243,6 +254,7 @@ check_params <- function(p) {
     d <- p[[nm]]
     if (!is_ident(nm)) problems <- c(problems, sprintf("study: parameter name '%s' is not lower case", nm))
     problems <- c(problems, unknown_keys(d, param_keys, paste0("study: parameter ", nm)))
+    if (is.list(d)) problems <- c(problems, bad_group(d$group, paste0("study: parameter ", nm)))
     if (!is.list(d) || is.null(d$default)) {
       problems <- c(problems, sprintf("study: parameter %s needs a default", nm))
       next
@@ -343,6 +355,7 @@ check_table <- function(tb, id, reference) {
     problems <- c(problems, sprintf("%s: column %s has type '%s' (use one of %s)", id, nm[bad],
                                     ty[bad], paste(column_types, collapse = ", ")))
   }
+  problems <- c(problems, bad_group(tb$group, sprintf("%s: table %s", id, tb$name)))
   if (!reference && any(nm %in% c("event_id", "entered_dt"))) {
     problems <- c(problems, sprintf("%s: event_id and entered_dt are added by the engine", id))
   }
@@ -600,20 +613,42 @@ root_id <- function(workflows) {
 #' outside them. `meta$ParamSums` limits sums of parameters: `death_rate` plus
 #' `dropout_rate` is at most 1.
 #'
+#' Every parameter, and every reference table you can fill, belongs to one
+#' part of a study file (`group`; see [ds_config()]): `protocol`, what the
+#' protocol says; `conduct`, how the trial is assumed to go; `findings`,
+#' problems planted on purpose.
+#'
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
-#' @return A data frame with columns `name`, `type`, `default`, `min`, `max`
-#'   (as text, `NA` for no limit) and `description`.
+#' @param tables `TRUE` lists the reference tables you can fill instead (see
+#'   [ds_reference()]).
+#' @return A data frame with columns `name`, `group`, `type`, `default`, `min`,
+#'   `max` (as text, `NA` for no limit), `values` (those allowed, for a text
+#'   that takes only some) and `description`; with `tables`, the columns
+#'   `name`, `group`, `columns` and `description`.
 #' @export
 #' @examples
 #' ds_params()
-ds_params <- function(workflows = ds_workflows()) {
+#' ds_params(tables = TRUE)[, c("name", "group", "columns")]
+ds_params <- function(workflows = ds_workflows(), tables = FALSE) {
+  if (isTRUE(tables)) {
+    open <- unname(Filter(function(r) isTRUE(r$replace), workflows$reference))
+    return(data.frame(
+      name = vapply(open, `[[`, "", "id"),
+      group = vapply(open, table_group, ""),
+      columns = vapply(open, function(r) paste(vapply(r$columns, `[[`, "", "name"), collapse = ", "), ""),
+      description = vapply(open, function(r) r$description %||% "", ""),
+      stringsAsFactors = FALSE
+    ))
+  }
   p <- workflows$workflows[[root_id(workflows)]]$meta$Params %||% list()
   data.frame(
     name = names(p),
+    group = vapply(p, param_group, character(1), USE.NAMES = FALSE),
     type = vapply(p, function(x) x$type %||% "string", character(1), USE.NAMES = FALSE),
     default = vapply(p, function(x) as.character(x$default %||% NA), character(1), USE.NAMES = FALSE),
     min = vapply(p, function(x) limit_text(x$min %||% NA_character_), character(1), USE.NAMES = FALSE),
     max = vapply(p, function(x) limit_text(x$max %||% NA_character_), character(1), USE.NAMES = FALSE),
+    values = vapply(p, function(x) if (length(x$values)) paste(x$values, collapse = ", ") else NA_character_, "", USE.NAMES = FALSE),
     description = vapply(p, function(x) x$description %||% "", character(1), USE.NAMES = FALSE),
     stringsAsFactors = FALSE
   )

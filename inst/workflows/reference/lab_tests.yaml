@@ -22,6 +22,7 @@ meta:
 table:
   name: lab_tests
   replace: true
+  group: protocol
   columns:
     - {name: lb_test_n, type: INTEGER, number_rows: true}
     - {name: lab_panel, type: VARCHAR}
