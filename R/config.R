@@ -245,13 +245,49 @@ file_inside <- function(file, folder) {
       ".." %in% strsplit(file, "/", fixed = TRUE)[[1]]) {
     outside()
   }
-  path <- file.path(folder, file)
+  # Where it lies comes first: whether a file outside the folder exists is
+  # nobody's business, so it is not looked for and the sentence is the same.
+  folder <- normalizePath(folder, winslash = "/")
+  inside <- function(path) startsWith(path, paste0(sub("/$", "", folder), "/"))
+  path <- tryCatch(follow_links(file, folder), error = function(e) NULL)
+  if (is.null(path) || !inside(path)) outside()
+  # Once more as the system sees it: on Windows a folder can lead elsewhere
+  # without being a link to R.
+  path <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  if (!inside(path)) outside()
   if (!file.exists(path) || dir.exists(path)) {
     stop("The study file names a protocol file that is not there: ", brief(basename(file)), ".", call. = FALSE)
   }
-  real <- normalizePath(path, winslash = "/")
-  if (!startsWith(real, paste0(sub("/$", "", normalizePath(folder, winslash = "/")), "/"))) outside()
   path
+}
+
+# The path `file` leads to from `folder`, a path without links in it, with every
+# link followed and nothing else asked: neither the file nor what a link points
+# to need exist. NULL when the links go round in circles.
+follow_links <- function(file, folder) {
+  parts <- function(path) strsplit(path, "/", fixed = TRUE)[[1]]
+  at <- sub("/$", "", folder)
+  to_go <- parts(file)
+  links <- 0L
+  while (length(to_go)) {
+    part <- to_go[[1]]
+    to_go <- to_go[-1]
+    if (part %in% c("", ".")) next
+    if (part == "..") {
+      at <- sub("/[^/]*$", "", at)
+      next
+    }
+    link <- Sys.readlink(paste0(at, "/", part))
+    if (is.na(link) || !nzchar(link)) {
+      at <- paste0(at, "/", part)
+      next
+    }
+    links <- links + 1L
+    if (links > 40L) return(NULL)
+    if (startsWith(link, "/")) at <- ""
+    to_go <- c(parts(link), to_go)
+  }
+  at
 }
 
 #' Write a study file, study.yaml

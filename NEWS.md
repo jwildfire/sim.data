@@ -44,6 +44,13 @@ browser.
   workflow can have `Notes`, and `ae_terms` has numbers for the terms of each
   use (`study_n`, `screen_n`, `liver_n`).
 
+## Fixed
+
+- A study file whose `protocol.file` leads out of the file's own folder through a
+  link was refused with one sentence when a file was there, and with another when
+  none was. Now links are followed first, the sentence is the same, and nothing
+  outside the folder is looked for.
+
 # sim.data 0.5.0
 
 A study can now follow a protocol, or your own arms, visits and labs, and a whole

@@ -239,6 +239,62 @@ test_that("a protocol file named in a study file is in its folder, and errors na
   expect_match(said("bad.json"), "^The protocol file could not be read")
 })
 
+test_that("a link to a protocol file is followed first, and nothing outside the folder is asked about", {
+  skip_on_os("windows")
+  f <- study_file("protocol: {file: p.json}")
+  folder <- dirname(f)
+  out <- tempfile("outside")
+  dir.create(out)
+  on.exit(unlink(out, recursive = TRUE))
+  file.copy(fixture("protocol_small.json"), file.path(out, "there.json"))
+  link <- function(to, name) file.symlink(to, file.path(folder, name))
+  read <- function(path) {
+    writeLines(c(readLines(f)[1:4], paste0("protocol: {file: ", path, "}")), f)
+    tryCatch(ds_config(f)$protocol, error = conditionMessage)
+  }
+  # Outside: the same sentence, whether or not there is a file.
+  link(file.path(out, "there.json"), "there.json")
+  link(file.path(out, "gone.json"), "gone.json")
+  link(file.path("..", basename(out), "there.json"), "up.json")
+  link(file.path("..", basename(out), "gone.json"), "up-gone.json")
+  link(out, "folder")
+  link("folder", "again")
+  link("round.json", "round.json")
+  # The folder's name with more behind it is another folder.
+  beside <- paste0(folder, "-beside")
+  dir.create(beside)
+  on.exit(unlink(beside, recursive = TRUE), add = TRUE)
+  file.copy(file.path(out, "there.json"), file.path(beside, "p.json"))
+  link(file.path(beside, "p.json"), "beside.json")
+  no <- read("there.json")
+  expect_match(no, "^The study file's protocol\\.file must name a file in the study file's own folder")
+  for (path in c("gone.json", "up.json", "up-gone.json", "folder/there.json", "folder/gone.json", "folder", "again/there.json",
+                 "round.json", "beside.json")) {
+    expect_identical(read(path), no, info = path)
+  }
+  # Inside, a link is followed and what it leads to is read.
+  file.copy(file.path(out, "there.json"), file.path(folder, "p.json"))
+  dir.create(file.path(folder, "below"))
+  link("p.json", "relative.json")
+  link(file.path(folder, "p.json"), "absolute.json")
+  link(file.path("..", "p.json"), "below/up.json")
+  link("below", "down")
+  link("p.json", "Pr\u00fcfplan \u8a66\u9a13.json")
+  for (path in c("p.json", "./p.json", "relative.json", "absolute.json", "below/up.json", "down/up.json", "Pr\u00fcfplan \u8a66\u9a13.json")) {
+    expect_s3_class(read(path), "sim_data_protocol")
+    # What is read is what was checked.
+    expect_identical(file_inside(path, folder), normalizePath(file.path(folder, "p.json")), info = path)
+  }
+  file.copy(file.path(out, "there.json"), file.path(folder, "Pr\u00fcf.json"))
+  expect_s3_class(read("Pr\u00fcf.json"), "sim_data_protocol")
+  expect_identical(read("down/../p.json"), no)
+  # Missing inside, itself or behind a link, and a folder in its place.
+  link("missing.json", "to-missing.json")
+  for (path in c("missing.json", "to-missing.json", "below/missing.json", "below", "down")) {
+    expect_identical(read(path), paste0("The study file names a protocol file that is not there: ", basename(path), "."), info = path)
+  }
+})
+
 test_that("a study file runs no code and is read within limits", {
   expect_error(ds_config(study_file("conduct: {n_sites: !expr stop('ran')}")), "^The study file could not be read: line 5 holds a tag \\(!\\)")
   expect_error(ds_config(study_file("conduct: {n_sites: 2, n_sites: 3}")), "Duplicate map key")
