@@ -9,17 +9,19 @@ meta:
   Calls: [raw_study, site]
   Params:
     study_id: {type: string, default: DS-001, description: "Study identifier, the studyid of every table."}
-    n_participants: {type: integer, default: 100, description: Participants screened.}
-    n_sites: {type: integer, default: 10, description: Sites.}
-    start_dt: {type: date, default: "2024-01-01", description: First day of the study.}
-    months: {type: integer, default: 12, description: Length of the study in calendar months; the study ends the day before start_dt plus months.}
-    enroll_months: {type: integer, default: 6, description: "Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end."}
-    screen_fail_rate: {type: number, default: 0.25, description: Share of screened participants who fail screening.}
-    ae_rate: {type: number, default: 0.5, description: Adverse events per participant per 30 days on study (at most 3).}
-    conmed_prob: {type: number, default: 0.4, description: Chance that an adverse event is treated with concomitant medication.}
+    n_participants: {type: integer, default: 100, min: 0, max: 100000, description: Participants screened.}
+    n_sites: {type: integer, default: 10, min: 1, max: 5000, description: Sites.}
+    start_dt: {type: date, default: "2024-01-01", min: "1900-01-01", max: "2100-12-31", description: First day of the study.}
+    months: {type: integer, default: 12, min: 1, max: 240, description: Length of the study in calendar months; the study ends the day before start_dt plus months.}
+    enroll_months: {type: integer, default: 6, min: 1, max: 240, description: "Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end."}
+    screen_fail_rate: {type: number, default: 0.25, min: 0, max: 1, description: Share of screened participants who fail screening.}
+    ae_rate: {type: number, default: 0.5, min: 0, max: 3, description: Adverse events per participant per 30 days on study (at most 3).}
+    conmed_prob: {type: number, default: 0.4, min: 0, max: 1, description: Chance that an adverse event is treated with concomitant medication.}
     conmed_repeat_prob:
       type: number
       default: 0.1
+      min: 0
+      max: 1
       description: >-
         Chance, from 0 to 1, that the first medication of a treated adverse event is given a second
         time after the first course ends. There is no second course when it would start after the
@@ -27,21 +29,26 @@ meta:
     conmed_dup_rate:
       type: number
       default: 0
+      min: 0
+      max: 1
       description: >-
         Share, from 0 to 1, of medication records entered twice. The copy equals its original in every
         column but event_id, which ends in /dup:1, and entered_dt.
-    visit_gap_days: {type: integer, default: 28, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}
-    entry_lag_mean: {type: number, default: 4, description: Mean days from an activity to its data entry, before the site factor.}
-    query_rate: {type: number, default: 0.25, description: Chance that an entered form raises a data query; a re-query follows an answer with chance query_rate / 2.}
-    death_rate: {type: number, default: 0.05, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}
-    dropout_rate: {type: number, default: 0.15, description: Share of enrolled participants who leave the study early.}
-    ie_violation_rate: {type: number, default: 0.05, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}
-    pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
-    consent_withdrawal_share: {type: number, default: 0.4, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
-    anticancer_prob: {type: number, default: 0.5, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
-    burden_missing_rate: {type: number, default: 0.08, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
-    sdr_missing_rate: {type: number, default: 0.08, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
-    site_status_missing_rate: {type: number, default: 0.08, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
+    visit_gap_days: {type: integer, default: 28, min: 1, max: 365, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}
+    entry_lag_mean: {type: number, default: 4, min: 0, max: 365, description: Mean days from an activity to its data entry, before the site factor.}
+    query_rate: {type: number, default: 0.25, min: 0, max: 2, description: "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."}
+    death_rate: {type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}
+    dropout_rate: {type: number, default: 0.15, min: 0, max: 1, description: Share of enrolled participants who leave the study early.}
+    ie_violation_rate: {type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}
+    pd_rate: {type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
+    consent_withdrawal_share: {type: number, default: 0.4, min: 0, max: 1, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
+    anticancer_prob: {type: number, default: 0.5, min: 0, max: 1, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
+    burden_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
+    sdr_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."}
+    site_status_missing_rate: {type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no status on file (site_status blank in Raw_SITE)."}
+  # Parameters whose sum has a limit: a participant dies, leaves early or completes.
+  ParamSums:
+    - {params: [death_rate, dropout_rate], max: 1}
 steps:
   - name: sim.data::Call
     output: study_record

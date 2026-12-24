@@ -7,7 +7,8 @@
 #' [ds_close()].
 #'
 #' @param params Named list of study parameters; see [ds_params()] for the
-#'   names and defaults. Parameters not given take their defaults.
+#'   names, defaults and limits. Parameters not given take their defaults; a
+#'   value outside its limits is an error.
 #' @param seed The seed: one number or one string. Every random draw is a
 #'   pure function of the seed, an event id and a draw name, so the same seed
 #'   gives the same rows.
@@ -131,7 +132,8 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
     stop("A numeric `seed` must be at most 2^53 in size; give a larger seed as a string.", call. = FALSE)
   }
   root <- root_id(workflows)
-  values <- resolve_params(params, workflows$workflows[[root]]$meta$Params %||% list())
+  meta <- workflows$workflows[[root]]$meta
+  values <- resolve_params(params, meta$Params %||% list(), meta$ParamSums %||% list())
 
   if (is.null(con)) {
     con <- if ("shared_home" %in% names(formals(duckdb::duckdb))) {
@@ -169,7 +171,7 @@ root_event_dt <- function(run) {
   if ("start_dt" %in% names(run$params)) "CAST(start_dt AS DATE)" else "CAST(NULL AS DATE)"
 }
 
-resolve_params <- function(params, declared) {
+resolve_params <- function(params, declared, sums = list()) {
   if (!is.list(params) || (length(params) && is.null(names(params)))) {
     stop("`params` must be a named list.", call. = FALSE)
   }
@@ -208,10 +210,40 @@ resolve_params <- function(params, declared) {
       },
       stop("Parameter ", nm, " has unknown type '", type, "'.", call. = FALSE)
     )
+    problem <- range_problem(v, d$min, d$max)
+    if (!is.null(problem)) stop("Parameter ", nm, " ", problem, call. = FALSE)
     out[[nm]] <- v
+  }
+  for (s in sums) {
+    nms <- as.character(unlist(s$params))
+    # The margin keeps shares such as 0.7 and 0.3 from failing on rounding.
+    if (sum(unlist(out[nms])) > s$max + 1e-9) {
+      stop("Parameters ", paste(nms, collapse = " and "), " must add up to at most ",
+        limit_text(s$max), ".", call. = FALSE)
+    }
   }
   out
 }
+
+# What is wrong with a value outside its declared limits (either may be
+# missing), or NULL when it is within them. A value is refused, never moved
+# to the nearest limit.
+range_problem <- function(v, min = NULL, max = NULL) {
+  as_v <- function(x) if (inherits(v, "Date")) as.Date(x) else x
+  if ((is.null(min) || v >= as_v(min)) && (is.null(max) || v <= as_v(max))) {
+    return(NULL)
+  }
+  if (is.null(max)) {
+    paste0("must be at least ", limit_text(min), ".")
+  } else if (is.null(min)) {
+    paste0("must be at most ", limit_text(max), ".")
+  } else {
+    paste0("must be from ", limit_text(min), " to ", limit_text(max), ".")
+  }
+}
+
+# A limit as JavaScript writes the same number (100000, not 1e+05).
+limit_text <- function(x) if (is.numeric(x)) format(x, scientific = FALSE, trim = TRUE, digits = 15) else as.character(x)
 
 # A date parameter: a Date, or text written YYYY-MM-DD that names a real day.
 parse_date_param <- function(v, nm) {

@@ -35,7 +35,8 @@ workflows/
 | `Appends` | Tables it inserts into (`INSERT INTO`). A leaf appends exactly its own table, and no other workflow appends to a leaf's table. |
 | `Calls` | Workflows its Call steps run. |
 | `Creates` | Snapshot workflows only: the views they create. |
-| `Params` | `study` only: the run parameters, each `{type, default, description}`; types `integer`, `number`, `date`, `string`. |
+| `Params` | `study` only: the run parameters, each `{type, default, min, max, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. |
+| `ParamSums` | `study` only, optional: limits on sums of number parameters, each `{params: [a, b], max: 1}`. |
 
 `ds_workflows()` checks all of these against the steps and refuses the set if any
 list is wrong, so the declared graph always matches what runs. Write lists in
@@ -77,7 +78,7 @@ with a deprecation warning. A later release will refuse them.
     repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)" # optional: rows per parent event
     from: lab_tests t                              # optional: a table to join
     key: "t.lbtstnam || CAST(rep AS VARCHAR)"      # optional: names each child (default rep)
-    where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"  # optional filter
+    where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"  # optional filter (shortened here)
     with:                                          # optional new or replaced columns
       form: "'AE'"
     when: conmed_prob > 0                          # optional: the whole step on or off
@@ -394,7 +395,7 @@ core of them. Protocol deviations per enrolled participant, about `pd_rate` per
 30 days on study. First declare the rate in `study/study.yaml` under `Params`:
 
 ```yaml
-    pd_rate: {type: number, default: 0.25, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
+    pd_rate: {type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
 ```
 
 `event/deviations.yaml` (the first Call; the real file adds a second, keyed

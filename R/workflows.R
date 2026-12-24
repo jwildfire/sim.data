@@ -152,7 +152,8 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   if (sum(lv == "study") != 1L) {
     problems <- c(problems, sprintf("expected exactly one workflow of Type study, found %d", sum(lv == "study")))
   } else {
-    problems <- c(problems, check_params(workflows[[names(lv)[lv == "study"]]]$meta$Params))
+    study_meta <- workflows[[names(lv)[lv == "study"]]]$meta
+    problems <- c(problems, check_params(study_meta$Params), check_param_sums(study_meta$ParamSums, study_meta$Params))
   }
 
   warn_step_names(renamed)
@@ -204,12 +205,60 @@ check_params <- function(p) {
     if (!(d$type %||% "string") %in% param_types) {
       problems <- c(problems, sprintf("study: parameter %s has type '%s' (use one of %s)", nm,
                                       d$type, paste(param_types, collapse = ", ")))
+      next
     }
+    problems <- c(problems, check_limits(nm, d))
   }
   if (any(names(p) %in% c(event_cols, "event_dt", "no_params"))) {
     problems <- c(problems, "study: parameters may not be named event_id, parent_id, event_type, rep or event_dt")
   }
   problems
+}
+
+# The optional min and max of a parameter: of its own type, in order, with
+# the default between them.
+check_limits <- function(nm, d) {
+  limits <- d[intersect(c("min", "max"), names(d))]
+  if (!length(limits)) {
+    return(character())
+  }
+  type <- d$type %||% "string"
+  if (type == "string") {
+    return(sprintf("study: parameter %s is a string, so it takes no min or max", nm))
+  }
+  ok <- vapply(limits, function(x) {
+    !is.null(tryCatch(resolve_params(list(), list(limit = list(type = type, default = x))), error = function(e) NULL))
+  }, logical(1))
+  if (!all(ok)) {
+    return(sprintf("study: parameter %s has a min or max that is not of type %s", nm, type))
+  }
+  declared <- list(d)
+  names(declared) <- nm
+  bad <- tryCatch({
+    resolve_params(list(), declared)
+    NULL
+  }, error = function(e) conditionMessage(e))
+  if (!is.null(bad)) sprintf("study: the default of a parameter is not allowed: %s", bad) else character()
+}
+
+# meta$ParamSums: groups of number parameters whose sum has a max.
+check_param_sums <- function(sums, p) {
+  if (is.null(sums)) {
+    return(character())
+  }
+  number <- names(p)[vapply(p, function(d) is.list(d) && identical(d$type, "number"), logical(1))]
+  ok <- is.list(sums) && all(vapply(sums, function(s) {
+    nms <- if (is.list(s)) as.character(unlist(s$params)) else character()
+    length(nms) > 1L && all(nms %in% number) && is.numeric(s$max) && length(s$max) == 1L
+  }, logical(1)))
+  if (!ok) {
+    return("study: each entry of meta$ParamSums needs params (two or more declared number parameters) and a max")
+  }
+  bad <- tryCatch({
+    resolve_params(list(), p, sums)
+    NULL
+  }, error = function(e) conditionMessage(e))
+  if (!is.null(bad) && grepl("add up", bad)) paste("study: the defaults are not allowed:", bad) else character()
 }
 
 column_types <- c("VARCHAR", "INTEGER", "DOUBLE", "DATE", "TIMESTAMP", "BOOLEAN")
@@ -488,11 +537,14 @@ root_id <- function(workflows) {
 #' List the study parameters
 #'
 #' The parameters of a run are declared in the root (study) workflow under
-#' `meta$Params`, each with a default, a type and a description.
+#' `meta$Params`, each with a default, a type, a description and, where it has
+#' them, its smallest and largest allowed values. [ds_run()] refuses a value
+#' outside them. `meta$ParamSums` limits sums of parameters: `death_rate` plus
+#' `dropout_rate` is at most 1.
 #'
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
-#' @return A data frame with columns `name`, `type`, `default` and
-#'   `description`.
+#' @return A data frame with columns `name`, `type`, `default`, `min`, `max`
+#'   (as text, `NA` for no limit) and `description`.
 #' @export
 #' @examples
 #' ds_params()
@@ -502,6 +554,8 @@ ds_params <- function(workflows = ds_workflows()) {
     name = names(p),
     type = vapply(p, function(x) x$type %||% "string", character(1), USE.NAMES = FALSE),
     default = vapply(p, function(x) as.character(x$default %||% NA), character(1), USE.NAMES = FALSE),
+    min = vapply(p, function(x) limit_text(x$min %||% NA_character_), character(1), USE.NAMES = FALSE),
+    max = vapply(p, function(x) limit_text(x$max %||% NA_character_), character(1), USE.NAMES = FALSE),
     description = vapply(p, function(x) x$description %||% "", character(1), USE.NAMES = FALSE),
     stringsAsFactors = FALSE
   )

@@ -79,6 +79,17 @@ const CASES = [
     },
     as_of: ["2024-05-31", "2024-10-31", "2025-03-01"],
   },
+  // Adverse events all treated, the entry lag at its largest and the visit
+  // gap at its smallest, in the shortest study.
+  {
+    name: "at-limits",
+    seed: 5,
+    params: {
+      n_participants: 30, n_sites: 1, months: 1, enroll_months: 240, visit_gap_days: 1, entry_lag_mean: 365,
+      ae_rate: 3, conmed_prob: 1, query_rate: 2, pd_rate: 1, death_rate: 0.5, dropout_rate: 0.5,
+    },
+    as_of: ["2024-01-31", "2099-12-31"],
+  },
   // The fixture: `when` true, false and NULL, then the error paths.
   { name: "fixture", fixture: true, seed: 3, params: {}, as_of: ["2024-01-03", "2024-12-31"] },
   { name: "fixture-no-when", fixture: true, seed: 3, params: { prob: 0.2, n_kids: 0 }, as_of: ["2024-12-31"] },
@@ -94,10 +105,28 @@ const CASES = [
     // Names on every JavaScript object, which are not parameters.
     [{ constructor: 1 }, true], [{ toString: 1 }, true], [{ hasOwnProperty: 1 }, true],
   ].map(([params, error], i) => ({ name: "params-" + (i + 1), fixture: true, seed: 1, params, error })),
+  // The declared limits of the package's own study: one step outside each, the
+  // limit on a sum, and the values of issue 8.
+  ...rangeCases(),
   ...[[2 ** 53, false], [2 ** 53 + 2, true], [-(2 ** 53) - 2, true], [1.5, true], ["123456789012345678", false]].map(
     ([seed, error], i) => ({ name: "seed-" + (i + 1), fixture: true, seed, params: {}, error })
   ),
 ];
+
+// One case per limit in site/data/engine.json, built from the file so that a
+// new parameter is covered. A function, so it can stand above its use.
+function rangeCases() {
+  const engine = JSON.parse(fs.readFileSync(path.join(repo, "site", "data", "engine.json"), "utf8"));
+  const bad = [];
+  for (const [nm, d] of Object.entries(engine.params)) {
+    if (d.type === "date") bad.push({ [nm]: "1899-12-31" }, { [nm]: "2101-01-01" });
+    if (d.type !== "integer" && d.type !== "number") continue;
+    const step = d.type === "integer" ? 1 : 0.001;
+    bad.push({ [nm]: d.min - step }, { [nm]: d.max + step });
+  }
+  bad.push({ death_rate: 0.6, dropout_rate: 0.5 }, { death_rate: 0.9 });
+  return bad.map((params, i) => ({ name: "range-" + (i + 1), seed: 1, params, error: true }));
+}
 
 // --- DuckDB-Wasm in Node --------------------------------------------------
 const duckdb = require("@duckdb/duckdb-wasm/blocking");

@@ -72,11 +72,14 @@ engine_json <- function(wfs) {
   root <- names(wfs$workflows)[vapply(wfs$workflows, function(w) identical(w$level, "study"), logical(1))]
   pdecl <- wfs$workflows[[root]]$meta$Params %||% list()
   params <- lapply(pdecl, function(d) {
-    list(
-      type = d$type %||% "string",
-      default = d$default,
-      description = if (is.character(d$description)) d$description else ""
+    c(
+      list(type = d$type %||% "string", default = d$default),
+      d[intersect(c("min", "max"), names(d))],
+      list(description = if (is.character(d$description)) d$description else "")
     )
+  })
+  param_sums <- lapply(wfs$workflows[[root]]$meta$ParamSums %||% list(), function(s) {
+    list(params = list_field(s$params), max = s$max)
   })
 
   list(
@@ -84,6 +87,7 @@ engine_json <- function(wfs) {
     version = as.character(utils::packageVersion("sim.data")),
     root = root,
     params = params,
+    param_sums = param_sums,
     macros = macros,
     macro_statements = I(sql_split(macros)),
     tables = tables,

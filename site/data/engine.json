@@ -11,114 +11,164 @@
     "n_participants": {
       "type": "integer",
       "default": 100,
+      "min": 0,
+      "max": 100000,
       "description": "Participants screened."
     },
     "n_sites": {
       "type": "integer",
       "default": 10,
+      "min": 1,
+      "max": 5000,
       "description": "Sites."
     },
     "start_dt": {
       "type": "date",
       "default": "2024-01-01",
+      "min": "1900-01-01",
+      "max": "2100-12-31",
       "description": "First day of the study."
     },
     "months": {
       "type": "integer",
       "default": 12,
+      "min": 1,
+      "max": 240,
       "description": "Length of the study in calendar months; the study ends the day before start_dt plus months."
     },
     "enroll_months": {
       "type": "integer",
       "default": 6,
+      "min": 1,
+      "max": 240,
       "description": "Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end."
     },
     "screen_fail_rate": {
       "type": "number",
       "default": 0.25,
+      "min": 0,
+      "max": 1,
       "description": "Share of screened participants who fail screening."
     },
     "ae_rate": {
       "type": "number",
       "default": 0.5,
+      "min": 0,
+      "max": 3,
       "description": "Adverse events per participant per 30 days on study (at most 3)."
     },
     "conmed_prob": {
       "type": "number",
       "default": 0.4,
+      "min": 0,
+      "max": 1,
       "description": "Chance that an adverse event is treated with concomitant medication."
     },
     "conmed_repeat_prob": {
       "type": "number",
       "default": 0.1,
+      "min": 0,
+      "max": 1,
       "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
     },
     "conmed_dup_rate": {
       "type": "number",
       "default": 0,
+      "min": 0,
+      "max": 1,
       "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
     },
     "visit_gap_days": {
       "type": "integer",
       "default": 28,
+      "min": 1,
+      "max": 365,
       "description": "Days between scheduled visits; planned time on study is 7 gaps from first dose."
     },
     "entry_lag_mean": {
       "type": "number",
       "default": 4,
+      "min": 0,
+      "max": 365,
       "description": "Mean days from an activity to its data entry"
     },
     "query_rate": {
       "type": "number",
       "default": 0.25,
-      "description": "Chance that an entered form raises a data query; a re-query follows an answer with chance query_rate / 2."
+      "min": 0,
+      "max": 2,
+      "description": "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."
     },
     "death_rate": {
       "type": "number",
       "default": 0.05,
+      "min": 0,
+      "max": 1,
       "description": "Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then."
     },
     "dropout_rate": {
       "type": "number",
       "default": 0.15,
+      "min": 0,
+      "max": 1,
       "description": "Share of enrolled participants who leave the study early."
     },
     "ie_violation_rate": {
       "type": "number",
       "default": 0.05,
+      "min": 0,
+      "max": 1,
       "description": "Share of enrolled participants enrolled although one eligibility criterion was not met."
     },
     "pd_rate": {
       "type": "number",
       "default": 0.25,
+      "min": 0,
+      "max": 1,
       "description": "Protocol deviations per enrolled participant per 30 days on study (at most 1)."
     },
     "consent_withdrawal_share": {
       "type": "number",
       "default": 0.4,
+      "min": 0,
+      "max": 1,
       "description": "Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up."
     },
     "anticancer_prob": {
       "type": "number",
       "default": 0.5,
+      "min": 0,
+      "max": 1,
       "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
     },
     "burden_missing_rate": {
       "type": "number",
       "default": 0.08,
+      "min": 0,
+      "max": 1,
       "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
     },
     "sdr_missing_rate": {
       "type": "number",
       "default": 0.08,
+      "min": 0,
+      "max": 1,
       "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
     },
     "site_status_missing_rate": {
       "type": "number",
       "default": 0.08,
+      "min": 0,
+      "max": 1,
       "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
     }
   },
+  "param_sums": [
+    {
+      "params": ["death_rate", "dropout_rate"],
+      "max": 1
+    }
+  ],
   "macros": "-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine replaces the token\n-- {{seed}} with the seed as text before running this file. Nothing else in\n-- this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0;\n\n-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END;\n\n-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0);\n\n-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE);",
   "macro_statements": ["-- sim.data random-draw macros.\n--\n-- Every draw is a pure function of the run seed, an event id and a draw\n-- name. The seed is the only substitution: an engine replaces the token\n-- {{seed}} with the seed as text before running this file. Nothing else in\n-- this file is templated.\n--\n-- Portable SQL: these macros use only md5_number_lower, a shift, a division\n-- by 2^53, addition and multiplication, so DuckDB on any platform (native or\n-- WebAssembly) returns the same doubles in any row order.\n\n-- u: a uniform draw in [0, 1).\nCREATE OR REPLACE MACRO u(ds_id, ds_draw) AS\n  (md5_number_lower('{{seed}}' || '|' || CAST(ds_id AS VARCHAR) || '|' || CAST(ds_draw AS VARCHAR)) >> 11)\n  / 9007199254740992.0", "-- u_int: an integer from lo to hi, both inclusive. NULL when hi < lo.\nCREATE OR REPLACE MACRO u_int(ds_id, ds_draw, ds_lo, ds_hi) AS\n  CASE WHEN ds_hi >= ds_lo\n       THEN CAST(ds_lo + floor(u(ds_id, ds_draw) * (ds_hi - ds_lo + 1)) AS INTEGER) END", "-- u_norm: an approximately normal draw (Irwin-Hall: the sum of twelve\n-- uniforms minus six), scaled to the given mean and standard deviation.\nCREATE OR REPLACE MACRO u_norm(ds_id, ds_draw, ds_mean, ds_sd) AS\n  ds_mean + ds_sd * (\n      u(ds_id, CAST(ds_draw AS VARCHAR) || '#1')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#2')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#3')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#4')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#5')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#6')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#7')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#8')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#9')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#10')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#11')\n    + u(ds_id, CAST(ds_draw AS VARCHAR) || '#12')\n    - 6.0)", "-- u_date: a date from d0 to d1, both inclusive. NULL when d1 < d0.\nCREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS\n  CAST(CAST(ds_d0 AS DATE)\n       + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))\n       AS DATE)"],
   "tables": [
@@ -5371,115 +5421,165 @@
           "n_participants": {
             "type": "integer",
             "default": 100,
+            "min": 0,
+            "max": 100000,
             "description": "Participants screened."
           },
           "n_sites": {
             "type": "integer",
             "default": 10,
+            "min": 1,
+            "max": 5000,
             "description": "Sites."
           },
           "start_dt": {
             "type": "date",
             "default": "2024-01-01",
+            "min": "1900-01-01",
+            "max": "2100-12-31",
             "description": "First day of the study."
           },
           "months": {
             "type": "integer",
             "default": 12,
+            "min": 1,
+            "max": 240,
             "description": "Length of the study in calendar months; the study ends the day before start_dt plus months."
           },
           "enroll_months": {
             "type": "integer",
             "default": 6,
+            "min": 1,
+            "max": 240,
             "description": "Length of the enrollment period in calendar months; a value above months counts as months, so enrollment never runs past the study end."
           },
           "screen_fail_rate": {
             "type": "number",
             "default": 0.25,
+            "min": 0,
+            "max": 1,
             "description": "Share of screened participants who fail screening."
           },
           "ae_rate": {
             "type": "number",
             "default": 0.5,
+            "min": 0,
+            "max": 3,
             "description": "Adverse events per participant per 30 days on study (at most 3)."
           },
           "conmed_prob": {
             "type": "number",
             "default": 0.4,
+            "min": 0,
+            "max": 1,
             "description": "Chance that an adverse event is treated with concomitant medication."
           },
           "conmed_repeat_prob": {
             "type": "number",
             "default": 0.1,
+            "min": 0,
+            "max": 1,
             "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
           },
           "conmed_dup_rate": {
             "type": "number",
             "default": 0,
+            "min": 0,
+            "max": 1,
             "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
           },
           "visit_gap_days": {
             "type": "integer",
             "default": 28,
+            "min": 1,
+            "max": 365,
             "description": "Days between scheduled visits; planned time on study is 7 gaps from first dose."
           },
           "entry_lag_mean": {
             "type": "number",
             "default": 4,
+            "min": 0,
+            "max": 365,
             "description": "Mean days from an activity to its data entry",
             "before the site factor.": null
           },
           "query_rate": {
             "type": "number",
             "default": 0.25,
-            "description": "Chance that an entered form raises a data query; a re-query follows an answer with chance query_rate / 2."
+            "min": 0,
+            "max": 2,
+            "description": "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."
           },
           "death_rate": {
             "type": "number",
             "default": 0.05,
+            "min": 0,
+            "max": 1,
             "description": "Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then."
           },
           "dropout_rate": {
             "type": "number",
             "default": 0.15,
+            "min": 0,
+            "max": 1,
             "description": "Share of enrolled participants who leave the study early."
           },
           "ie_violation_rate": {
             "type": "number",
             "default": 0.05,
+            "min": 0,
+            "max": 1,
             "description": "Share of enrolled participants enrolled although one eligibility criterion was not met."
           },
           "pd_rate": {
             "type": "number",
             "default": 0.25,
+            "min": 0,
+            "max": 1,
             "description": "Protocol deviations per enrolled participant per 30 days on study (at most 1)."
           },
           "consent_withdrawal_share": {
             "type": "number",
             "default": 0.4,
+            "min": 0,
+            "max": 1,
             "description": "Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up."
           },
           "anticancer_prob": {
             "type": "number",
             "default": 0.5,
+            "min": 0,
+            "max": 1,
             "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
           },
           "burden_missing_rate": {
             "type": "number",
             "default": 0.08,
+            "min": 0,
+            "max": 1,
             "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
           },
           "sdr_missing_rate": {
             "type": "number",
             "default": 0.08,
+            "min": 0,
+            "max": 1,
             "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
           },
           "site_status_missing_rate": {
             "type": "number",
             "default": 0.08,
+            "min": 0,
+            "max": 1,
             "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
           }
-        }
+        },
+        "ParamSums": [
+          {
+            "params": ["death_rate", "dropout_rate"],
+            "max": 1
+          }
+        ]
       },
       "steps": [
         {

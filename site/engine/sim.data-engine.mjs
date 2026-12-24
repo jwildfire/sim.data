@@ -82,8 +82,10 @@ export function seedText(seed) {
 // R: resolve_params(). Returns { name: { type, value } } in declared order.
 // Accepts and rejects the same values as R, with the same messages: numbers
 // must be numbers (not text), finite, and whole for integers; dates must be
-// text written YYYY-MM-DD that names a real day; strings must be text.
-export function resolveParams(params, declared) {
+// text written YYYY-MM-DD that names a real day; strings must be text. A
+// value outside its declared min and max is refused, never moved to the
+// nearest limit, and so is a sum of parameters above its max (sums).
+export function resolveParams(params, declared, sums = []) {
   if (params === null || typeof params !== "object" || Array.isArray(params)) {
     throw new Error("`params` must be a named list.");
   }
@@ -113,9 +115,28 @@ export function resolveParams(params, declared) {
     } else {
       throw new Error("Parameter " + nm + " has unknown type '" + type + "'.");
     }
+    const problem = rangeProblem(v, d.min, d.max);
+    if (problem) throw new Error("Parameter " + nm + " " + problem);
     out[nm] = { type, value: v };
   }
+  for (const s of sums) {
+    // The margin keeps shares such as 0.7 and 0.3 from failing on rounding.
+    if (s.params.reduce((a, nm) => a + out[nm].value, 0) > s.max + 1e-9) {
+      throw new Error("Parameters " + s.params.join(" and ") + " must add up to at most " + s.max + ".");
+    }
+  }
   return out;
+}
+
+// R: range_problem(). What is wrong with a value outside its limits (either
+// may be missing), or null. Dates are text YYYY-MM-DD, which sorts by day.
+export function rangeProblem(v, min, max) {
+  const lo = min !== null && min !== undefined;
+  const hi = max !== null && max !== undefined;
+  if ((!lo || v >= min) && (!hi || v <= max)) return null;
+  if (!hi) return "must be at least " + min + ".";
+  if (!lo) return "must be at most " + max + ".";
+  return "must be from " + min + " to " + max + ".";
 }
 
 // R: parse_date_param(). Text YYYY-MM-DD that names a real day.
@@ -180,7 +201,7 @@ async function createTables(db, engine) {
 // R: new_run(). The database must be empty of the run's tables.
 async function newRun(db, engine, { params = {}, seed = 1, maxDepth = 12, onProgress = null } = {}) {
   const root = engine.root;
-  const values = resolveParams(params, engine.params || {});
+  const values = resolveParams(params, engine.params || {}, engine.param_sums || []);
   const run = {
     db,
     engine,

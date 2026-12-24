@@ -7,10 +7,10 @@ package.
 
 ## What it compares
 
-For five study cases (the default study with seed 1, and four others with other
+For six study cases (the default study with seed 1, and five others with other
 seeds, a string seed, a study id with quotes, and other parameters, including one
-with no adverse events and one that sets every parameter the others leave at its
-default), it runs the study in both engines and compares:
+with no adverse events, one that sets every parameter the others leave at its
+default and one at the limits of many parameters), it runs the study in both engines and compares:
 
 - every declared table, every reference table, `params` and `event_log`, with all
   their columns, and the names and types of those columns;
@@ -23,7 +23,7 @@ It also runs the small workflow set in `fixture/` (not a study): a Call skipped 
 false `when`, one skipped by a NULL `when`, a Sql statement run or skipped by `when`,
 and the error paths (a NULL key behind a `where` that reads the event id, a duplicate
 key, a chain that passes `max_depth`), plus parameter and seed values each engine
-must accept or reject alike. A case that stops with an error must stop in both
+must accept or reject alike, one of them just outside each declared limit. A case that stops with an error must stop in both
 engines with the same message, and the cases meant to stop must stop.
 
 Tables are compared by row count and by a digest that both engines compute with the
