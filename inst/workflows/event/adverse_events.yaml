@@ -6,9 +6,10 @@ meta:
     dose (or enrollment for a participant never dosed) to the participant's
     end, is cut into 10-day slots; each slot has an adverse event with chance
     ae_rate / 3, so ae_rate is the expected number per 30 days. The term is
-    one of the ae_terms that are not kept for fatal events. An event that
-    turns out serious is entered sooner than other forms: 0 or 1 days after
-    onset, or, with the site's chance sae_late_prob, late at 2 to 5 days.
+    one of the ae_terms with a study_n. A site whose
+    ae_factor is above 1 (site_traits) has more: another pass over the slots
+    for every 1 of the factor above the first, the last with its remainder
+    as a share of the chance, so a factor of 2.5 gives 2.5 times the events.
   Reads: [ae_terms, ev]
   Appends: []
   Calls: [adverse_event]
@@ -18,15 +19,20 @@ steps:
     params:
       workflow: adverse_event
       as: ae
-      repeat: "CAST(floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10) AS INTEGER)"
-      where: "u(ev.event_id, 'occurs') < ev.ae_rate / 3.0"
+      # rep counts through the slots, pass after pass; one pass unless the
+      # site's ae_factor is above 1.
+      repeat: >-
+        CAST(floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10) * ceil(greatest(ev.ae_factor, 1)) AS INTEGER)
+      where: >-
+        u(ev.event_id, 'occurs') < ev.ae_rate / 3.0
+          * least(1, greatest(ev.ae_factor, 1)
+                     - floor((ev.rep - 1) / floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10)))
       with:
         event_dt: >-
-          coalesce(ev.first_dose_dt, ev.enroll_dt) + (ev.rep - 1) * 10
+          coalesce(ev.first_dose_dt, ev.enroll_dt)
+            + CAST((ev.rep - 1) % CAST(floor((ev.end_dt - coalesce(ev.first_dose_dt, ev.enroll_dt)) / 10) AS INTEGER)
+                   AS INTEGER) * 10
             + u_int(ev.event_id, 'onset_day', 0, 9)
-        ae_term_n: "u_int(ev.event_id, 'term', 1, (SELECT count(*) FROM ae_terms t WHERE t.fatal_n IS NULL))"
-        entry_lag: >-
-          CAST(floor(u(ev.event_id, 'entry_lag') * (2 * ev.entry_lag_mean * ev.site_lag_factor + 1)) AS INTEGER)
-        sae_entry_lag: >-
-          CASE WHEN u(ev.event_id, 'sae_late') < ev.sae_late_prob THEN u_int(ev.event_id, 'sae_entry_lag', 2, 5)
-               ELSE u_int(ev.event_id, 'sae_entry_lag', 0, 1) END
+        ae_term_n: >-
+          (SELECT t.term_n FROM ae_terms t
+           WHERE t.study_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.study_n) FROM ae_terms t2)))

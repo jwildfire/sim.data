@@ -2,9 +2,12 @@ meta:
   Type: site
   ID: site
   Description: >-
-    One site, from its activation. Writes the site record, then screens the
+    One site, from its activation. Notes how the site was made
+    (site_profile), writes the site record, then screens the
     participants who come to this site. Every participant slot of the study
-    picks one site with a draw, so the sites share n_participants exactly.
+    picks one site with a draw, so the sites share n_participants exactly;
+    when site_traits gives a site a size, a second draw moves some of them
+    (see site_profile).
     A participant's fate is drawn here: death (death_rate), leaving early
     (dropout_rate) or completing. A third of those leaving early never start
     treatment (nonstarters) and leave within 28 days of enrollment, so
@@ -12,10 +15,14 @@ meta:
     sites has no active-protocol count on file (no Raw_BURDEN row), and a
     share sdr_missing_rate has no source data review workload on file (no
     Raw_SDRWORKLOAD row).
-  Reads: [ev]
+  Reads: [ev, site_profile]
   Appends: []
-  Calls: [raw_site, raw_burden, raw_sdrworkload, participant]
+  Calls: [site_profile, raw_site, raw_burden, raw_sdrworkload, participant]
 steps:
+  - name: sim.data::Call
+    output: how_it_was_made
+    params:
+      workflow: site_profile
   - name: sim.data::Call
     output: site_record
     params:
@@ -38,7 +45,24 @@ steps:
       workflow: participant
       as: participant
       repeat: ev.n_participants
-      where: "u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num"
+      # Weighed for every pair of a site and a participant slot, up to hundreds
+      # of millions of them. So site_profile is read once, as lists with a place
+      # for every site number: a subquery on the pair's own columns would hold
+      # all pairs in memory.
+      where: >-
+        CASE WHEN u('participant:' || CAST(ev.rep AS VARCHAR), 'leaves_site')
+                  < (SELECT list(h.leave_chance ORDER BY n.i)
+                       FROM range(1, (SELECT max(m.site_num) FROM site_profile m) + 1) n(i)
+                       LEFT JOIN site_profile h ON h.site_num = n.i)[u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites)]
+             THEN u('participant:' || CAST(ev.rep AS VARCHAR), 'new_site')
+                  >= (SELECT list(h.join_from ORDER BY n.i)
+                       FROM range(1, (SELECT max(m.site_num) FROM site_profile m) + 1) n(i)
+                       LEFT JOIN site_profile h ON h.site_num = n.i)[ev.site_num]
+              AND u('participant:' || CAST(ev.rep AS VARCHAR), 'new_site')
+                  < (SELECT list(h.join_to ORDER BY n.i)
+                       FROM range(1, (SELECT max(m.site_num) FROM site_profile m) + 1) n(i)
+                       LEFT JOIN site_profile h ON h.site_num = n.i)[ev.site_num]
+             ELSE u_int('participant:' || CAST(ev.rep AS VARCHAR), 'site', 1, ev.n_sites) = ev.site_num END
       with:
         subjid: "'S' || printf('%04d', ev.rep)"
         event_dt: >-

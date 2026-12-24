@@ -48,11 +48,12 @@
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
-#'   trace, the elapsed seconds and, with a protocol, `notes`: what the
-#'   protocol asks for that is not simulated, the protocol file's own notes, how
+#'   trace, the elapsed seconds and any `notes`. With a protocol they say what
+#'   it asks for that is not simulated, the protocol file's own notes, how
 #'   many are screened when you did not say, and the errors planted on purpose (the findings of [ds_params()]),
 #'   with their values. What the notes say of the protocol is about it as it was
-#'   read, before anything in `params` or `reference` replaced it.
+#'   read, before anything in `params` or `reference` replaced it. In any study
+#'   one more says so when `liver_rate` is set and no visit draws the liver tests.
 #' @export
 #' @examples
 #' r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
@@ -67,7 +68,7 @@ ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = 
   }
   study <- study_settings(params, reference, protocol, workflows, config)
   run <- new_run(study$values, seed, study$workflows, con, max_depth, verbose)
-  run$notes <- study$notes
+  run$notes <- c(study$notes, study_notes(run))
   root <- run$root
   DBI::dbExecute(run$con, paste0(
     "CREATE TEMP TABLE _ev_root AS SELECT ",
@@ -480,6 +481,13 @@ work_out_params <- function(run, declared) {
   invisible(NULL)
 }
 
+# What the study says about its settings: the sentences its `Notes` select.
+study_notes <- function(run) {
+  sql <- run$workflows$workflows[[run$root]]$meta$Notes
+  notes <- unlist(lapply(sql, function(s) DBI::dbGetQuery(run$con, s)[[1]]))
+  if (length(notes)) one_line(notes)
+}
+
 load_macros <- function(con, seed) {
   f <- system.file("sql", "macros.sql", package = "sim.data")
   sql <- paste(readLines(f, warn = FALSE), collapse = "\n")
@@ -493,11 +501,11 @@ create_tables <- function(con, workflows) {
     "CREATE TABLE event_log (seq BIGINT, event_id VARCHAR, parent_id VARCHAR,",
     "event_type VARCHAR, workflow VARCHAR, event_dt DATE)"
   ))
-  for (tb in workflows$tables) {
+  for (tb in c(workflows$tables, workflows$run_tables)) {
     cols <- vapply(tb$columns, function(c) paste(c$name, c$type), character(1))
     DBI::dbExecute(con, paste0(
       "CREATE TABLE ", tb$name, " (",
-      paste(c(cols, "event_id VARCHAR", "entered_dt DATE"), collapse = ", "), ")"
+      paste(c(cols, "event_id VARCHAR", if (!isTRUE(tb$run_only)) "entered_dt DATE"), collapse = ", "), ")"
     ))
   }
   for (ref in workflows$reference) {
@@ -535,7 +543,7 @@ print.sim_data_run <- function(x, ...) {
   if (!is.null(x$elapsed)) {
     cat(sprintf(" ran in %.2f s, %d traced statements\n", x$elapsed, x$n_trace))
   }
-  if (length(x$notes)) cat(" notes on the protocol:", length(x$notes), "(see $notes)\n")
+  if (length(x$notes)) cat(" notes:", length(x$notes), "(see $notes)\n")
   invisible(x)
 }
 
@@ -553,16 +561,20 @@ ds_close <- function(run) {
 #'
 #' Returns every row a run made in one table, including the engine's columns
 #' `event_id` and `entered_dt` and any internal columns. Use [ds_snapshot()]
-#' for the raw tables as they stood on a date.
+#' for the raw tables as they stood on a date. A row with no `entered_dt` was
+#' never entered: it happened at a site that does not write everything down
+#' (see `site_traits` in [ds_reference()]), and no snapshot has it. Two tables
+#' belong to the run and are in no snapshot either: `site_profile`, how each
+#' site was made, and `liver_course`, the participants given a liver signal.
 #'
 #' @param run A `sim_data_run` from [ds_run()].
-#' @param table Table name, for example `"raw_ae"`, `"event_log"` or a
-#'   reference table.
+#' @param table Table name, for example `"raw_ae"`, `"event_log"`,
+#'   `"site_profile"` or a reference table.
 #' @return A data frame ordered by `event_id` and then every column.
 #' @export
 ds_table <- function(run, table) {
   known <- c(
-    names(run$workflows$tables), "event_log", "params",
+    names(run$workflows$tables), names(run$workflows$run_tables), "event_log", "params",
     vapply(run$workflows$reference, function(r) r$name, character(1))
   )
   if (!table %in% known) stop("Unknown table: ", table, call. = FALSE)

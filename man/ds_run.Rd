@@ -55,11 +55,12 @@ settings.}
 \value{
 A \code{sim_data_run} object: an environment holding the connection
 (\code{con}), the seed, the resolved parameters, the workflows, the step
-trace, the elapsed seconds and, with a protocol, \code{notes}: what the
-protocol asks for that is not simulated, the protocol file's own notes, how
+trace, the elapsed seconds and any \code{notes}. With a protocol they say what
+it asks for that is not simulated, the protocol file's own notes, how
 many are screened when you did not say, and the errors planted on purpose (the findings of \code{\link[=ds_params]{ds_params()}}),
 with their values. What the notes say of the protocol is about it as it was
-read, before anything in \code{params} or \code{reference} replaced it.
+read, before anything in \code{params} or \code{reference} replaced it. In any study
+one more says so when \code{liver_rate} is set and no visit draws the liver tests.
 }
 \description{
 Opens an in-memory DuckDB database, loads the random-draw macros with the

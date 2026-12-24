@@ -2,8 +2,13 @@ meta:
   Type: leaf
   ID: raw_lb
   Description: >-
-    One laboratory result (Raw_LB). A measured test has toxicity grade 0 for
-    about 96% of results, then 1 to 4 at 2.5/1/0.4/0.1%. A grade 0 result
+    One laboratory result (Raw_LB). A measured test has toxicity grade 3 or 4
+    for the share lab_high_grade_rate of results, four of grade 3 for one of
+    grade 4 (0.4 and 0.1% at the default), grade 2 for 1%, grade 1 for 2.5%
+    and grade 0 for the rest, about 96%; above a rate of 0.965 there is no
+    grade 0 and less room for grades 1 and 2. lab_high_grade_rate is the study's,
+    times the site's lab_factor (site_traits). A higher rate turns ordinary
+    results into graded ones and never the other way. A grade 0 result
     lies inside the normal range; a graded one lies outside it, further for
     a higher grade, on the test's abnormal side, but never beyond the test's
     plausible limits (lb_min, lb_max). A test with lb_from in lab_tests is
@@ -13,8 +18,15 @@ meta:
     follows from how far the result lies beyond the normal range on the
     abnormal side. A test with no grading scale (lb_graded false) has a
     blank grade, whatever its result. A test listed with no normal range has
-    a record but no result: rptresn and the grade are blank.
-  Reads: [ev, lab_tests]
+    a record but no result: rptresn and the grade are blank. In a participant
+    with a liver course (liver_course), ALT, AST and total bilirubin report
+    the level of the course on the day, give or take 8%, when that is above
+    the drawn result; a test worked out from one of the three follows it.
+    Such a result of the three has the grade of the course's own scale, in
+    multiples of the upper limit, as the adverse event of the course has:
+    ALT and AST grade 1 above it, then 2, 3 and 4 from 3, 5 and 20 times;
+    bilirubin from 1.5, 3 and 10 times.
+  Reads: [ev, lab_tests, liver_course]
   Appends: [raw_lb]
   Calls: []
 table:
@@ -45,7 +57,15 @@ steps:
           r.lb_lo AS lbnrlo,
           r.lb_hi AS lbnrhi,
           CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
-            WHEN r.lb_from IS NULL THEN r.b_grade
+            WHEN r.lb_from IS NULL AND r.value = r.b_value THEN r.b_grade
+            -- Lifted by a liver course.
+            WHEN r.lb_from IS NULL AND r.value <= r.lb_hi THEN 0
+            WHEN r.lb_from IS NULL AND r.lbtstnam = 'Total Bilirubin'
+              THEN CASE WHEN r.value < 1.5 * r.lb_hi THEN 1 WHEN r.value < 3 * r.lb_hi THEN 2
+                        WHEN r.value < 10 * r.lb_hi THEN 3 ELSE 4 END
+            WHEN r.lb_from IS NULL
+              THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2
+                        WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
               THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi
@@ -57,48 +77,68 @@ steps:
           -- The reported result: the measured one, or the derived one,
           -- rounded down so that parts never add up to more than the whole.
           SELECT v.*,
-            CASE WHEN v.lb_from IS NULL THEN v.b_value
+            CASE WHEN v.lb_from IS NULL THEN v.m_value
                  ELSE floor(least(v.lb_max, greatest(v.lb_min,
-                        v.b_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))
+                        v.m_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))
                         * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value
           FROM (
-            -- The measured result of the base test (the row's own test, or
-            -- lb_from), drawn on the base test's event id.
-            SELECT g.*,
-              round(CASE
-                WHEN g.b_grade = 0
-                  THEN greatest(g.b_lo, least(g.b_hi,
-                         u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))
-                WHEN g.b_side = 'H'
-                  THEN least(g.b_max,
-                         g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))
-                ELSE greatest(g.b_min,
-                       g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))
-              END, g.b_dec) AS b_value
+            -- m_value is what the base test reports: its drawn result, or the
+            -- level of a liver course when that is above it.
+            SELECT w.*,
+              CASE WHEN w.liver_level > 0
+                     THEN greatest(w.b_value, least(w.b_max, round(
+                            w.b_hi * w.liver_level * (0.92 + 0.16 * u(w.draw_id, 'liver_noise')), w.b_dec)))
+                   ELSE w.b_value END AS m_value
             FROM (
-              SELECT d.*,
-                CASE WHEN u(d.draw_id, 'lb_grade') < 0.96 THEN 0
-                     WHEN u(d.draw_id, 'lb_grade') < 0.985 THEN 1
-                     WHEN u(d.draw_id, 'lb_grade') < 0.995 THEN 2
-                     WHEN u(d.draw_id, 'lb_grade') < 0.999 THEN 3
-                     ELSE 4 END AS b_grade
+              -- The measured result of the base test (the row's own test, or
+              -- lb_from), drawn on the base test's event id.
+              SELECT g.*,
+                round(CASE
+                  WHEN g.b_grade = 0
+                    THEN greatest(g.b_lo, least(g.b_hi,
+                           u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))
+                  WHEN g.b_side = 'H'
+                    THEN least(g.b_max,
+                           g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))
+                  ELSE greatest(g.b_min,
+                         g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))
+                END, g.b_dec) AS b_value
               FROM (
-                SELECT
-                  ev.study_id AS studyid,
-                  ev.subjid,
-                  ev.visit_name AS visnam,
-                  ev.event_dt AS lb_dt,
-                  ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
-                  ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
-                  b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
-                  b.lb_min AS b_min, b.lb_max AS b_max,
-                  CASE WHEN ev.lb_from IS NULL THEN ev.event_id
-                       ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,
-                  ev.event_id,
-                  ev.event_dt + ev.entry_lag AS entered_dt
-                FROM ev
-                JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)
-              ) d
-            ) g
+                SELECT d.*,
+                  CASE WHEN u(d.draw_id, 'lb_grade') < 0.965 - d.high_grade_rate THEN 0
+                       WHEN u(d.draw_id, 'lb_grade') < 0.99 - d.high_grade_rate THEN 1
+                       WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate THEN 2
+                       WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate / 5 THEN 3
+                       ELSE 4 END AS b_grade
+                FROM (
+                  SELECT
+                    ev.study_id AS studyid,
+                    ev.subjid,
+                    ev.visit_name AS visnam,
+                    ev.event_dt AS lb_dt,
+                    ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
+                    ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
+                    ev.lab_high_grade_rate AS high_grade_rate,
+                    -- Of the base test, times its upper limit of normal; NULL without a course.
+                    CASE b.lab_name
+                      WHEN 'Alanine Aminotransferase'
+                        THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.alt_peak, l.half_days)
+                      WHEN 'Aspartate Aminotransferase'
+                        THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.ast_peak, l.half_days)
+                      WHEN 'Total Bilirubin'
+                        THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)
+                    END AS liver_level,
+                    b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
+                    b.lb_min AS b_min, b.lb_max AS b_max,
+                    CASE WHEN ev.lb_from IS NULL THEN ev.event_id
+                         ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,
+                    ev.event_id,
+                    ev.event_dt + ev.entry_lag AS entered_dt
+                  FROM ev
+                  JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)
+                  LEFT JOIN liver_course l ON l.subjid = ev.subjid
+                ) d
+              ) g
+            ) w
           ) v
         ) r

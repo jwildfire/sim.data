@@ -1,3 +1,69 @@
+# sim.data 0.6.0
+
+You can make single sites stand out and plant a few known signals, to see whether
+a monitoring report finds them. All data is still simulated. Everything new is off
+by default: the same settings and seed give the same rows as in 0.5.0.
+
+## Breaking changes
+
+- Some workflows run on their own with `ds_run_workflow()` need new event
+  columns: `site`, `participant`, `participant_record`, `adverse_events` and
+  `adverse_event` need `ae_factor`; `site`, `participant`, `participant_record`,
+  `deviations` and `raw_pd` need `pd_factor` and `pd_last_dt`; all of these but
+  `raw_pd` need `lag_factor`, for deviations. `adverse_event` also needs
+  `sae_late_prob`: it now draws `entry_lag` and `sae_entry_lag` itself, and does
+  not use values its events carry.
+- `raw_conmeds` run on its own leaves `entered_dt` empty when `ae_entered_dt` is
+  empty. Before, it used the medication's own lag.
+- A data frame or a row for a reference table that has the same column twice is
+  refused. Before, the second one was dropped without a word.
+
+## Unusual sites and planted signals
+
+README's "Unusual sites and planted signals" shows these, in R and in the browser.
+
+- New reference table `site_traits`: one row per site made to differ, by its
+  size, the adverse events and protocol deviations it writes down or has more
+  of (deviations up to a day, if you like), its high-grade labs and its data
+  entry lag. A trait at one site changes no row at another, except that a size
+  moves participants in or out of it.
+- An event such a site does not write down is kept in `ds_table()` with an empty
+  `entered_dt`, and is in no snapshot. No row has an empty `entered_dt`
+  otherwise.
+- New parameter `lab_high_grade_rate` (default 0.005): the share of results
+  of grade 3 or higher, among lab tests that have a grade and a result of their
+  own.
+- New parameter `ae_screen_rate` (default 0): adverse events between screening
+  and first dose, never after a screen failure leaves.
+- New parameter `liver_rate` (default 0): the share of dosed participants whose
+  ALT, AST and total bilirubin rise together, some to the levels of Hy's law,
+  with a related adverse event.
+- New tables of the run, which `ds_table()` reads and no snapshot has:
+  `site_profile` says how each site was made, `liver_course` who has a liver
+  course and how far it goes.
+- In a study file, study.yaml, the new table and the three parameters stand under
+  `conduct`. `ds_write_config()` and, in the browser, `configOf()` write them.
+- `ae_terms` has five more terms, three for events before first dose and two for
+  the event of a liver course. `ae_reported_terms` has six wordings for each.
+- `run$notes` can also hold a note about the settings: that no visit draws a
+  test the liver course needs. A run without a protocol can so have notes too.
+- For anyone who writes workflows: a table can be `run_only: true`, the study
+  workflow can have `Notes`, and `ae_terms` has numbers for the terms of each
+  use (`study_n`, `screen_n`, `liver_n`).
+
+## Not in this release
+
+- Scores, ECGs, and effects by arm. A study file with `conduct.scores` or
+  `conduct.arm_effects` is still refused with a sentence that says so.
+- Sites made to differ in screen failures, early departures or opening day.
+
+## Fixed
+
+- A study file whose `protocol.file` leads out of the file's own folder through a
+  link was refused with one sentence when a file was there, and with another when
+  none was. Now links are followed first, the sentence is the same, and nothing
+  outside the folder is looked for.
+
 # sim.data 0.5.0
 
 A study can now follow a protocol, or your own arms, visits and labs, and a whole

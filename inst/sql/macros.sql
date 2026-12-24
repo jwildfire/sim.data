@@ -62,3 +62,12 @@ CREATE OR REPLACE MACRO plan_offset(ds_day, ds_gaps, ds_gap_days) AS
 CREATE OR REPLACE MACRO visit_key(ds_day, ds_n, ds_name) AS
   CASE WHEN ds_day IS NULL THEN CAST(ds_n AS VARCHAR)
        ELSE replace(replace(ds_name, '%', '%25'), '/', '%2F') END;
+
+-- liver_level: a liver test on one day of a liver course, in multiples of the
+-- upper limit of normal. From 1 on the first day it climbs by equal factors a
+-- day to its peak, and then halves every ds_half days. 0 before the course.
+-- It uses pow, whose last bit may differ between platforms: round the result.
+CREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_half) AS
+  CASE WHEN ds_day < ds_start THEN 0
+       WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))
+       ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END;

@@ -5,7 +5,8 @@ meta:
     Everything recorded about one participant, in the order of a
     participant's life: screening, the enrollment decision, the visits (the
     Screening visit for every screened participant, later visits for dosed
-    participants only), then for enrolled participants adverse events and
+    participants only), any adverse events before first dose, then for
+    enrolled participants adverse events and
     protocol deviations, new anticancer therapy, the end of treatment and
     the end of study. A participant still on study when the
     study ends is closed out on the study's last day. Treatment that
@@ -13,11 +14,29 @@ meta:
     record); otherwise it ends on the participant's last day. The
     participant record comes last, so it can count time on treatment to
     the end of treatment record; it is still entered on the screening day.
+    Adverse events before first dose come with ae_screen_rate, which is 0
+    unless set: each day from screening to the day before first dose (or
+    before enrollment, for someone never dosed, or before the day a screen
+    failure leaves) has one with chance ae_screen_rate / 30, times the
+    site's ae_factor when that is above 1, so ae_screen_rate is the expected
+    number per 30 days. Their term is one of the ae_terms with a screen_n.
+    They are drawn apart from the reason of a screen failure: one who fails
+    for an adverse event (sfreas) need not have one on record.
+    With liver_rate, which is 0 unless set, that share of dosed participants
+    has a liver course, drawn first (liver_course): the labs show it, and an
+    adverse event related to study drug starts when ALT passes 3 times its
+    limit, if the participant is still on study.
     Later domains add a Call here.
-  Reads: [ev, ie_criteria, visit_plan]
+  Reads: [ae_terms, ev, ie_criteria, liver_course, visit_plan]
   Appends: []
-  Calls: [raw_subj, screening, enrollment, visit_schedule, adverse_events, deviations, anticancer, treatment_end, study_end]
+  Calls: [liver_course, raw_subj, screening, enrollment, visit_schedule, adverse_event, adverse_events, deviations, anticancer, treatment_end, study_end]
 steps:
+  - name: sim.data::Call
+    output: liver_signal
+    params:
+      workflow: liver_course
+      when: liver_rate > 0
+      where: "ev.first_dose_dt IS NOT NULL AND u(ev.event_id, 'liver_course') < ev.liver_rate"
   # ie_failed_n is the eligibility criterion this participant fails: one for
   # every screen failure with no other reason (sfreas blank), and for the
   # share ie_violation_rate of enrolled participants; NULL otherwise. The
@@ -45,10 +64,36 @@ steps:
     params:
       workflow: visit_schedule
   - name: sim.data::Call
+    output: events_before_first_dose
+    params:
+      workflow: adverse_event
+      as: screening_ae
+      when: ae_screen_rate > 0
+      repeat: "CAST(coalesce(ev.first_dose_dt, ev.enroll_dt, ev.end_dt) - ev.screen_dt AS INTEGER)"
+      where: "u(ev.event_id, 'occurs') < ev.ae_screen_rate / 30.0 * greatest(ev.ae_factor, 1)"
+      with:
+        event_dt: ev.screen_dt + (ev.rep - 1)
+        ae_term_n: >-
+          (SELECT t.term_n FROM ae_terms t
+           WHERE t.screen_n = u_int(ev.event_id, 'term', 1, (SELECT count(t2.screen_n) FROM ae_terms t2)))
+  - name: sim.data::Call
     output: adverse_event_slots
     params:
       workflow: adverse_events
       where: ev.enrolled
+  - name: sim.data::Call
+    output: liver_adverse_event
+    params:
+      workflow: adverse_event
+      as: liver_ae
+      when: liver_rate > 0
+      where: "EXISTS (SELECT 1 FROM liver_course l WHERE l.subjid = ev.subjid AND l.ae_dt <= ev.end_dt)"
+      with:
+        event_dt: "(SELECT l.ae_dt FROM liver_course l WHERE l.subjid = ev.subjid)"
+        ae_term_n: >-
+          (SELECT t.term_n FROM ae_terms t
+           WHERE t.liver_n = (SELECT CASE WHEN l.tb_peak >= 2 THEN 2 ELSE 1 END
+                              FROM liver_course l WHERE l.subjid = ev.subjid))
   - name: sim.data::Call
     output: protocol_deviations
     params:

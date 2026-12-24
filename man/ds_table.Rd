@@ -9,8 +9,8 @@ ds_table(run, table)
 \arguments{
 \item{run}{A \code{sim_data_run} from \code{\link[=ds_run]{ds_run()}}.}
 
-\item{table}{Table name, for example \code{"raw_ae"}, \code{"event_log"} or a
-reference table.}
+\item{table}{Table name, for example \code{"raw_ae"}, \code{"event_log"},
+\code{"site_profile"} or a reference table.}
 }
 \value{
 A data frame ordered by \code{event_id} and then every column.
@@ -18,5 +18,9 @@ A data frame ordered by \code{event_id} and then every column.
 \description{
 Returns every row a run made in one table, including the engine's columns
 \code{event_id} and \code{entered_dt} and any internal columns. Use \code{\link[=ds_snapshot]{ds_snapshot()}}
-for the raw tables as they stood on a date.
+for the raw tables as they stood on a date. A row with no \code{entered_dt} was
+never entered: it happened at a site that does not write everything down
+(see \code{site_traits} in \code{\link[=ds_reference]{ds_reference()}}), and no snapshot has it. Two tables
+belong to the run and are in no snapshot either: \code{site_profile}, how each
+site was made, and \code{liver_course}, the participants given a liver signal.
 }

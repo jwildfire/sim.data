@@ -58,6 +58,20 @@ test_that("every wording is used, the coded term most and the misspelling least"
   expect_true(all(abs(share - c(0.30, 0.25, 0.20, 0.12, 0.08, 0.05)) < 0.03))
 })
 
+test_that("events before first dose and of a liver course have wordings of their own terms", {
+  r <- ds_run(list(n_participants = 600, n_sites = 6, ae_screen_rate = 3, liver_rate = 1, ae_rate = 0), seed = 6)
+  on.exit(ds_close(r))
+  ae <- ds_table(r, "raw_ae")
+  expect_true(all(maps_back(ae)))
+  own <- terms[terms$term_n >= 14, ]
+  expect_equal(nrow(own), 5)
+  expect_true(all(own$term %in% ae$mdrpt_nsv))
+  # Every wording of a term comes up, and not always the coded term.
+  expect_true(all(words$reported_term[words$term_n %in% own$term_n] %in% ae$aeterm))
+  coded <- ae$aeterm == ae$mdrpt_nsv
+  expect_true(abs(mean(coded) - 0.3) < 0.05)
+})
+
 test_that("the wording has a draw of its own: changing it changes no other column or table", {
   dir <- tempfile("wf")
   dir.create(dir)

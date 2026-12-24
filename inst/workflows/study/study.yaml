@@ -4,7 +4,7 @@ meta:
   Description: >-
     The study. Writes the study record, then opens the sites; each site
     screens its participants.
-  Reads: [ev, geography, visit_plan]
+  Reads: [ev, geography, site_traits, visit_plan]
   Appends: []
   Calls: [raw_study, site]
   Params:
@@ -35,6 +35,7 @@ meta:
     enroll_months: {group: conduct, type: integer, default: 6, min: 1, max: 240, at_most: months, description: "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."}
     screen_fail_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 1, description: Share of screened participants who fail screening.}
     ae_rate: {group: conduct, type: number, default: 0.5, min: 0, max: 3, description: Adverse events per participant per 30 days on study (at most 3).}
+    ae_screen_rate: {group: conduct, type: number, default: 0, min: 0, max: 3, description: "Adverse events per screened participant per 30 days between screening and first dose (until the participant leaves, for a screen failure)."}
     conmed_prob: {group: conduct, type: number, default: 0.4, min: 0, max: 1, description: Chance that an adverse event is treated with concomitant medication.}
     conmed_repeat_prob:
       group: conduct
@@ -62,6 +63,8 @@ meta:
     dropout_rate: {group: conduct, type: number, default: 0.15, min: 0, max: 1, description: Share of enrolled participants who leave the study early.}
     ie_violation_rate: {group: findings, type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants enrolled although one eligibility criterion was not met.}
     pd_rate: {group: conduct, type: number, default: 0.25, min: 0, max: 1, description: Protocol deviations per enrolled participant per 30 days on study (at most 1).}
+    lab_high_grade_rate: {group: conduct, type: number, default: 0.005, min: 0, max: 1, description: "Share of lab results of grade 3 or higher, of the tests that have a grade and a result of their own; one in five of them is grade 4."}
+    liver_rate: {group: conduct, type: number, default: 0, min: 0, max: 1, description: "Share of dosed participants whose ALT, AST and total bilirubin rise together after first dose, with a related adverse event; about a third show the levels of Hy's law at a visit."}
     consent_withdrawal_share: {group: conduct, type: number, default: 0.4, min: 0, max: 1, description: Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up.}
     anticancer_prob: {group: conduct, type: number, default: 0.5, min: 0, max: 1, description: Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving.}
     burden_missing_rate: {group: findings, type: number, default: 0.08, min: 0, max: 1, description: "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."}
@@ -76,6 +79,26 @@ meta:
   # Parameters whose sum has a limit: a participant dies, leaves early or completes.
   ParamSums:
     - {params: [death_rate, dropout_rate], max: 1}
+  # What a run should say about its settings: each a SELECT over params and
+  # the reference tables that gives one sentence, or no row.
+  Notes:
+    - >-
+      SELECT 'No visit a week or more after first dose draws ' || string_agg(n.test, ' or ' ORDER BY n.k)
+             || CASE WHEN count(*) = 3 THEN ', so the liver courses of liver_rate show only as adverse events.'
+                     ELSE ' (with a normal range), so the liver courses of liver_rate do not show there.' END AS note
+      FROM (SELECT 1 AS k, 'Alanine Aminotransferase' AS test UNION ALL SELECT 2, 'Aspartate Aminotransferase'
+            UNION ALL SELECT 3, 'Total Bilirubin') n
+      CROSS JOIN params q
+      WHERE q.liver_rate > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM lab_tests t
+          CROSS JOIN visit_plan v
+          JOIN visit_forms f ON f.form_visit = v.visit_name AND f.form = 'LB'
+          WHERE t.lab_name = n.test AND t.lb_hi IS NOT NULL AND t.lb_from IS NULL
+            AND plan_offset(v.visit_day, v.visit_gaps, q.visit_gap_days) >= 7
+            AND (NOT EXISTS (SELECT 1 FROM visit_labs)
+                 OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = v.visit_name AND l.lab_name = t.lab_name)))
+      HAVING count(*) > 0
 steps:
   - name: sim.data::Call
     output: study_record
@@ -96,7 +119,18 @@ steps:
            WHERE g.geo_n = u_int(ev.event_id, 'geography', 1, (SELECT count(*) FROM geography)))
         site_active_dt: "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, ev.enroll_months * 15))"
         event_dt: "ev.start_dt + u_int(ev.event_id, 'activation_day', 0, least(90, ev.enroll_months * 15))"
-        site_lag_factor: "0.5 + 1.5 * u(ev.event_id, 'lag_factor')"
+        # What site_traits says of this site; 1 for a site as usual.
+        ae_factor: "coalesce((SELECT t.ae_factor FROM site_traits t WHERE t.trait_site = ev.rep), 1)"
+        pd_factor: "coalesce((SELECT t.pd_factor FROM site_traits t WHERE t.trait_site = ev.rep), 1)"
+        pd_last_dt: >-
+          coalesce(ev.start_dt + (SELECT t.pd_last_day - 1 FROM site_traits t WHERE t.trait_site = ev.rep),
+                   CAST(ev.start_dt + to_months(ev.months) AS DATE) - 1)
+        lag_factor: "coalesce((SELECT t.lag_factor FROM site_traits t WHERE t.trait_site = ev.rep), 1)"
+        lab_high_grade_rate: >-
+          least(1, ev.lab_high_grade_rate * coalesce((SELECT t.lab_factor FROM site_traits t WHERE t.trait_site = ev.rep), 1))
+        site_lag_factor: >-
+          (0.5 + 1.5 * u(ev.event_id, 'lag_factor'))
+          * coalesce((SELECT t.lag_factor FROM site_traits t WHERE t.trait_site = ev.rep), 1)
         # Most sites report serious adverse events on time; four in ten tend
         # to report some late, each with its own chance from 0.2 to 0.7.
         sae_late_prob: >-

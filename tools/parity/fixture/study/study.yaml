@@ -16,6 +16,9 @@ meta:
     start_dt: {type: date, default: "2024-01-01", description: The root event's date.}
     label: {type: string, default: x, description: A label.}
     mode: {type: integer, default: 0, description: Which error path to take (0 for none).}
+  Notes:
+    # One line in both engines, whatever is in the text.
+    - SELECT 'The label is' || chr(10) || chr(27) || label AS note FROM params WHERE n_kids > 0
 steps:
   - name: sim.data::Call
     output: root_record

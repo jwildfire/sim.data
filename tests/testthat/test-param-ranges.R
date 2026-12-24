@@ -52,7 +52,9 @@ study_problems <- function(run) {
                 WHERE CAST(v.visit_dt AS DATE) NOT BETWEEN CAST(s.mincreated_dts AS DATE) AND s.end_dt")) == 0,
       "a visit outside the participant's time on study")
   bad(n("SELECT count(*) FROM raw_ae a JOIN raw_subj s USING (subjid)
-         WHERE a.aest_dt < s.enrolldt OR a.aest_dt > s.end_dt OR s.enrollyn <> 'Y'") == 0,
+         WHERE a.aest_dt < CAST(s.mincreated_dts AS DATE) OR a.aest_dt > s.end_dt
+            OR ((a.aest_dt < s.enrolldt OR s.enrollyn <> 'Y') AND a.event_id NOT LIKE '%/screening_ae:%')
+            OR (a.aest_dt >= coalesce(s.firstdosedate, s.enrolldt, s.end_dt) AND a.event_id LIKE '%/screening_ae:%')") == 0,
       "an adverse event outside the participant's time on study")
   # A snapshot of everything has every row; one on the first day works too.
   all_rows <- ds_snapshot(run, "2399-12-31")
@@ -105,7 +107,9 @@ test_that("every parameter and every table a caller may fill has its part of a s
   expect_identical(limits$values[limits$name == "study_end"], "months, last_visit")
   tables <- ds_params(wfs, tables = TRUE)
   expect_setequal(tables$name, names(ds_reference(workflows = wfs)))
-  expect_true(all(tables$group == "protocol" & nzchar(tables$description)))
+  # What the protocol says, but for the sites made to differ.
+  expect_identical(tables$group, ifelse(tables$name == "site_traits", "conduct", "protocol"))
+  expect_true(all(nzchar(tables$description)))
   expect_match(tables$columns[tables$name == "visit_labs"], "lab_visit, lab_name")
 })
 

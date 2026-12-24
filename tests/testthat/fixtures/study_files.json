@@ -1383,5 +1383,75 @@
       }
     },
     "error": "A study file has no part called conduc. Its parts are: format, id, origin, seed, study, protocol, conduct, findings, build, source."
+  },
+  {
+    "file": "study_unusual-sites.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "unusual-sites",
+      "origin": "simulated",
+      "seed": 77,
+      "study": {
+        "title": "A study with something to find"
+      },
+      "conduct": {
+        "n_participants": 60,
+        "n_sites": 5,
+        "ae_screen_rate": 1.5,
+        "lab_high_grade_rate": 0.02,
+        "liver_rate": 0.25,
+        "site_traits": [
+          {
+            "trait_site": 1,
+            "size": 2.5,
+            "pd_factor": 2
+          },
+          {
+            "trait_site": 3,
+            "ae_factor": 0.29999999999999999,
+            "lab_factor": 4
+          },
+          {
+            "trait_site": 4,
+            "ae_factor": 0.33333333333333331,
+            "pd_factor": 0.5,
+            "pd_last_day": 90
+          }
+        ]
+      }
+    },
+    "settings": {
+      "id": "unusual-sites",
+      "seed": 77,
+      "params": {
+        "n_participants": 60,
+        "n_sites": 5,
+        "ae_screen_rate": 1.5,
+        "lab_high_grade_rate": 0.02,
+        "liver_rate": 0.25,
+        "study_id": "unusual-sites"
+      },
+      "reference": {
+        "site_traits": [
+          {
+            "trait_site": 1,
+            "size": 2.5,
+            "pd_factor": 2
+          },
+          {
+            "trait_site": 3,
+            "ae_factor": 0.29999999999999999,
+            "lab_factor": 4
+          },
+          {
+            "trait_site": 4,
+            "ae_factor": 0.33333333333333331,
+            "pd_factor": 0.5,
+            "pd_last_day": 90
+          }
+        ]
+      },
+      "protocol": null
+    }
   }
 ]

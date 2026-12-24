@@ -21,6 +21,13 @@
 #' names(ds_reference())
 #' ds_reference("visit_forms")
 #'
+#' # A site that writes down half of its adverse events
+#' r <- ds_run(list(n_participants = 10, n_sites = 2), reference = list(
+#'   site_traits = data.frame(trait_site = 2, ae_factor = 0.5)
+#' ))
+#' ds_table(r, "site_profile")
+#' ds_close(r)
+#'
 #' # The default study without pharmacokinetic samples
 #' forms <- ds_reference("visit_forms")
 #' r <- ds_run(list(n_participants = 10, n_sites = 2), reference = list(
@@ -96,6 +103,11 @@ reference_rows <- function(given, ref) {
   have <- unique(unlist(lapply(given, names)))
   unknown <- sort_c(setdiff(have, cols))
   if (length(unknown)) stop(where, " has no column named ", brief(unknown[[1]]), ".", call. = FALSE)
+  for (r in given) {
+    if (anyDuplicated(names(r))) {
+      stop(where, " has the column ", names(r)[[anyDuplicated(names(r))]], " more than once.", call. = FALSE)
+    }
+  }
   for (c in ref$columns) {
     if (!c$name %in% have && !isTRUE(c$optional) && !isTRUE(c$number_rows)) {
       stop(where, " needs the column ", c$name, ".", call. = FALSE)
