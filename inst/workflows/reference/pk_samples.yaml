@@ -33,5 +33,5 @@ checks:
     SELECT 'pk_samples needs a visit and a name (pktpt) for every sample.' AS problem
     FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pktpt, '') = ''
   - >-
-    SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) of 1 or more.' AS problem
-    FROM pk_samples s WHERE coalesce(s.pk_day, 0) < 1 ORDER BY 1
+    SELECT 'The sample ' || s.pktpt || ' needs a day of the cycle (pk_day) from 1 to 36500.' AS problem
+    FROM pk_samples s WHERE NOT coalesce(s.pk_day BETWEEN 1 AND 36500, false) ORDER BY 1

@@ -47,9 +47,9 @@ steps:
           CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE
             WHEN r.lb_from IS NULL THEN r.b_grade
             WHEN r.lb_side = 'L' AND r.value < r.lb_lo
-              THEN least(4, 1 + CAST(floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))
+              THEN 1 + CAST(least(3, floor(greatest(0, (r.lb_lo - r.value) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             WHEN r.lb_side = 'H' AND r.value > r.lb_hi
-              THEN least(4, 1 + CAST(floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3) AS INTEGER))
+              THEN 1 + CAST(least(3, floor(greatest(0, (r.value - r.lb_hi) / (r.lb_hi - r.lb_lo) - 0.1) / 0.3)) AS INTEGER)
             ELSE 0 END AS VARCHAR) END AS toxgrg_nsv,
           r.event_id,
           r.entered_dt

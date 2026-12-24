@@ -53,9 +53,6 @@ function clean(x) {
 const text = (x, key) => clean(own(x, key));
 const lower = (x) => x.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const upper = (x) => x.replace(/[a-z]/g, (c) => c.toUpperCase());
-const add = (list, x) => {
-  if (!list.includes(x)) list.push(x);
-};
 // R: sort_c(). By code point, where < compares by UTF-16 unit.
 export function byCodePoint(a, b) {
   const x = [...a];
@@ -65,7 +62,10 @@ export function byCodePoint(a, b) {
   }
   return x.length - y.length;
 }
-const twice = (list) => list.find((x, i) => list.indexOf(x) !== i);
+function twice(list) {
+  const seen = new Set();
+  return list.find((x) => seen.size === seen.add(x).size);
+}
 const byNumber = (a, b) => a - b;
 
 // R: all_storable(). Every text and every key of a parsed document. A list
@@ -88,6 +88,7 @@ function allStorable(document) {
 function itemsOf(x, what) {
   if (x === null || x === undefined) return [];
   if (!Array.isArray(x)) throw new Error(what + " must be a list.");
+  if (x.length > 5000) throw new Error(what + " must be a list of at most 5,000.");
   return x;
 }
 
@@ -141,33 +142,46 @@ export function readProtocol(protocol, engine) {
       collects: itemsOf(own(a, "collects"), "What the activity " + brief(name) + " collects").map(clean).filter((x) => x !== ""),
     };
   });
-  const labs = labReader(engine);
   const schedule = own(protocol, "schedule") ?? null;
   if (schedule !== null && !isRecord(schedule)) throw new Error("The protocol's schedule must list activities by visit id.");
-  const unused = [];
-  const visitForms = [];
-  const visitLabs = [];
-  visits.forEach((v, i) => {
+  // Each visit's activities, in the order of the list of activities.
+  const place = new Map();
+  activities.forEach((a, k) => place.has(a.id) || place.set(a.id, k));
+  const here = visits.map((v) => {
     const ids = itemsOf(own(schedule, v.id), "The schedule of the visit " + brief(v.name)).map(clean);
-    const lost = ids.find((id) => !activities.some((a) => a.id === id));
+    const lost = ids.find((id) => !place.has(id));
     if (lost !== undefined) {
       throw new Error(
         "The schedule of the visit " + brief(v.name) + " names the activity " + brief(lost) + ", which the protocol does not have."
       );
     }
-    const here = activities.filter((a, k) => ids.includes(a.id) && activities.findIndex((b) => b.id === a.id) === k);
-    for (const a of here) if (!["VS", "LB", "AE"].includes(a.domain)) add(unused, a.name);
-    const tests = [...new Set(here.filter((a) => a.domain === "LB").flatMap(labs.testsOf))].sort(byNumber);
+    return [...new Set(ids.map((id) => place.get(id)))].sort(byNumber).map((k) => activities[k]);
+  });
+  const visitIds = new Set(visits.map((v) => v.id));
+  const [lost] = Object.keys(schedule ?? {}).filter((id) => !visitIds.has(id)).sort(byCodePoint);
+  if (lost !== undefined) throw new Error("The schedule names the visit id " + brief(lost) + ", which the protocol does not have.");
+
+  // What each visit collects.
+  const labs = labReader(engine);
+  const unused = new Set();
+  const visitForms = [];
+  const visitLabs = [];
+  visits.forEach((v, i) => {
+    for (const a of here[i]) if (!["VS", "LB", "AE"].includes(a.domain)) unused.add(a.name);
+    const drawn = new Set();
+    for (const a of here[i]) if (a.domain === "LB") for (const n of labs.testsOf(a)) drawn.add(n);
+    const tests = [...drawn].sort(byNumber);
+    if (visitLabs.length + tests.length > 20000) {
+      throw new Error("The protocol asks for more than 20,000 lab tests, counted at every visit.");
+    }
     const forms = ["VISIT"];
     if (i === 0) forms.push("DM", "IE");
-    if (here.some((a) => a.domain === "VS")) forms.push("VS");
+    if (here[i].some((a) => a.domain === "VS")) forms.push("VS");
     if (tests.length) forms.push("LB");
     if (i === ends || i === visits.length - 1) forms.push("DS");
     for (const form of forms) visitForms.push({ form_visit: v.name, form });
     for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_n: n });
   });
-  const [lost] = Object.keys(schedule ?? {}).filter((id) => !visits.some((v) => v.id === id)).sort(byCodePoint);
-  if (lost !== undefined) throw new Error("The schedule names the visit id " + brief(lost) + ", which the protocol does not have.");
 
   const arms = items("arms").map(clean);
   if (!arms.length) {
@@ -196,7 +210,8 @@ export function readProtocol(protocol, engine) {
     );
   }
 
-  const say = (words, list) => {
+  const say = (words, names) => {
+    const list = [...names];
     if (list.length) notes.push(words + " (" + list.length + "): " + list.join("; ") + ".");
   };
   const catalog = labs.tables();
@@ -235,7 +250,7 @@ const ENDINGS = [
   " concentration", " count", " of blood", " in blood", " in serum or plasma", " in serum plasma", " in serum", " in plasma",
 ];
 
-// R: lab_reader(). Looks lab tests up in lab_catalog by name and collects
+// R: read_labs(). Looks lab tests up in lab_catalog by name and collects
 // what a protocol asks for.
 function labReader(engine) {
   const table = engine.reference.find((r) => r.id === "lab_catalog");
@@ -252,8 +267,8 @@ function labReader(engine) {
   const known = new Map(catalog.flatMap((row, i) => row.lab_names.split("|").map((n) => [n, i])));
   const used = new Set();
   const extra = new Map();
-  const yesNo = [];
-  const noTests = [];
+  const yesNo = new Set();
+  const noTests = new Set();
 
   const plain = (x) =>
     lower(x)
@@ -278,13 +293,18 @@ function labReader(engine) {
       return [extra.get(test).n];
     }
     if (i < 0 || catalog[i].cat_kind === "yes_no") {
-      add(yesNo, test);
+      yesNo.add(test);
       return [];
     }
     used.add(i);
     return [catalog[i].cat_n];
   };
+  const read = new Map();
   const testsOf = (activity) => {
+    if (!read.has(activity)) read.set(activity, readTests(activity));
+    return read.get(activity);
+  };
+  const readTests = (activity) => {
     if (activity.collects.length) return activity.collects.flatMap((test) => testNumber(test, activity.name));
     // No tests listed: the activity is one test, or names one or more panels.
     if (lookUp(activity.name, ["test", "yes_no"]) >= 0) return testNumber(activity.name, activity.name);
@@ -294,7 +314,7 @@ function labReader(engine) {
       .filter((i) => i >= 0)
       .map((i) => catalog[i].battrnam);
     if (!batteries.length) {
-      add(noTests, activity.name);
+      noTests.add(activity.name);
       return [];
     }
     return catalog.flatMap((row, i) => {
@@ -320,7 +340,7 @@ function labReader(engine) {
         battrnam: upper(battery), lbtstnam: test, lb_graded: false,
       });
     }
-    return { labTests, yesNo, noRange: [...extra.keys()], noTests };
+    return { labTests, yesNo, noRange: extra.keys(), noTests };
   };
   return { testsOf, tables };
 }

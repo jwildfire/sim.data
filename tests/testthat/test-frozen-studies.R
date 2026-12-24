@@ -1,6 +1,6 @@
-test_that("studies without a protocol keep every row they had", {
+test_that("the frozen studies keep every row they had", {
   was <- utils::read.csv(test_path("fixtures", "frozen_studies.csv"), colClasses = "character")
-  now <- frozen_digests()
+  now <- frozen_digests(test_path("fixtures"))
   now$rows <- as.character(now$rows)
   key <- function(x) paste(x$case, x$as_of, x$table)
   expect_identical(key(now), key(was))

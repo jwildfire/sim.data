@@ -82,6 +82,13 @@ test_that("u_int and u_date give NULL when the range is empty", {
   expect_equal(d$n_one, 1000)
 })
 
+test_that("a text seed has a length limit", {
+  expect_error(ds_run(seed = strrep("x", 10001)), "^A text `seed` must be at most 10,000 characters long\\.$")
+  r <- ds_run(list(n_participants = 2, n_sites = 1), seed = strrep("\u00e9", 10000))
+  on.exit(ds_close(r))
+  expect_equal(nrow(ds_table(r, "raw_subj")), 2)
+})
+
 test_that("a text seed is only ever text", {
   # In the file the token stands inside single quotes and nowhere else.
   sql <- paste(readLines(system.file("sql", "macros.sql", package = "sim.data")), collapse = "\n")

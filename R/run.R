@@ -11,7 +11,7 @@
 #'   value outside its limits is an error.
 #' @param seed The seed: one number or one string. Every random draw is a
 #'   pure function of the seed, an event id and a draw name, so the same seed
-#'   gives the same rows.
+#'   gives the same rows. A string is at most 10,000 characters long.
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
 #' @param con Optional DuckDB connection to use instead of a new in-memory
 #'   database. It must not already hold the run's tables.
@@ -148,6 +148,9 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
     stop("`seed` must be one number or one string.", call. = FALSE)
   }
   if (is.character(seed) && !storable(seed)) stop("`seed` holds a character that cannot be stored.", call. = FALSE)
+  if (is.character(seed) && nchar(seed) > 10000L) {
+    stop("A text `seed` must be at most 10,000 characters long.", call. = FALSE)
+  }
   if (is.numeric(seed) && seed != round(seed)) {
     stop("A numeric `seed` must be a whole number.", call. = FALSE)
   }

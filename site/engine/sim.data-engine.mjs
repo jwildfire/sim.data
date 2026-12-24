@@ -79,6 +79,7 @@ export function seedText(seed) {
   }
   if (typeof seed === "string") {
     if (!storable(seed)) throw new Error("`seed` holds a character that cannot be stored.");
+    if (seed.length > 10000 && [...seed].length > 10000) throw new Error("A text `seed` must be at most 10,000 characters long.");
     return seed;
   }
   throw new Error("`seed` must be one number or one string.");

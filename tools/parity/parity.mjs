@@ -67,6 +67,11 @@ const made = (i, from, to) => {
   fs.writeFileSync(file, smallText.replace(from, () => to));
   return file;
 };
+const madeAgain = (i, from, to) => {
+  const file = path.join(madeDir, "protocol-" + i + ".json");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(from, () => to));
+  return file;
+};
 const smallStudy = { n_participants: 12, n_sites: 2 };
 
 // The made-up protocols of the tests, and any files named on the command
@@ -139,7 +144,7 @@ const CASES = [
     reference: {
       lab_tests: [
         lab("ALT; DROP TABLE raw_lb; --", { lb_side: "H", lb_dec: 1 }),
-        lab("It's \"<b>quoted</b>\"", { lb_test_n: 2, lb_lo: 0.1, lb_hi: 0.30000000000000004, lb_min: 0, lb_max: 1e-7 + 5 }),
+        lab("It's \"<b>quoted</b>\"", { lb_test_n: 2, lb_dec: 3, lb_lo: 0.1, lb_hi: 0.30000000000000004, lb_min: 0, lb_max: 1e-7 + 5 }),
       ],
       pk_samples: [],
     },
@@ -178,6 +183,33 @@ const CASES = [
     protocol: protocolFiles[0],
     reference: { arms: [{ arm_name: "Drug", arm_weight: 2 }, { arm_name: "None", arm_weight: 1 }] },
     as_of: ["2024-05-31"],
+  },
+  // Lab tests at the ends of what the checks allow, and one worked out from
+  // another whose range is next to nothing wide.
+  {
+    name: "lab-limits", seed: 18, params: { n_participants: 40, n_sites: 2 }, as_of: ["2024-06-30"],
+    reference: { lab_tests: [
+      lab("Wide", { lb_lo: -1, lb_hi: 1, lb_min: -1e9, lb_max: 1e9, lb_dec: 6 }),
+      lab("Thin", { lb_test_n: 2, lb_from: 1, lb_ratio_lo: 1e-300, lb_ratio_hi: 1000, lb_lo: 0, lb_hi: 1e-300, lb_min: -1e9, lb_max: 1e9 }),
+    ] },
+  },
+  // Texts and lists at their limit, and one past it.
+  { name: "seed-at-limit", seed: "\u{1F600}'".repeat(5000), params: { n_participants: 3, n_sites: 1 } },
+  { name: "seed-too-long", seed: "x".repeat(10001), params: {}, error: true },
+  {
+    name: "long-list", seed: 19, params: { n_participants: 2, n_sites: 1 },
+    protocol: made("list", '"collects": ["Pulse"]', '"collects": ' + JSON.stringify(Array.from({ length: 5000 }, (_, i) => "p" + i))),
+  },
+  {
+    name: "list-too-long", seed: 19, params: {}, error: true,
+    protocol: made("list2", '"collects": ["Pulse"]', '"collects": ' + JSON.stringify(Array.from({ length: 5001 }, (_, i) => "p" + i))),
+  },
+  {
+    name: "too-many-labs", seed: 19, params: {}, error: true,
+    protocol: made("labs", '"activities": [\n    { "id": "a1", "name": "Informed consent", "domain": null, "collects": [] }',
+      '"activities": [\n    ' + ["a1", ...Array.from({ length: 4 }, (_, i) => "b" + i)].map((id, k) => JSON.stringify(
+        { id, name: id, domain: "LB", collects: Array.from({ length: 5000 }, (_, i) => "t" + k + "x" + i) })).join(", "))
+      && madeAgain("labs", '"v1": ["a1"', '"v1": ["b0", "b1", "b2", "b3", "a1"'),
   },
   // A file whose own keys look like settings already read, and names twice.
   ...[
@@ -222,6 +254,13 @@ const CASES = [
     { arms: { a: { arm_name: "A", arm_weight: 1 } } }, { arms: {} }, { "": [] }, { zz: [], 7: [] },
     { arms: [{ zz: 1, 7: 1 }] }, { arms: [{ arm_name: "x\uffff", arm_weight: 1 }] },
     { visit_plan: [{ visnam: "A", visit_day: 2147483647, visit_after: 3 }] },
+    { lab_tests: [lab("INR", { lb_lo: 0.8, lb_hi: 1.1, lb_dec: 1, lb_min: 0.5, lb_max: 15 })] },
+    { lab_tests: [lab("Low", { lb_lo: 0.8, lb_hi: 1.1, lb_dec: 1, lb_min: 0.5, lb_max: 15, lb_side: "L" })] },
+    { lab_tests: [lab("No room", { lb_max: 56 })] },
+    { lab_tests: [lab("Huge", { lb_max: 1.7e308 })] }, { lab_tests: [lab("Huge", { lb_min: -1.7e308, lb_hi: 1.7e308, lb_max: 1.7e308 })] },
+    { lab_tests: [lab("A"), lab("B", { lb_test_n: 2, lb_from: 1, lb_ratio_lo: 1, lb_ratio_hi: 1e300 })] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 36501, pktpt: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 2147483647, pktpt: "A", pk_time: "B" }] },
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },

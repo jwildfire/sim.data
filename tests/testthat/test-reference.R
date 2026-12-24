@@ -112,3 +112,26 @@ test_that("a check in a reference file is one SELECT over reference tables", {
   ds_close(ds_run(workflows = wf))
   expect_error(ds_run(list(n_kids = 6), workflows = wf), "^Too many kids\\.$")
 })
+
+test_that("numbers that would break a lab result or a date are refused", {
+  bad <- function(says, table, row, ...) {
+    rows <- ds_reference(table)
+    new <- list(...)
+    rows[row, names(new)] <- new
+    expect_error(do.call(try_reference, stats::setNames(list(rows), table)), says)
+  }
+  narrow <- "^The lab test Albumin has a normal range too narrow for its decimals: a graded result would be"
+  bad(narrow, "lab_tests", 6, lb_side = "H", lb_lo = 0.8, lb_hi = 1.1, lb_dec = 1L, lb_min = 0.5, lb_max = 15)
+  bad(narrow, "lab_tests", 6, lb_side = "L", lb_lo = 0.8, lb_hi = 1.1, lb_dec = 1L, lb_min = 0.5, lb_max = 15)
+  # No room beyond the range counts too.
+  bad(narrow, "lab_tests", 6, lb_side = "H", lb_max = 5)
+  large <- "^The lab test Albumin has numbers too large to work with"
+  bad(large, "lab_tests", 6, lb_max = 1.7e308)
+  bad(large, "lab_tests", 6, lb_min = -1.7e308, lb_max = 1.7e308)
+  bad("^The lab test Hematocrit has numbers too large to work with", "lab_tests", 24, lb_ratio_hi = 1e300)
+  bad("^The sample Cycle 1 Day 1 needs a day of the cycle \\(pk_day\\) from 1 to 36500\\.$", "pk_samples", 2, pk_day = 2147483647L)
+  # Two decimals are enough for that range.
+  labs <- ds_reference("lab_tests")
+  labs[6, c("lb_lo", "lb_hi", "lb_dec", "lb_min", "lb_max")] <- list(0.8, 1.1, 2L, 0.5, 15)
+  expect_no_error(try_reference(lab_tests = labs))
+})

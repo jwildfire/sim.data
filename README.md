@@ -179,8 +179,9 @@ const run = await runStudy(db, engine, {
   visit moves in its own window, so visits whose windows overlap can fall out of
   order.
 - A protocol file is someone else's text. Its names are stored as text and never
-  run; a text of more than 10,000 characters, or one that holds a NUL or half of a
-  surrogate pair, is refused.
+  run. A text it uses of more than 10,000 characters is refused, and so are a list
+  of more than 5,000, more than 20,000 lab tests counted at every visit, and any
+  text that holds a NUL or half of a surrogate pair.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
 

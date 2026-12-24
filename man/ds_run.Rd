@@ -22,7 +22,7 @@ value outside its limits is an error.}
 
 \item{seed}{The seed: one number or one string. Every random draw is a
 pure function of the seed, an event id and a draw name, so the same seed
-gives the same rows.}
+gives the same rows. A string is at most 10,000 characters long.}
 
 \item{workflows}{A \code{sim_data_workflows} object from \code{\link[=ds_workflows]{ds_workflows()}}.}
 

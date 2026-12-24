@@ -1,5 +1,6 @@
-# The frozen rows of studies that set neither arms, nor a visit plan, nor a
-# protocol. frozen_digests() runs them and gives one digest per table;
+# The frozen rows of a few studies: five that set neither arms, nor a visit
+# plan, nor a protocol, and one that follows a made-up protocol.
+# frozen_digests() runs them and gives one digest per table;
 # fixtures/frozen_studies.csv holds the digests as they were, and
 # test-frozen-studies.R compares the two, so a change that moves a draw or a
 # row of an existing study cannot pass unseen. tools/freeze-studies.R writes
@@ -31,6 +32,10 @@ frozen_cases <- list(
       pd_rate = 0.9, consent_withdrawal_share = 0.8, anticancer_prob = 1, dropout_rate = 0.4, months = 10,
       burden_missing_rate = 0.5, sdr_missing_rate = 0.5, site_status_missing_rate = 0.5
     )
+  ),
+  protocol = list(
+    seed = 41, as_of = "2024-06-30", protocol = "protocol_small.json",
+    params = list(n_participants = 60, n_sites = 4)
   )
 )
 
@@ -51,10 +56,12 @@ frozen_digest <- function(con, table) {
   ))
 }
 
-frozen_digests <- function(cases = frozen_cases) {
+# fixtures: the folder of tests/testthat/fixtures, for the protocol.
+frozen_digests <- function(fixtures, cases = frozen_cases) {
   one <- function(name) {
     case <- cases[[name]]
-    r <- ds_run(case$params, seed = case$seed)
+    r <- ds_run(case$params, seed = case$seed,
+                protocol = if (!is.null(case$protocol)) file.path(fixtures, case$protocol))
     on.exit(ds_close(r))
     out <- lapply(c(names(r$workflows$tables), "event_log"), function(t) {
       data.frame(case = name, as_of = "", table = t, frozen_digest(r$con, t))

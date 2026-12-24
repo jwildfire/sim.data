@@ -118,36 +118,44 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     )
   })
   act_id <- vapply(activities, `[[`, "", "id")
-  labs <- lab_reader(workflows)
   schedule <- p[["schedule"]]
   if (!is.null(schedule) && (!is.list(schedule) || is.null(names(schedule)))) {
     stop("The protocol's schedule must list activities by visit id.", call. = FALSE)
   }
-  unused <- character()
-  forms <- list()
-  drawn <- list()
-  for (i in seq_along(visits)) {
-    here <- vapply(items_of(field(schedule, id[[i]]), paste("The schedule of the visit", brief(name[[i]]))), clean_text, "")
-    k <- match(here, act_id)
+  # The places of each visit's activities in the list of activities.
+  here <- lapply(seq_along(visits), function(i) {
+    ids <- vapply(items_of(field(schedule, id[[i]]), paste("The schedule of the visit", brief(name[[i]]))), clean_text, "")
+    k <- match(ids, act_id)
     if (anyNA(k)) {
-      stop("The schedule of the visit ", brief(name[[i]]), " names the activity ", brief(here[is.na(k)][[1]]),
+      stop("The schedule of the visit ", brief(name[[i]]), " names the activity ", brief(ids[is.na(k)][[1]]),
         ", which the protocol does not have.",
         call. = FALSE
       )
     }
-    here <- activities[sort(unique(k))]
-    domain <- vapply(here, `[[`, "", "domain")
-    unused <- union(unused, vapply(here[!domain %in% c("VS", "LB", "AE")], `[[`, "", "name"))
-    tests <- sort(unique(unlist(lapply(here[domain == "LB"], labs$tests_of))))
-    form <- c(
-      "VISIT", if (i == 1L) c("DM", "IE"), if ("VS" %in% domain) "VS", if (length(tests)) "LB",
-      if (i == ends || i == length(visits)) "DS"
-    )
-    forms[[i]] <- data.frame(form_visit = name[[i]], form = form)
-    if (length(tests)) drawn[[i]] <- data.frame(lab_visit = name[[i]], lab_n = tests)
-  }
+    sort(unique(k))
+  })
   lost <- sort_c(setdiff(names(schedule), id))
   if (length(lost)) stop("The schedule names the visit id ", brief(lost[[1]]), ", which the protocol does not have.", call. = FALSE)
+
+  # What each visit collects.
+  domain <- vapply(activities, `[[`, "", "domain")
+  used <- unique(unlist(here))
+  unused <- unique(vapply(activities[used[!domain[used] %in% c("VS", "LB", "AE")]], `[[`, "", "name"))
+  lab <- used[domain[used] == "LB"]
+  catalog <- read_labs(activities[lab], workflows)
+  drawn <- list()
+  for (i in seq_along(visits)) {
+    drawn[[i]] <- sort(unique(as.integer(unlist(catalog$tests[match(intersect(here[[i]], lab), lab)]))))
+    if (sum(lengths(drawn)) > 20000L) {
+      stop("The protocol asks for more than 20,000 lab tests, counted at every visit.", call. = FALSE)
+    }
+  }
+  form <- lapply(seq_along(visits), function(i) {
+    c(
+      "VISIT", if (i == 1L) c("DM", "IE"), if ("VS" %in% domain[here[[i]]]) "VS", if (length(drawn[[i]])) "LB",
+      if (i == ends || i == length(visits)) "DS"
+    )
+  })
 
   arms <- vapply(items("arms"), clean_text, "")
   if (!length(arms)) {
@@ -182,7 +190,6 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   if (length(unused)) {
     notes <- c(notes, paste0("Activities that are not simulated (", length(unused), "): ", listed(unused), "."))
   }
-  catalog <- labs$tables()
   if (length(catalog$yes_no)) {
     notes <- c(notes, paste0(
       "Lab tests left out, since their result is not a number (", length(catalog$yes_no), "): ",
@@ -213,8 +220,8 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
       arms = data.frame(arm_n = seq_along(arms), arm_name = arms, arm_weight = rep(1L, length(arms))),
       lab_tests = catalog$lab_tests,
       pk_samples = none(c("pk_n", "pk_visit", "pk_day", "pktpt", "pk_time")),
-      visit_forms = do.call(rbind, forms),
-      visit_labs = if (length(drawn)) do.call(rbind, drawn) else none(c("lab_visit", "lab_n")),
+      visit_forms = data.frame(form_visit = rep(name, lengths(form)), form = unlist(form)),
+      visit_labs = data.frame(lab_visit = rep(name, lengths(drawn)), lab_n = as.integer(unlist(drawn))),
       visit_plan = reference_df(ref)
     ),
     notes = notes
@@ -242,8 +249,14 @@ read_protocol_file <- function(protocol) {
     if (!validUTF8(text)) stop(unread, "it is not UTF-8 text.", call. = FALSE)
     Encoding(text) <- "UTF-8"
     text <- sub("^\ufeff", "", text)
+    is_yaml <- grepl("\\.ya?ml$", protocol, ignore.case = TRUE)
+    # YAML may escape a NUL too, and its reader would cut the text there. The
+    # same letters without quotes are refused with it.
+    if (is_yaml && grepl("(?<!\\\\)(\\\\\\\\)*\\\\(0|x00|u0000|U00000000)", text, perl = TRUE)) {
+      stop("The protocol holds a character that cannot be stored.", call. = FALSE)
+    }
     protocol <- tryCatch(
-      if (grepl("\\.ya?ml$", protocol, ignore.case = TRUE)) {
+      if (is_yaml) {
         # Never run R code that a file holds.
         yaml::yaml.load(text, eval.expr = FALSE, handlers = list(seq = as.list))
       } else {
@@ -310,6 +323,7 @@ clean_text <- function(x) {
 items_of <- function(x, what) {
   if (is.null(x)) return(list())
   if (!is.list(x) || !is.null(names(x))) stop(what, " must be a list.", call. = FALSE)
+  if (length(x) > 5000L) stop(what, " must be a list of at most 5,000.", call. = FALSE)
   x
 }
 field <- function(x, key) if (is.list(x) && nzchar(key)) x[[key]]
@@ -318,82 +332,75 @@ protocol_text <- function(x, key) clean_text(field(x, key))
 # Lower case for A to Z only, the same in every locale and in JavaScript.
 tolower_ascii <- function(x) chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", x)
 
-# Looks lab tests up in lab_catalog by name and collects what a protocol asks
-# for: tests_of(activity) gives the numbers of its tests, tables() the rows of
-# lab_tests they need and the names set aside.
-lab_reader <- function(workflows) {
+# Looks the lab tests of the given activities up in lab_catalog by name.
+# Gives `tests`, the test numbers of each activity; `lab_tests`, the rows of
+# that table they need; and the names set aside: `yes_no`, `no_range` and
+# `no_tests`. Names are taken in the order they are first met.
+read_labs <- function(activities, workflows) {
   catalog <- reference_df(workflows$reference$lab_catalog)
   names_of <- strsplit(catalog$lab_names, "|", fixed = TRUE)
-  known <- stats::setNames(rep(seq_along(names_of), lengths(names_of)), unlist(names_of))
-  used <- integer()
-  own <- list()
-  aside <- list(yes_no = character(), no_range = character(), no_tests = character())
-
+  known <- unlist(names_of)
+  row_of <- rep(seq_along(names_of), lengths(names_of))
   plain <- function(x) {
     x <- gsub("\\([^()]*\\)", " ", tolower_ascii(x))
     gsub("^ | $", "", gsub("[^a-z0-9%+]+", " ", x))
   }
-  look_up <- function(x, kind) {
-    x <- plain(x)
-    short <- gsub("( concentration| count| of blood| in blood| in serum or plasma| in serum plasma| in serum| in plasma)+$", "", x)
-    for (key in c(x, short)) {
-      i <- if (nzchar(key) && key %in% names(known)) known[[key]] else NA
-      if (!is.na(i) && catalog$cat_kind[[i]] %in% kind) return(i)
+  # The catalog row of each name, among the kinds given; NA when there is none.
+  look_up <- function(x, kinds) {
+    full <- plain(x)
+    short <- gsub("( concentration| count| of blood| in blood| in serum or plasma| in serum plasma| in serum| in plasma)+$", "", full)
+    row <- function(key) {
+      i <- row_of[match(key, known)]
+      ifelse(catalog$cat_kind[i] %in% kinds, i, NA_integer_)
     }
-    NA
+    ifelse(is.na(row(full)), row(short), row(full))
   }
-  test_number <- function(test, panel) {
-    i <- look_up(test, c("test", "yes_no"))
-    if (is.na(i) && !grepl("(^| )presence( |$)", plain(test))) {
-      # Not in the catalog: a test of its own with no range.
-      if (is.null(own[[test]])) {
-        own[[test]] <<- list(n = 1001L + length(own), battery = panel)
-        aside$no_range <<- c(aside$no_range, test)
-      }
-      return(own[[test]]$n)
-    }
-    if (is.na(i) || catalog$cat_kind[[i]] == "yes_no") {
-      aside$yes_no <<- union(aside$yes_no, test)
-      return(integer())
-    }
-    used <<- union(used, i)
-    catalog$cat_n[[i]]
+
+  panel <- vapply(activities, `[[`, "", "name")
+  asked <- lapply(activities, `[[`, "collects")
+  # No tests listed: the activity is one test, or names one or more panels.
+  open <- lengths(asked) == 0L
+  one <- open
+  one[open] <- !is.na(look_up(panel[open], c("test", "yes_no")))
+  asked[one] <- as.list(panel[one])
+  panels <- which(open & !one)
+  batteries <- lapply(strsplit(panel[panels], "[,;&/]| and "), function(part) {
+    catalog$battrnam[stats::na.omit(look_up(part, "panel"))]
+  })
+
+  every <- as.character(unlist(asked))
+  test <- unique(every)
+  row <- look_up(test, c("test", "yes_no"))
+  yes_no <- ifelse(is.na(row), grepl("(^| )presence( |$)", plain(test)), catalog$cat_kind[row] == "yes_no")
+  # Not in the catalog: a test of its own with no range.
+  own <- is.na(row) & !yes_no
+  number <- ifelse(own, 1000L + cumsum(own), catalog$cat_n[row])
+  number[yes_no] <- NA
+
+  tests <- lapply(asked, function(x) as.integer(stats::na.omit(number[match(x, test)])))
+  whole <- lapply(batteries, function(b) which(catalog$cat_kind == "test" & catalog$battrnam %in% b))
+  tests[panels] <- lapply(whole, function(i) catalog$cat_n[i])
+
+  # A test worked out from another needs that one in the table too.
+  rows <- unique(c(row[!own & !yes_no], unlist(whole)))
+  from <- stats::na.omit(catalog$lb_from[rows])
+  rows <- sort(unique(c(rows, match(from, catalog$cat_n))))
+  cols <- vapply(workflows$reference$lab_tests$columns, `[[`, "", "name")
+  table <- catalog[rows, c("cat_n", setdiff(cols, "lb_test_n"))]
+  names(table)[[1]] <- "lb_test_n"
+  if (any(own)) {
+    add <- table[rep(NA_integer_, sum(own)), ]
+    add$lb_test_n <- number[own]
+    add$battrnam <- toupper_ascii(rep(panel, lengths(asked))[match(test[own], every)])
+    add$lbtstnam <- test[own]
+    add$lb_graded <- FALSE
+    table <- rbind(table, add)
   }
-  tests_of <- function(activity) {
-    if (length(activity$collects)) return(unlist(lapply(activity$collects, test_number, panel = activity$name)))
-    # No tests listed: the activity is one test, or names one or more panels.
-    i <- look_up(activity$name, c("test", "yes_no"))
-    if (!is.na(i)) return(test_number(activity$name, activity$name))
-    parts <- strsplit(activity$name, "[,;&/]| and ")[[1]]
-    i <- unlist(lapply(parts, look_up, kind = "panel"))
-    battery <- catalog$battrnam[i[!is.na(i)]]
-    if (!length(battery)) {
-      aside$no_tests <<- union(aside$no_tests, activity$name)
-      return(integer())
-    }
-    i <- which(catalog$cat_kind == "test" & catalog$battrnam %in% battery)
-    used <<- union(used, i)
-    catalog$cat_n[i]
-  }
-  tables <- function() {
-    # A test worked out from another needs that one in the table too.
-    from <- catalog$lb_from[used]
-    rows <- sort(union(used, match(from[!is.na(from)], catalog$cat_n)))
-    cols <- vapply(workflows$reference$lab_tests$columns, `[[`, "", "name")
-    out <- catalog[rows, c("cat_n", setdiff(cols, "lb_test_n"))]
-    names(out)[[1]] <- "lb_test_n"
-    if (length(own)) {
-      add <- out[rep(NA_integer_, length(own)), ]
-      add$lb_test_n <- vapply(own, `[[`, 1L, "n")
-      add$battrnam <- toupper_ascii(vapply(own, `[[`, "", "battery"))
-      add$lbtstnam <- names(own)
-      add$lb_graded <- FALSE
-      out <- rbind(out, add)
-    }
-    rownames(out) <- NULL
-    c(list(lab_tests = out), aside)
-  }
-  list(tests_of = tests_of, tables = tables)
+  rownames(table) <- NULL
+  list(
+    tests = tests, lab_tests = table, yes_no = test[yes_no], no_range = test[own],
+    no_tests = unique(panel[panels][lengths(batteries) == 0L])
+  )
 }
 
 toupper_ascii <- function(x) chartr("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", x)

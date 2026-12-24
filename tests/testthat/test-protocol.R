@@ -247,3 +247,31 @@ test_that("a plan too far away is refused with the sentence about it", {
     "^The visit Follow-up is planned more than 100 years from first dose\\.$"
   )
 })
+
+test_that("lists have a limit, and long ones are read quickly", {
+  p <- small_list()
+  p$activities[[3]]$collects <- as.list(paste("Presence", 1:5000))
+  took <- system.time(read <- ds_protocol(p))[["elapsed"]]
+  expect_match(read$notes, "not a number \\(5000\\)", all = FALSE)
+  expect_lt(took, 20)
+  p$activities[[3]]$collects[[5001]] <- "HIV"
+  expect_error(ds_protocol(p), "^What the activity Chemistry panel tests collects must be a list of at most 5,000\\.$")
+  p <- small_list()
+  p$activities <- c(p$activities, lapply(1:5, function(i) {
+    list(id = paste0("b", i), name = "More", domain = "LB", collects = as.list(paste0("t", i, "x", 1:5000)))
+  }))
+  p$schedule$v5 <- as.list(paste0("b", 1:5))
+  expect_error(ds_protocol(p), "^The protocol asks for more than 20,000 lab tests, counted at every visit\\.$")
+})
+
+test_that("a NUL in a YAML file is refused too", {
+  y <- function(name) {
+    f <- tempfile(fileext = ".yaml")
+    writeLines(c("format: study.builder/protocol/1", "arms: [Drug]", "visits:", "- id: v1", paste0("  name: ", name), "  day: 1"), f)
+    f
+  }
+  for (nul in c("\\0", "\\x00", "\\u0000", "\\U00000000", "\\\\\\0")) {
+    expect_error(ds_protocol(y(paste0('"Low', nul, 'dose"'))), "^The protocol holds a character that cannot be stored\\.$", info = nul)
+  }
+  expect_identical(ds_protocol(y('"Low\\\\0 \\x41"'))$reference$visit_plan$visnam, "Low\\0 A")
+})
