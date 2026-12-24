@@ -35,7 +35,7 @@ meta:
         Share, from 0 to 1, of medication records entered twice. The copy equals its original in every
         column but event_id, which ends in /dup:1, and entered_dt.
     visit_gap_days: {type: integer, default: 28, min: 1, max: 365, description: Days between scheduled visits; planned time on study is 7 gaps from first dose.}
-    entry_lag_mean: {type: number, default: 4, min: 0, max: 365, description: Mean days from an activity to its data entry, before the site factor.}
+    entry_lag_mean: {type: number, default: 4, min: 0, max: 365, description: "Mean days from an activity to its data entry, before the site factor."}
     query_rate: {type: number, default: 0.25, min: 0, max: 2, description: "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."}
     death_rate: {type: number, default: 0.05, min: 0, max: 1, description: Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then.}
     dropout_rate: {type: number, default: 0.15, min: 0, max: 1, description: Share of enrolled participants who leave the study early.}

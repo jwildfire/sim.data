@@ -172,3 +172,13 @@ test_that("the limits of a parameter are checked when declared and when used", {
   wf <- ds_workflows(write_workflows(two(1)))
   expect_error(ds_run(list(prob = 0.6), workflows = wf), "Parameters prob and other must add up to at most 1.", fixed = TRUE)
 })
+
+test_that("a parameter or a column with an unknown key is refused", {
+  # YAML cuts a description without quotes at its comma.
+  f <- ok_files()
+  f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, description: Kids, all of them}", f[["study/study.yaml"]], fixed = TRUE)
+  expect_invalid(f, "study: parameter n_kids has an unknown key 'all of them'")
+  f <- ok_files()
+  f[["leaf/rec.yaml"]] <- sub("{name: note, type: VARCHAR}", "{name: note, type: VARCHAR, description: A note, or none}", rec_leaf, fixed = TRUE)
+  expect_invalid(f, "rec: column note has an unknown key 'or none'")
+})

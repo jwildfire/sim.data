@@ -24,12 +24,12 @@ table:
     - {name: studyid, type: VARCHAR}
     - {name: drv_study_disposition, type: VARCHAR, description: "Derived by the snapshot for its date, as are all drv_ columns and rbqm_flags (blank in the run's table): Screen Failure once the enrollment record says so, In Screening while the decision is not in, Ongoing, Study Completion, Death, Withdrawal by Participant, Lost to Follow-Up or Study Discontinuation: Other, from the records in the snapshot."}
     - {name: drv_enrollment_dt, type: DATE, description: Enrollment date of an enrolled participant.}
-    - {name: drv_ip_dosed, type: VARCHAR, description: Y once the first dose is given, N before or never; blank when not enrolled.}
+    - {name: drv_ip_dosed, type: VARCHAR, description: "Y once the first dose is given, N before or never; blank when not enrolled."}
     - {name: drv_ip_first_dose_dt, type: DATE}
-    - {name: drv_enrl_first_dose_days, type: INTEGER, description: Days from enrollment to first dose, both counted.}
+    - {name: drv_enrl_first_dose_days, type: INTEGER, description: "Days from enrollment to first dose, both counted."}
     - {name: drv_days_lapsed_since_enrl, type: INTEGER, description: "For an enrolled participant not yet dosed: days from enrollment to the snapshot date, both counted."}
     - {name: drv_ip_nonstarter_status, type: VARCHAR, description: "Dosed; Confirmed Non-Starter once the end of study record of a participant who never started is in and the site confirmed it; otherwise Potential Non-Starter within or outside the 30-day window."}
-    - {name: drv_kit_assigned, type: VARCHAR, description: Y for every participant who is dosed or will be; for a nonstarter, a draw.}
+    - {name: drv_kit_assigned, type: VARCHAR, description: "Y for every participant who is dosed or will be; for a nonstarter, a draw."}
     - {name: drv_treatment_discontinuation_dt, type: DATE, description: Last day of treatment when the end of treatment record says treatment did not complete.}
     - {name: drv_premature_discontinuation_reason, type: VARCHAR, description: The reason of that record in the gsm vocabulary; blank when the reason has no term there.}
     - {name: drv_days_lapsed_enrl_discontinuation, type: INTEGER}
@@ -38,14 +38,14 @@ table:
     - {name: drv_premature_death_status, type: VARCHAR}
     - {name: drv_treatment_related_death, type: VARCHAR, description: Y when the participant died and had a fatal adverse event related to study drug.}
     - {name: drv_ae_medra_coded_terms, type: VARCHAR, description: Terms of those fatal related adverse events.}
-    - {name: drv_last_contact_dt, type: DATE, description: Latest date of any contact record in the snapshot (visits, labs, performed pharmacokinetic samples and others); at least the screening day.}
+    - {name: drv_last_contact_dt, type: DATE, description: "Latest date of any contact record in the snapshot (visits, labs, performed pharmacokinetic samples and others); at least the screening day."}
     - {name: drv_withdrawn_dt, type: DATE}
     - {name: drv_death_dt, type: DATE}
     - {name: drv_ae_death_dt, type: DATE, description: "End date of a fatal (grade 5) adverse event, from its own record. The death record can be entered later; until then drv_death_dt is blank and the disposition can still be Ongoing."}
     - {name: drv_time_on_study, type: INTEGER}
     - {name: drv_time_on_treatment, type: INTEGER}
     - {name: drv_sae_exposure_period, type: INTEGER}
-    - {name: rbqm_flags, type: VARCHAR, description: Duplicate screening ID when two participants share a screening id; blank otherwise (never in sim.data, whose ids are unique).}
+    - {name: rbqm_flags, type: VARCHAR, description: "Duplicate screening ID when two participants share a screening id; blank otherwise (never in sim.data, whose ids are unique)."}
     - {name: agerep, type: INTEGER}
     - {name: sex, type: VARCHAR}
     - {name: race, type: VARCHAR}

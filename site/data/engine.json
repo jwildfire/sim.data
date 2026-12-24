@@ -90,7 +90,7 @@
       "default": 4,
       "min": 0,
       "max": 365,
-      "description": "Mean days from an activity to its data entry"
+      "description": "Mean days from an activity to its data entry, before the site factor."
     },
     "query_rate": {
       "type": "number",
@@ -5500,8 +5500,7 @@
             "default": 4,
             "min": 0,
             "max": 365,
-            "description": "Mean days from an activity to its data entry",
-            "before the site factor.": null
+            "description": "Mean days from an activity to its data entry, before the site factor."
           },
           "query_rate": {
             "type": "number",

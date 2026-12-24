@@ -322,6 +322,9 @@ here. Without them its events are reported under the coded term alone, and a tes
   `ds_workflows()` refuses these.
 - YAML reads `y`, `n`, `yes`, `no`, `on`, `off` (any case) as booleans. Quote them as
   values (`["Y"]`) and do not use them as names.
+- Quote a description that has a comma inside `{ }`: YAML ends the text there and
+  reads the rest as a key. `ds_workflows()` refuses a parameter or a column with a
+  key it does not know.
 - Quote expressions that contain `: `, `#` or start with a quote; use `>-` or `|`
   blocks for long ones.
 

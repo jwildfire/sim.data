@@ -186,6 +186,16 @@ print.sim_data_workflows <- function(x, ...) {
 workflow_levels <- c("study", "site", "participant", "event", "leaf", "snapshot")
 
 param_types <- c("integer", "number", "date", "string")
+param_keys <- c("type", "default", "min", "max", "description")
+column_keys <- c("name", "type", "gsm", "internal", "description")
+
+# A key a map does not take. Mostly this is the end of a description: YAML
+# cuts text without quotes at a comma inside { }.
+unknown_keys <- function(x, known, what) {
+  extra <- setdiff(names(x), known)
+  if (!is.list(x) || !length(extra)) return(character())
+  sprintf("%s has an unknown key '%s' (put a description that has a comma in quotes)", what, extra)
+}
 
 check_params <- function(p) {
   problems <- character()
@@ -198,6 +208,7 @@ check_params <- function(p) {
   for (nm in names(p)) {
     d <- p[[nm]]
     if (!is_ident(nm)) problems <- c(problems, sprintf("study: parameter name '%s' is not lower case", nm))
+    problems <- c(problems, unknown_keys(d, param_keys, paste0("study: parameter ", nm)))
     if (!is.list(d) || is.null(d$default)) {
       problems <- c(problems, sprintf("study: parameter %s needs a default", nm))
       next
@@ -279,6 +290,9 @@ check_table <- function(tb, id, reference) {
   }
   if (anyDuplicated(nm)) {
     problems <- c(problems, sprintf("%s: duplicate column names", id))
+  }
+  for (i in seq_along(cols)) {
+    problems <- c(problems, unknown_keys(cols[[i]], column_keys, sprintf("%s: column %s", id, nm[[i]])))
   }
   bad <- !ty %in% column_types
   if (any(bad)) {
