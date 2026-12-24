@@ -33,8 +33,8 @@ protocol says; \code{conduct}, how the trial is assumed to go; \code{findings},
 problems planted on purpose.
 
 \code{label} names it in a few plain words, for a page that shows the settings, and
-\code{unit} says what its number counts. The columns of a table have both too:
-\code{ds_workflows()$reference$arms$columns}.
+\code{unit} says what its number counts. The columns of a table have a label too, and
+a unit where one holds: \code{ds_workflows()$reference$visit_plan$columns}.
 }
 \examples{
 ds_params()

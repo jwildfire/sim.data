@@ -54,7 +54,7 @@ ds_close(run)
 - `ds_graph()` describes every workflow, for drawing.
 - `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
 - `ds_run(config = "study.yaml")` runs a study written in one file, and `ds_write_config()` writes one (see "One file for a study" below).
-- `ds_settings("study.yaml")` lists what such a file sets, next to what its protocol says and the defaults.
+- `ds_settings("study.yaml")` lists what such a file sets, next to what its protocol says and what the study would have without each line.
 - A default run takes about two seconds.
 
 ## Parameters
@@ -612,7 +612,8 @@ const list = settingsOf(config, engine);                 // every setting, and w
   those parts, and checks nothing in it: also a study of public data, a protocol
   file or a workflow file (`what`). A file that is not there or cannot be read stops
   with an error of the class `sim_data_unread`, here and in `ds_config()`,
-  `ds_protocol()` and `ds_run()`.
+  `ds_protocol()`, `ds_settings()` and `ds_run()`, and in `ds_write_config()` for
+  the file it would write over.
 - The protocol file's path starts from the study file's folder and stays inside
   it. The browser engine opens no files: put the parsed protocol itself in
   `protocol.file`.

@@ -668,8 +668,8 @@ root_id <- function(workflows) {
 #' problems planted on purpose.
 #'
 #' `label` names it in a few plain words, for a page that shows the settings, and
-#' `unit` says what its number counts. The columns of a table have both too:
-#' `ds_workflows()$reference$arms$columns`.
+#' `unit` says what its number counts. The columns of a table have a label too, and
+#' a unit where one holds: `ds_workflows()$reference$visit_plan$columns`.
 #'
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
 #' @param tables `TRUE` lists the reference tables you can fill instead (see

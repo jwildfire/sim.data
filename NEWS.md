@@ -4,20 +4,22 @@ You can now see everything a study file sets in one list, next to what its proto
 says and what the study would have without each line. Every setting has a plain
 label. This is what a settings page needs to draw itself. All data is still
 simulated, and no simulated row changed: the same settings and seed give the same
-rows as in 0.7.0. A few YAML files that 0.7.0 read are now refused, as the first
+rows as in 0.7.0. R now refuses a few YAML files that 0.7.0 read, as the first
 point below says.
 
 ## Breaking changes
 
 - In a YAML study or protocol file, a whole number that starts with a zero is
-  refused, such as `012`, `08`, `-08` or `00`, as a value and as a name, also in the
-  parts of other tools. Readers do not read it alike: 0.7.0 took `012` for the number
-  12 and `08` for a text. To keep your study, write what 0.7.0 made of it: without
-  the zero when all its digits are 0 to 7 (`seed: 12` for `seed: 012`), and in quotes
-  when it has an 8 or a 9 (`seed: "08"` for `seed: 08`). An id such as `007` needs
-  quotes. `0`, `0.5`, `08:30` and dates are read as before, and so is JSON. A file
-  that `ds_write_config()` made has the quotes already. One that it wrote over still
-  has such a number where you wrote one in the parts of other tools.
+  refused in R, such as `012`, `08`, `-08` or `00`, as a value and as a name, also
+  in the parts of other tools. Readers do not read it alike: 0.7.0 took `012` for
+  the number 12 and `08` for a text. To keep your study, write what 0.7.0 made of
+  it: without the zero when all its digits are 0 to 7 (`seed: 12` for `seed: 012`),
+  and in quotes when it has an 8 or a 9 (`seed: "08"` for `seed: 08`). An id such as
+  `007` needs quotes. `0`, `0.5`, `08:30` and dates are read as before, and so is
+  JSON. A file that `ds_write_config()` made has the quotes already. One that it
+  wrote over still has such a number where you wrote one in the parts of other
+  tools. `ds_write_config()` also stops now when the file it would write over has
+  such a number, and leaves that file as it is.
 - Error sentences that your code may have matched:
   - `ds_protocol()` and `ds_run()` say "There is no protocol file called
     trial.json." and no longer "There is no protocol file at" with the whole path.
@@ -52,8 +54,9 @@ README's "One file for a study" shows these, in R and in the browser.
     anyway. It does when the study would have another value without it, such as
     `months: 12` over a protocol that runs to its last visit.
 - `ds_params()` has two more columns, `label` and `unit`, and `ds_params(tables =
-  TRUE)` has `label`. They come last. The columns of a table have both too:
-  `ds_workflows()$reference$arms$columns`. The browser's `engine.json` has them too.
+  TRUE)` has `label`. They come last. The columns of a table have a label too, and
+  a unit where one holds: `ds_workflows()$reference$visit_plan$columns`. The
+  browser's `engine.json` has them too.
 - For anyone who writes workflows: a parameter, a reference table and its columns can
   have a `label`, and a parameter and a column a `unit`. Each is one line of at most
   60 characters. Workflows without them still load.
@@ -65,7 +68,8 @@ README's "One file for a study" shows these, in R and in the browser.
   checks nothing in it, so it reads a study of public data too. A list stays a list:
   `[1]` is `list(1)`.
 - New class `sim_data_unread` for the error of a file that is not there or cannot be
-  read, from `ds_read_document()`, `ds_config()`, `ds_protocol()` and `ds_run()`. A
+  read, from `ds_read_document()`, `ds_config()`, `ds_protocol()`, `ds_settings()`
+  and `ds_run()`, and from `ds_write_config()` for the file it would write over. A
   caller can so tell it from a study file with a wrong setting in it.
 
 ## Not in this release
@@ -78,7 +82,9 @@ README's "One file for a study" shows these, in R and in the browser.
 ## Fixed
 
 - `seed: 08` in a YAML file was the text "08" in R and could be the number 8 in the
-  browser, which is another study. It is refused now, as the first point says.
+  browser, which is another study. R refuses it now, as the first point says. The
+  browser engine takes a file that your own reader has read, so it cannot: put such
+  a seed in quotes.
 - An error for a protocol file that is not there no longer shows the folder it was
   looked for in.
 
