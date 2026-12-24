@@ -35,7 +35,7 @@ workflows/
 | `Appends` | Tables it inserts into (`INSERT INTO`). A leaf appends exactly its own table, and no other workflow appends to a leaf's table. |
 | `Calls` | Workflows its Call steps run. |
 | `Creates` | Snapshot workflows only: the views they create. |
-| `Params` | `study` only: the run parameters, each `{type, default, min, max, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. A number may also have `zero`, a `SELECT` over `params` and reference tables that works the value out when it is given as 0 (`months` has one). |
+| `Params` | `study` only: the run parameters, each `{group, type, default, min, max, values, description}`; types `integer`, `number`, `date`, `string`. `min` and `max` are optional (not for a string): a value outside them stops the run with a message, in R and in the browser. `group` is `protocol`, `conduct` or `findings`, the part of a study file it is written under. `values` lists the only texts a string may be. `at_most` names another parameter it may not be above (`enroll_months`). `work_out` is `{when: {parameter: value}, sql}`: a `SELECT` over `params` and reference tables that works the value out in that case (`months` when `study_end` is `last_visit`). |
 | `ParamSums` | `study` only, optional: limits on sums of number parameters, each `{params: [a, b], max: 1}`. |
 
 `ds_workflows()` checks all of these against the steps and refuses the set if any

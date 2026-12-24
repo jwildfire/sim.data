@@ -9,6 +9,8 @@
 //   - the snapshot tables (as ds_snapshot() returns them) at a few dates,
 //     including the order of their rows;
 //   - the notes of a study with a protocol;
+//   - for a study read from a study file, the same study written by
+//     configOf() and read again by both engines: it must have the same rows;
 //   - the step trace (every statement each engine ran, its text and rows).
 // The fixture cases run the small workflow set in tools/parity/fixture,
 // which takes the engine's `when` and error paths, and a set of parameter
@@ -38,7 +40,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
 const require = createRequire(path.join(here, "package.json"));
 
-const { runStudy, snapshot, snapshotSql, tableNames } = await import(
+const { configOf, runStudy, snapshot, snapshotSql, tableNames } = await import(
   path.join(repo, "site", "engine", "sim.data-engine.mjs")
 );
 const { wrapConnection } = await import(path.join(repo, "site", "engine", "duckdb-db.mjs"));
@@ -73,6 +75,7 @@ const madeAgain = (i, from, to) => {
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(from, () => to));
   return file;
 };
+const SMALL = "tests/testthat/fixtures/protocol_small.json";
 const smallStudy = { n_participants: 12, n_sites: 2 };
 
 // The made-up protocols of the tests, and any files named on the command
@@ -243,6 +246,32 @@ const CASES = [
   ].map(([from, to], i) => ({
     name: "bad-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("bad" + i, from, to), error: true,
   })),
+  // Study files, as both engines are given them once read. R opens the
+  // protocol file itself; JavaScript is given what is in it. `write` adds the
+  // case of the same study written by configOf().
+  ...keptStudies().map(({ file, document, error }) => ({ name: file, params: {}, config: document, error: !!error, write: !error })),
+  {
+    name: "config-under-a-call", seed: 8, params: { n_participants: 15, months: 7 }, write: true, protocol: protocolFiles[2],
+    reference: { arms: [{ arm_name: "One", arm_weight: 0.1 }, { arm_name: "Two", arm_weight: 1 / 3 }] },
+    config: study({
+      protocol: { file: SMALL, therapeutic_area: "Test \u2028 area", arms: [{ arm_name: "Lost", arm_weight: 1 }] },
+      conduct: { n_sites: 2, dropout_rate: 0.1 + 0.2, ae_rate: 0.9 },
+    }),
+  },
+  { name: "config-planned-size", params: {}, config: study({ protocol: { file: SMALL, n_planned: 9 }, conduct: { n_sites: 2 } }), write: true },
+  ...[
+    { findings: { ae_rate: 0.3 } }, { conduct: { arms: [] } }, { conduct: { file: SMALL } }, { conduct: { n_people: 3, 7: 1 } },
+    { conduct: { n_sites: "2" } }, { conduct: { dropout_rate: 1.5 } }, { conduct: { enroll_months: 9, months: 8 } }, { conduct: { n_sites: null } },
+    { conduct: { study_end: "last_visit", months: 8 } }, { protocol: { arms: null } }, { protocol: { arms: [{ arm_name: "A", arm_weight: "x" }] } },
+    { protocol: { study_id: "other" } }, { protocol: { study_id: 5 } }, { protocol: { phase: "x".repeat(10001) } }, { protocol: { phase: "x\uffff" } },
+    { protocol: { phase: { a: 1 } } }, { conduct: 5 }, { conduct: [1] }, { conduct: "x" }, { conduct: { "": 1 } }, { extra: 1, Z: 1 }, { constructor: 1 },
+    { id: "a b" }, { id: 5 }, { id: "a\n" }, { id: "-a" }, { seed: 1.5 }, { seed: true }, { seed: "" }, { seed: [1] }, { seed: 2 ** 53 }, { seed: "a\uffff" },
+    { origin: "public" }, { origin: null }, { origin: ["public"] }, { format: null }, { format: "study.portfolio/study/2" },
+    { conduct: JSON.parse("[".repeat(150) + "]".repeat(150)) }, { protocol: { file: 5 } }, { protocol: { file: { format: "nonsense" } } },
+    { protocol: { file: { study: {}, usdmVersion: "3.0.0" } } }, { protocol: { arms: { a: 1 } } },
+    { conduct: JSON.parse('{"__proto__": 1}') }, { conduct: { toString: 1 } }, JSON.parse('{"__proto__": 1}'),
+  ].map((more, i) => ({ name: "bad-config-" + (i + 1), params: {}, config: study(more), error: true })),
+  ...[5, [], [1], {}].map((config, i) => ({ name: "no-config-" + (i + 1), params: {}, config, error: true })),
   // Empty lists are nothing given; the other shapes are refused alike.
   { name: "empty-lists", seed: 17, params: [], reference: [], as_of: ["2024-06-30"] },
   { name: "bad-params-list", seed: 1, params: [5], error: true },
@@ -261,7 +290,7 @@ const CASES = [
     byDay([{ visit_name: "A", visit_day: -2, if_left_early: true }, { visit_name: "B", visit_day: 2 }]),
     { visit_plan: [{ visit_name: "A", visit_day: 1 }] },
     { arms: [] }, { arms: [{ arm_name: "A" }] },
-    ...[0, -1, 1.5, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
+    ...[0, -1, 1000001, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
     { arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "A", arm_weight: 1 }] }, { arms: [{ arm_name: " ", arm_weight: 1 }] },
     { arms: [{ arm_n: 1, arm_name: "A", arm_weight: 1 }, { arm_n: 1, arm_name: "B", arm_weight: 1 }] },
     { arms: { a: { arm_name: "A", arm_weight: 1 } } }, { arms: {} }, { "": [] }, { zz: [], 7: [] },
@@ -307,6 +336,20 @@ const CASES = [
     ([seed, error], i) => ({ name: "seed-" + (i + 1), fixture: true, seed, params: {}, error })
   ),
 ];
+
+// A study file with these parts, and the small protocol as it is named there.
+function study(more) {
+  return Object.assign(Object.create(null), { format: "study.portfolio/study/1", id: "case-1", origin: "simulated", seed: 3 }, more);
+}
+
+// The study files of the tests, already read (tools/config-settings.R).
+function keptStudies() {
+  const dir = path.join(repo, "tests", "testthat", "fixtures");
+  return JSON.parse(fs.readFileSync(path.join(dir, "study_files.json"), "utf8")).map((s) => {
+    if (typeof s.document.protocol?.file === "string") s.document.protocol.file = "tests/testthat/fixtures/" + s.document.protocol.file;
+    return s;
+  });
+}
 
 // One case per limit in site/data/engine.json, built from the file so that a
 // new parameter is covered. A function, so it can stand above its use.
@@ -393,8 +436,13 @@ async function jsCase(c) {
   const engine = c.fixture ? fixtureEngine : siteEngine;
   const { conn, api } = await openDb();
   let run;
+  let config = c.config;
+  const file = config?.protocol?.file;
+  if (typeof file === "string") {
+    config = { ...config, protocol: { ...config.protocol, file: JSON.parse(fs.readFileSync(path.join(repo, file), "utf8")) } };
+  }
   try {
-    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12, reference: c.reference,
+    run = await runStudy(api, engine, { params: c.params, seed: c.seed, maxDepth: c.max_depth ?? 12, reference: c.reference, config,
       protocol: c.protocol ? JSON.parse(fs.readFileSync(c.protocol, "utf8")) : undefined });
   } catch (e) {
     conn.close();
@@ -429,8 +477,9 @@ async function jsCase(c) {
     workflow: t.workflow, batch: t.batch, events: t.events, depth: t.depth, step: t.step,
     kind: t.kind, target: t.target, statement: t.statement, rows: t.rows,
   }));
+  const written = c.write ? JSON.parse(JSON.stringify(configOf(run))) : null;
   conn.close();
-  return { items, trace, notes: run.notes ?? [], elapsed: run.elapsed };
+  return { items, written, trace, notes: run.notes ?? [], elapsed: run.elapsed };
 }
 
 // --- R side ------------------------------------------------------------------
@@ -460,9 +509,15 @@ function same(a, b) {
 let bad = 0;
 const js = [];
 for (const c of CASES) js.push(await jsCase(c));
+for (const [i, c] of [...CASES.entries()].filter(([, c]) => c.write && c.error !== true)) {
+  if (js[i].error) continue;
+  CASES.push({ name: c.name + " written and read", params: {}, config: js[i].written, like: i });
+  js.push(await jsCase(CASES.at(-1)));
+}
 const payload = {
   cases: CASES.map((c, i) => ({
     name: c.name, seed: c.seed, params: c.params, max_depth: c.max_depth ?? 12, reference: c.reference ?? {}, protocol: c.protocol ?? null,
+    config: c.config ?? null,
     workflows: c.fixture ? fixtureDir : null,
     digests: (js[i].items || []).map((it) => ({ name: it.name, sql: it.sql, snapshot: it.snapshot || null })),
   })),
@@ -496,6 +551,11 @@ for (let i = 0; i < CASES.length; i++) {
       "  " + it.name.padEnd(w) + "  " + String(rr ? rr.n : "-").padStart(7) + "  " +
         String(it.js.n).padStart(7) + "  " + (ok ? "equal" : "DIFFERENT")
     );
+  }
+  if (c.like !== undefined) {
+    const lost = js[i].items.filter((it, k) => !same(it.js, js[c.like].items[k].js));
+    bad += lost.length;
+    console.log("  " + "rows as before writing".padEnd(w) + "  " + (lost.length ? "DIFFERENT: " + lost.map((it) => it.name).join(", ") : "equal"));
   }
   const nOk = same(rc.notes, js[i].notes);
   if (!nOk) bad++;

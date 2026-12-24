@@ -53,6 +53,7 @@ ds_close(run)
 - `ds_event_log(run)` lists every event, and `ds_trace(run)` shows which step made what.
 - `ds_graph()` describes every workflow, for drawing.
 - `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
+- `ds_run(config = "study.yaml")` runs a study written in one file, and `ds_write_config()` writes one (see "One file for a study" below).
 - A default run takes about two seconds.
 
 ## Parameters
@@ -71,8 +72,9 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 | `n_participants` | 100 | 0 to 100,000 | Participants screened |
 | `n_sites` | 10 | 1 to 5,000 | Sites |
 | `start_dt` | 2024-01-01 | 1900-01-01 to 2100-12-31 | First day of the study |
-| `months` | 12 | 0 to 240 | Length of the study in calendar months; 0 runs it until the last participant enrolled has had the last planned visit |
-| `enroll_months` | 6 | 1 to 240 | Length of the enrollment period in calendar months; above `months` it counts as `months` |
+| `months` | 12 | 1 to 240 | Length of the study in calendar months, when `study_end` is `months` |
+| `study_end` | months | `months` or `last_visit` | What ends the study: its `months`, or the last planned visit of the last participant enrolled. With a protocol and no `months` the default is `last_visit` |
+| `enroll_months` | 6 | 1 to 240 | Length of the enrollment period in calendar months; at most `months`. The default gives way to a shorter study |
 | `screen_fail_rate` | 0.25 | 0 to 1 | Share of screened participants who fail screening |
 | `ae_rate` | 0.5 | 0 to 3 | Adverse events per participant per 30 days on study |
 | `conmed_prob` | 0.4 | 0 to 1 | Chance that an adverse event is treated with medication |
@@ -100,11 +102,14 @@ and in the browser; nothing is moved to the nearest limit. `death_rate` and
 ## Settings, arms and protocols
 
 A study is described in three ways, from the simplest to the fullest. All three
-work the same in R and in the browser engine.
+work the same in R and in the browser engine, and all three fit in one file (see
+"One file for a study" below).
 
 Single values are parameters. Six of them only fill in the study record
 (Raw_STUDY): `phase`, `therapeutic_area`, `indication`, `study_title`,
-`product` and `n_planned`. They change no rate and no other table.
+`product` and `n_planned`. They change no rate and no other table. The one
+exception: in a study with a protocol, `n_planned` also sets how many are
+screened when you do not say.
 
 ```r
 ds_run(list(n_participants = 120, phase = "P2", therapeutic_area = "Neurology"))
@@ -117,7 +122,7 @@ Lists are reference tables, and you can hand over your own rows for them:
 | `arms` | the treatment arms and their randomization weights |
 | `visit_plan` | the visits, by study day and window or by visit gaps, and the visit that ends treatment |
 | `visit_forms` | the forms of each visit: vital signs (VS), labs (LB), and so on |
-| `visit_labs` | which lab tests are drawn at which visit |
+| `visit_labs` | which lab tests are drawn at which visit, by the test's name |
 | `lab_tests` | the lab tests, with unit and normal range |
 | `pk_samples` | the pharmacokinetic samples |
 
@@ -128,19 +133,21 @@ ds_run(reference = list(
 ))
 ```
 
-Rows you give replace all the rows of their table. Weights are whole numbers.
-A new `visit_plan` needs its own `visit_forms` and `pk_samples` too, since
-those name the visits. Rows that do not fit together stop the run with one
-sentence that says what is wrong.
+Rows you give replace all the rows of their table. An arm's chance is its weight
+over the sum of the weights, and any weight above 0 will do. A new `visit_plan`
+needs its own `visit_forms` and `pk_samples` too, since those name the visits.
+Rows that do not fit together stop the run with one sentence that says what is
+wrong.
 
 A protocol fills in both. sim.data reads files of the format
 `study.builder/protocol/1`, which study.builder makes from a CDISC USDM study
-definition:
+definition. It does not read USDM itself.
 
 ```r
 p <- ds_protocol("my-study.protocol.json")
 p                    # the settings, and notes on what is not simulated
-run <- ds_run(list(n_participants = 120, n_sites = 12), protocol = p)
+run <- ds_run(list(n_sites = 12), protocol = p)
+run$notes            # the same notes, how many are screened, and the errors planted
 ```
 
 In the browser engine (`site/engine/sim.data-engine.mjs`), with rows as objects
@@ -156,23 +163,32 @@ const run = await runStudy(db, engine, {
 ```
 
 - Used: the visits with their study days and windows, the arms, the vital signs
-  and lab tests of each visit, and the study's name, title, phase, indication
-  and planned size.
-- Anything you give in `params` or `reference` wins over the protocol. The
-  format holds no randomization ratio, so arms are equal unless you give `arms`.
+  and lab tests of each visit, and the study's name, title, phase, indication,
+  therapeutic area, product and planned size.
+- An arm is a name, or a name and a weight: `{"name": "Drug", "weight": 2}`. A
+  plain name counts as weight 1, so arms without weights are equal.
+- Anything you give in `params` or `reference` wins over the protocol.
+- How many: without `n_participants`, a protocol study screens enough to enroll
+  the number planned, `n_planned / (1 - screen_fail_rate)` rounded up. A protocol
+  that plans 300 screens 400 at the default rate. One with no planned size
+  screens 100.
 - Study length: a protocol study runs until the last participant enrolled has
   had the last planned visit. To stop it at a set length, give one argument:
   `ds_run(list(months = 7), protocol = p)`. A study without a protocol runs for
-  `months` (default 12); `months = 0` runs it to the last visit too.
+  `months` (default 12); `study_end = "last_visit"` runs it to the last visit too.
+- The errors sim.data plants on purpose (the `findings` of `ds_params()`) stay on
+  in a protocol study. `run$notes` lists each with its value. Set them to 0 for a
+  study without them.
 - Lab tests are matched by name to the reference table `lab_catalog`. A test
   with a usual range gets results; a test without one is recorded with no
   result; a test whose answer is not a number, such as an HIV test, is left out.
 - The units and normal ranges in `lab_tests` and `lab_catalog` are generic adult
   values written for simulation: one range for every participant, whatever their
   sex or age, not from a cited source or a laboratory. They are not for clinical use.
-- Not simulated: ECG, questionnaires and other scores, procedures, and any
-  difference between arms. `run$notes` lists what the protocol asked for and
-  did not get. The notes describe the protocol as it was read, before anything
+- Not simulated: ECG, questionnaires and other scores, procedures, any
+  difference between arms, and the protocol's age and eligibility. `run$notes`
+  lists what the protocol asked for and did not get, and any field of the file
+  that sim.data does not know. The notes describe the protocol as it was read, before anything
   you gave in `params` or `reference` replaced it.
 - With visits before day 1, a participant is enrolled and randomized on the day
   of first dose. Screening leaves room for every other visit before day 1. Each
@@ -184,6 +200,75 @@ const run = await runStudy(db, engine, {
   text that holds a NUL or half of a surrogate pair.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
+
+## One file for a study
+
+A whole study fits in one YAML or JSON file, study.yaml: its id, its seed, what
+the protocol says, how the trial is assumed to go, and the errors planted on
+purpose. Other packages read their own parts of the same file; its layout,
+`study.portfolio/study/1`, belongs to study.portfolio.
+
+```yaml
+format: study.portfolio/study/1
+id: demo-1                    # the study id in every table
+origin: simulated
+seed: 301
+
+protocol:                     # what the protocol says
+  file: demo-1.protocol.json  # a protocol file beside this one, if there is one
+  arms:
+    - {arm_name: Placebo, arm_weight: 1}
+    - {arm_name: Drug, arm_weight: 2}
+conduct:                      # how the trial is assumed to go
+  n_sites: 40
+  screen_fail_rate: 0.2
+findings:                     # errors planted on purpose
+  ie_violation_rate: 0.1
+```
+
+```r
+run <- ds_run(config = "study.yaml")                     # with the file
+run <- ds_run(list(n_sites = 40), seed = 301)            # without one
+ds_write_config(ds_run(list(study_id = "demo-2")), "demo-2.yaml")
+```
+
+```js
+const run = await runStudy(db, engine, { config });      // the file, already parsed
+const file = configOf(run);                              // an object to save as JSON or YAML
+```
+
+- The names under the three parts are the parameters and reference tables above.
+  `ds_params()` and `ds_params(tables = TRUE)` say which part each belongs to, as
+  its `group`. A name in the wrong part, a name sim.data does not know, or a
+  wrong value stops with one sentence.
+- What wins, from the last to the first: what you give in the call, the file, its
+  protocol file, the defaults.
+- `format`, `id`, `origin` and a `seed` must be there. The seed is a whole number
+  or a text. A study whose `origin` is `public` uses real public data, so sim.data
+  has nothing to make and says so.
+- The parts `study`, `build` and `source` belong to other tools. sim.data passes
+  over them.
+- The protocol file's path starts from the study file's folder and stays inside
+  it. The browser engine opens no files: put the parsed protocol itself in
+  `protocol.file`.
+- `ds_write_config()` writes every setting and table in full. Running the file
+  gives the same study, row for row. It keeps the parts of other tools when it
+  writes over a file. In a new file, add `study` (with a `title`) and `build`
+  before other tools read it.
+- A study file is someone else's text: it runs no code, and it is refused above
+  10 MB, 100 levels or a million values.
+
+## The same rows later
+
+- The same settings and seed give the same rows, in the same version of sim.data.
+- A new version may change rows. NEWS says which tables, and why.
+- A study with a protocol can also change when sim.data learns to read more of
+  the protocol, such as a kind of assessment it leaves out today. That is an
+  improvement, not a fault.
+- To freeze a protocol study against that, keep what the protocol was read into,
+  not only the protocol: save `ds_protocol()`'s result with `saveRDS()` and hand
+  it to `ds_run(protocol = )`, or write the study with `ds_write_config()`.
+- To keep the rows themselves whatever happens, save the tables.
 
 ## Raw domains
 
@@ -425,7 +510,8 @@ not run it. See `tools/parity/README.md`.
 `node tools/check-protocol.mjs` checks that the protocol reader in
 `site/engine/protocol.mjs` gives the same settings as `ds_protocol()`: from kept
 settings for the made-up protocols of the tests, or, given your own protocol
-files or a folder of them, by running both readers.
+files or a folder of them, by running both readers. `node tools/check-config.mjs`
+does the same for study files.
 
 CI does check that `site/data/engine.json` and `site/data/graph.json` match
 the workflow files: it rebuilds them with

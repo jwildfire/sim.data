@@ -26,7 +26,9 @@ false `when`, one skipped by a NULL `when`, a Sql statement run or skipped by `w
 and the error paths (a NULL key behind a `where` that reads the event id, a duplicate
 key, a chain that passes `max_depth`), plus parameter values, seeds and reference rows
 each engine must accept or reject alike, one of them just outside each declared
-limit. A case that stops with an error must stop in both
+limit, and study files: those of the tests and many with one thing wrong. Each study
+read from a file is also written by `configOf()` and read again by both engines, and
+must have the same rows as before. A case that stops with an error must stop in both
 engines with the same message, and the cases meant to stop must stop.
 
 Tables are compared by row count and by a digest that both engines compute with the

@@ -23,8 +23,8 @@ const TABLE_KEYS = [
 const readHere = new WeakSet();
 export const isReadProtocol = (x) => typeof x === "object" && x !== null && readHere.has(x);
 
-const isRecord = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
-const own = (x, key) => (isRecord(x) && Object.hasOwn(x, key) ? x[key] : undefined);
+export const isRecord = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+export const own = (x, key) => (isRecord(x) && Object.hasOwn(x, key) ? x[key] : undefined);
 const isWhole = (x) => typeof x === "number" && Number.isInteger(x) && Math.abs(x) <= 2147483647;
 // R: brief(). Someone's text for use in a message.
 export function brief(x, most = 200) {
@@ -68,20 +68,32 @@ function twice(list) {
 }
 const byNumber = (a, b) => a - b;
 
-// R: all_storable(). Every text and every key of a parsed document. A list
-// of what is left to look at, not recursion, so that depth is no limit.
-function allStorable(document) {
-  const left = [document];
-  while (left.length) {
-    const x = left.pop();
-    if (typeof x === "string" && !storable(x)) return false;
-    if (typeof x !== "object" || x === null) continue;
-    for (const key of Object.keys(x)) {
-      if (!Array.isArray(x) && !storable(key)) return false;
-      left.push(x[key]);
+// R: check_document(). Whether a parsed document can be worked with: not
+// nested too deeply, not more than a million values (a few lines of YAML can
+// stand for more than memory holds), and no text that cannot be stored, or is
+// longer than `texts`. Goes level by level, so its own work has the same limits.
+const MAX_DEPTH = 100;
+export function checkDocument(document, what, texts = Infinity) {
+  let level = [document];
+  let count = 0;
+  for (let depth = 0; depth <= MAX_DEPTH + 1; depth++) {
+    const lists = level.filter((x) => typeof x === "object" && x !== null);
+    const words = level.filter((x) => typeof x === "string");
+    for (const x of lists) if (!Array.isArray(x)) for (const key of Object.keys(x)) words.push(key);
+    if (!words.every(storable)) throw new Error("The " + what + " holds a character that cannot be stored.");
+    if (words.some((x) => x.length > texts && [...x].length > texts)) {
+      throw new Error("The " + what + " holds a text of more than " + texts.toLocaleString("en-US") + " characters.");
+    }
+    if (!lists.length) return;
+    level = [];
+    for (const x of lists) {
+      const values = Object.values(x);
+      count += values.length;
+      if (count > 1e6) throw new Error("The " + what + " holds more than 1,000,000 values.");
+      for (const value of values) level.push(value);
     }
   }
-  return true;
+  throw new Error("The " + what + " is nested too deeply to read: at most " + MAX_DEPTH + " levels.");
 }
 
 // A list of a protocol, or nothing.
@@ -131,7 +143,7 @@ export function readProtocol(protocol, engine) {
       "of the format " + FORMAT + "; then use that file.");
   }
   if (own(protocol, "format") !== FORMAT) throw new Error("This is not a protocol of the format " + FORMAT + ".");
-  if (!allStorable(protocol)) throw new Error("The protocol holds a character that cannot be stored.");
+  checkDocument(protocol, "protocol");
   const items = (key) => itemsOf(own(protocol, key), "The protocol's " + key);
   const notes = [];
 

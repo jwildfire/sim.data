@@ -1,0 +1,10 @@
+# Fails: a format this check does not read.
+format: study.portfolio/study/2
+id: format-unknown
+origin: simulated
+seed: 1
+study:
+  title: Broken on purpose
+build:
+  snapshots: [2024-06-30]
+  treatment_codes: held

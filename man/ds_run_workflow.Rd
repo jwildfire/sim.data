@@ -24,7 +24,8 @@ ds_run_workflow(
 names, defaults and limits. Parameters not given take their defaults; a
 value outside its limits is an error.}
 
-\item{seed}{The seed: one number or one string. Every random draw is a
+\item{seed}{The seed: one number or one string. Left out, it is the one in
+\code{config}, or 1 without a study file. Every random draw is a
 pure function of the seed, an event id and a draw name, so the same seed
 gives the same rows. A string is at most 10,000 characters long.}
 

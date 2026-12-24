@@ -36,17 +36,22 @@ Lab tests are matched by name to the reference table \code{lab_catalog},
 whose units and ranges are generic adult values written for simulation:
 one range for every participant, not from a cited source or a
 laboratory, and not for clinical use;
-\item its arms, at equal weights, since the format holds no ratio (\code{arms});
-\item its name, phase, indication, title and planned number of participants,
-for the study record.
+\item its arms (\code{arms}), each a name, or a name and a weight; a name alone has
+weight 1;
+\item its name, phase, indication, title, therapeutic area, product and planned
+number of participants, for the study record.
 }
+
+\code{acronym}, \code{short_title}, \code{age} and \code{eligibility} are known and not
+simulated. A USDM file itself is refused: study.builder reads it and saves
+it as a protocol file.
 
 The notes describe the protocol itself, not what a caller of \code{\link[=ds_run]{ds_run()}}
 puts in its place. In a JSON file that gives a name twice, the last one
 counts.
 
 The study runs until the last participant enrolled has had the last planned
-visit. Give \code{months} in \code{params} to stop it earlier.
+visit (\code{study_end} is \code{last_visit}). Give \code{months} to end it by its length.
 }
 \examples{
 p <- ds_protocol(list(

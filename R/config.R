@@ -1,0 +1,394 @@
+#' Read a study file, study.yaml
+#'
+#' A study file holds one study in one place: what the protocol says, how the
+#' trial is assumed to go, and the errors planted on purpose. It is YAML (or
+#' JSON) of the format `study.portfolio/study/1`, and other packages read their
+#' own parts of the same file. [ds_run()] takes the path in `config`; call
+#' `ds_config()` to look at the settings first.
+#'
+#' ```yaml
+#' format: study.portfolio/study/1
+#' id: demo-301
+#' origin: simulated
+#' seed: 301
+#'
+#' protocol:                    # what the protocol says
+#'   file: demo-301.protocol.json
+#'   visit_gap_days: 28
+#' conduct:                     # how the trial is assumed to go
+#'   n_participants: 400
+#'   n_sites: 40
+#' findings:                    # errors planted on purpose
+#'   ie_violation_rate: 0.05
+#' ```
+#'
+#' * `format`, `id` and `origin` must be there, and a simulated study needs a
+#'   `seed`: a whole number, or a text. A number and the same number in quotes
+#'   give the same study. A study of `public` data has nothing to simulate and
+#'   is refused.
+#' * `id` is the study's id in every raw table (the parameter `study_id`). A
+#'   protocol file's own name never takes its place. `study_id` may be given
+#'   under `protocol` too, and must then be the same.
+#' * `protocol`, `conduct` and `findings` hold the settings of [ds_params()] and
+#'   the reference tables of [ds_reference()], each in the part that
+#'   `ds_params()` names as its `group`. A table is a list of rows. A setting in
+#'   another part, or one with an unknown name, stops with one sentence.
+#' * `file`, under `protocol`, names a protocol file (see [ds_protocol()]). The
+#'   path starts from the study file's folder and stays inside it.
+#' * `study`, `build` and `source` belong to other tools. sim.data passes over
+#'   them, whatever they hold, and refuses any other name at the top.
+#'
+#' What wins, from the last to the first: the arguments of [ds_run()], the
+#' study file, the protocol file, the defaults.
+#'
+#' A study file is read as data. It runs no code, is at most 10 MB, and holds
+#' texts of at most 10,000 characters. YAML is read by the rules of YAML 1.2, as
+#' in JavaScript: `yes` and `no` are texts.
+#'
+#' @param config A path to a YAML or JSON file, or the file already read into a
+#'   list. In a list `protocol$file` may hold the protocol itself.
+#' @param workflows A `sim_data_workflows` object from [ds_workflows()].
+#'
+#' @return A `sim_data_config` object: a list with `id`, `seed`, `params` (named
+#'   list, of the settings the file gives), `reference` (named list of tables)
+#'   and `protocol` (what [ds_protocol()] returns, or `NULL`).
+#' @seealso [ds_write_config()] writes such a file.
+#' @export
+#' @examples
+#' f <- file.path(tempdir(), "study.yaml")
+#' writeLines(c(
+#'   "format: study.portfolio/study/1", "id: demo-1", "origin: simulated", "seed: 7",
+#'   "conduct:", "  n_participants: 20", "  n_sites: 2"
+#' ), f)
+#' ds_config(f)
+#' r <- ds_run(config = f)
+#' ds_table(r, "raw_study")$protocol_number
+#' ds_close(r)
+ds_config <- function(config, workflows = ds_workflows()) {
+  # The browser engine (site/engine/config.mjs) accepts and refuses the same
+  # files with the same sentences. Change both, and run
+  # tools/check-config.mjs.
+  if (inherits(config, "sim_data_config")) return(config)
+  folder <- "."
+  if (is.character(config)) {
+    if (length(config) != 1L || is.na(config)) stop("`config` must be the path of one study file.", call. = FALSE)
+    if (!file.exists(config) || dir.exists(config)) stop("There is no study file called ", basename(config), ".", call. = FALSE)
+    folder <- dirname(config)
+    config <- read_document(config, "study")
+  }
+  head <- config_head(config)
+  declared <- workflows$workflows[[root_id(workflows)]]$meta$Params %||% list()
+  tables <- Filter(function(r) isTRUE(r$replace), workflows$reference)
+  group <- c(file = "protocol", vapply(declared, param_group, ""), vapply(tables, table_group, ""))
+  given <- list()
+  for (part in setting_groups) {
+    x <- config[[part]]
+    if (is.null(x)) next
+    if (!is.list(x) || (length(x) && is.null(names(x)))) {
+      stop("The study file's ", part, " must be a list of names and values.", call. = FALSE)
+    }
+    for (nm in sort_c(names(x))) {
+      if (!nm %in% names(group)) {
+        stop("sim.data has no setting called ", called(nm), ", which the study file gives under ", part, ".", call. = FALSE)
+      }
+      if (group[[nm]] != part) {
+        stop("The setting ", nm, " belongs under ", group[[nm]], " in a study file, not under ", part, ".", call. = FALSE)
+      }
+    }
+    given <- c(given, x)
+  }
+  own <- plain_date(given[["study_id"]])
+  if (!is.null(own) && !identical(own, head$id)) {
+    stop("The study file's id is ", brief(head$id), ", but its protocol.study_id is ",
+      if (is.character(own)) brief(own) else "not a text", ". They must be the same.",
+      call. = FALSE
+    )
+  }
+  given["study_id"] <- head$id
+  protocol <- given[["file"]]
+  if (!is.null(protocol)) {
+    if (is.character(protocol)) protocol <- read_document(file_inside(protocol, folder), "protocol")
+    protocol <- ds_protocol(protocol, workflows)
+  }
+  out <- structure(list(
+    id = head$id, seed = head$seed, params = lapply(given[names(given) %in% names(declared)], plain_date),
+    reference = lapply(given[names(given) %in% names(tables)], plain_rows), protocol = protocol
+  ), class = "sim_data_config")
+  # Every value is checked now, so that a file is refused when it is read.
+  study_settings(list(), list(), NULL, workflows, out, sized = FALSE)
+  out
+}
+
+#' @export
+print.sim_data_config <- function(x, ...) {
+  cat("<sim_data_config> ", x$id, ", seed ", format(x$seed, scientific = FALSE), "\n", sep = "")
+  p <- vapply(x$params, function(v) format(v), character(1))
+  cat(" params:", paste0(names(p), " = ", p, collapse = ", "), "\n")
+  if (length(x$reference)) cat(" rows given:", paste(names(x$reference), collapse = ", "), "\n")
+  if (!is.null(x$protocol)) cat(" protocol:", nrow(x$protocol$reference$visit_plan), "visits,", nrow(x$protocol$reference$arms), "arms\n")
+  invisible(x)
+}
+
+study_format <- "study.portfolio/study/1"
+study_parts <- c("format", "id", "origin", "seed", "study", "protocol", "conduct", "findings", "build", "source")
+# The parts that belong to other tools: never looked into, and kept as they
+# are when ds_write_config() writes over a file.
+other_parts <- c("study", "build", "source")
+most_seed <- 2^53 - 1
+
+# What every study file says of itself, checked: its id and its seed.
+config_head <- function(config) {
+  if (!is.list(config) || !identical(config[["format"]], study_format)) {
+    stop("This is not a study file of the format ", study_format, ".", call. = FALSE)
+  }
+  unknown <- sort_c(setdiff(names(config), study_parts))
+  if (length(unknown)) {
+    stop("A study file has no part called ", called(unknown[[1]]), ". Its parts are: ", paste(study_parts, collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
+  check_document(config[setdiff(names(config), other_parts)], "study file", texts = 10000L)
+  origin <- config[["origin"]]
+  if (identical(origin, "public")) {
+    stop("sim.data makes simulated data, and this study uses public data.", call. = FALSE)
+  }
+  if (!identical(origin, "simulated")) stop("The study file must say its origin: simulated or public.", call. = FALSE)
+  id <- plain_date(config[["id"]])
+  if (!is.character(id) || length(id) != 1L || !grepl("^[a-z0-9][a-z0-9-]*\\z", id, perl = TRUE)) {
+    stop("The study file needs an id of lower-case letters, digits and hyphens that starts with a letter or a digit.", call. = FALSE)
+  }
+  seed <- plain_date(config[["seed"]])
+  if (is.null(seed) || identical(seed, "")) stop("A simulated study needs a seed: a whole number or a text.", call. = FALSE)
+  text <- is.character(seed) && length(seed) == 1L
+  if (!text && !(is.numeric(seed) && length(seed) == 1L && is.finite(seed) && seed == round(seed) && abs(seed) <= most_seed)) {
+    stop("The study file's seed must be a whole number or a text. Put a number above ", limit_text(most_seed), " in quotes.", call. = FALSE)
+  }
+  list(id = id, seed = seed)
+}
+
+called <- function(name) if (nzchar(trimws(name))) brief(name) else "\"\""
+
+# A date object, which some YAML readers make of an unquoted date, as text.
+plain_date <- function(x) {
+  if (inherits(x, "POSIXt") && length(x) == 1L && !is.na(x)) {
+    at <- format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+    return(sub("T00:00:00Z$", "", at))
+  }
+  if (inherits(x, "Date") && length(x) == 1L && !is.na(x)) format(x, "%Y-%m-%d") else x
+}
+
+# The same in the rows of a table.
+plain_rows <- function(rows) {
+  if (!is.list(rows) || is.data.frame(rows)) return(rows)
+  lapply(rows, function(r) if (is.list(r)) lapply(r, plain_date) else r)
+}
+
+# The path of a file that a study file names. The study file may be anyone's,
+# so the path stays in its folder: no address, no way up, and no link out.
+file_inside <- function(file, folder) {
+  outside <- function() {
+    stop("The study file's protocol.file must name a file in the study file's own folder, such as trial.protocol.json: ",
+      "not an address, and nothing outside the folder.",
+      call. = FALSE
+    )
+  }
+  if (length(file) != 1L || is.na(file) || !nzchar(trimws(file)) || grepl("[[:cntrl:]:\\\\]", file) || grepl("^[/~]", file) ||
+      ".." %in% strsplit(file, "/", fixed = TRUE)[[1]]) {
+    outside()
+  }
+  path <- file.path(folder, file)
+  if (!file.exists(path) || dir.exists(path)) {
+    stop("The study file names a protocol file that is not there: ", brief(basename(file)), ".", call. = FALSE)
+  }
+  real <- normalizePath(path, winslash = "/")
+  if (!startsWith(real, paste0(sub("/$", "", normalizePath(folder, winslash = "/")), "/"))) outside()
+  path
+}
+
+#' Write a study file, study.yaml
+#'
+#' Writes a study as a study file that [ds_config()] and [ds_run()] read:
+#' `format`, `id`, `origin`, `seed`, and every setting and every table you can
+#' fill in full, under `protocol`, `conduct` and `findings`. Running the file
+#' gives the same study, row for row, also in a later version whose defaults
+#' or protocol reader have changed (README says what is promised between
+#' versions).
+#'
+#' * A protocol is written as the settings and tables it was read into, so the
+#'   file no longer names a protocol file. It has no notes on the protocol.
+#' * With `study_end: last_visit` the length is worked out again on each run, so
+#'   `months` is left out.
+#' * The study's id is its `study_id`, which a study file wants in lower-case
+#'   letters, digits and hyphens. Another one is refused.
+#'
+#' A new file lacks two parts that the format asks for and sim.data does not
+#' know: `study`, with at least a `title`, and `build`. Add them by hand; sim.data
+#' reads the file without them. When there is a file already, of the same study,
+#' its `study`, `build` and `source` parts are kept with everything in them.
+#' Its comments are not kept, nor is the way it was laid out.
+#'
+#' @param x A run from [ds_run()], or a study from [ds_config()] (or the path of
+#'   its file).
+#' @param file The file to write: JSON when its name ends in `.json`, else YAML.
+#' @param workflows A `sim_data_workflows` object from [ds_workflows()]; a run
+#'   brings its own.
+#'
+#' @return `file`, invisibly.
+#' @export
+#' @examples
+#' f <- file.path(tempdir(), "demo-2.yaml")
+#' r <- ds_run(list(study_id = "demo-2", n_participants = 20, n_sites = 2), seed = 3)
+#' ds_write_config(r, f)
+#' again <- ds_run(config = f)
+#' identical(ds_table(r, "raw_ae"), ds_table(again, "raw_ae"))
+#' ds_close(r)
+#' ds_close(again)
+ds_write_config <- function(x, file, workflows = ds_workflows()) {
+  if (!is.character(file) || length(file) != 1L || is.na(file) || dir.exists(file)) {
+    stop("`file` must be the path of one file to write.", call. = FALSE)
+  }
+  if (inherits(x, "sim_data_run")) {
+    values <- x$params
+    workflows <- x$workflows
+    seed <- x$seed
+  } else {
+    x <- ds_config(x, workflows)
+    study <- study_settings(list(), list(), NULL, workflows, x)
+    values <- study$values
+    workflows <- study$workflows
+    seed <- x$seed
+  }
+  id <- values$study_id
+  if (is.null(id) || !grepl("^[a-z0-9][a-z0-9-]*\\z", id, perl = TRUE)) {
+    like <- gsub("^-+|-+$", "", gsub("[^a-z0-9]+", "-", tolower_ascii(id %||% "")))
+    stop("A study file's id has only lower-case letters, digits and hyphens, and this study's is ", brief(id %||% "missing"),
+      ". Run it with another study_id", if (nzchar(like)) paste0(", such as ", brief(like)), ".",
+      call. = FALSE
+    )
+  }
+  is_json <- grepl("\\.json$", file, ignore.case = TRUE)
+  kept <- list()
+  if (file.exists(file)) {
+    was <- config_head(read_document(file, "study"))$id
+    if (was != id) {
+      stop(basename(file), " is the file of another study, ", was, ". Give this one, ", id, ", a file of its own.", call. = FALSE)
+    }
+    old <- read_document(file, "study", as_written = TRUE)
+    kept <- old[intersect(other_parts, names(old))]
+  }
+  declared <- workflows$workflows[[root_id(workflows)]]$meta$Params
+  tables <- Filter(function(r) isTRUE(r$replace), workflows$reference)
+  # A seed that is a number is written as one; as text it draws the same.
+  if (is.character(seed) && grepl("^(0|-?[1-9][0-9]{0,15})$", seed) && abs(as.numeric(seed)) <= most_seed) seed <- as.numeric(seed)
+  settings <- lapply(stats::setNames(nm = setting_groups), function(part) {
+    nms <- Filter(function(nm) {
+      nm != "study_id" && param_group(declared[[nm]]) == part && !is_worked_out(declared[[nm]], values)
+    }, names(declared))
+    rows <- Filter(function(r) table_group(r) == part, tables)
+    c(values[nms], lapply(rows, table_rows))
+  })
+  parts <- c(list(format = study_format, id = id, origin = "simulated", seed = seed), kept, settings)
+  parts <- parts[intersect(study_parts, names(parts))]
+  text <- if (is_json) config_json(parts) else config_yaml(parts)
+  # Written beside the file and moved over it, so a failure leaves it whole.
+  part <- tempfile(paste0(".", basename(file), "-"), tmpdir = dirname(file))
+  on.exit(unlink(part))
+  con <- base::file(part, open = "wb")
+  writeLines(enc2utf8(text), con, useBytes = TRUE)
+  close(con)
+  if (!file.rename(part, file)) stop("Could not write ", basename(file), ".", call. = FALSE)
+  invisible(file)
+}
+
+# The rows of a reference table for a study file: every column, but the
+# optional ones that no row fills.
+table_rows <- function(ref) {
+  df <- reference_df(ref)
+  full <- vapply(ref$columns, function(c) !isTRUE(c$optional) || !all(is.na(df[[c$name]])), TRUE)
+  df <- df[full]
+  structure(lapply(seq_len(nrow(df)), function(i) lapply(df, function(col) if (is.na(col[[i]])) NULL else col[[i]])), class = "ds_rows")
+}
+
+# A value as JSON on one line, which is YAML too. `written` are the numbers and
+# words of a kept part as they stood in the file (see read_document()).
+config_flow <- function(x) {
+  if (inherits(x, "written")) return(unclass(x))
+  if (is.null(x)) return("null")
+  if (inherits(x, "Date")) x <- format(x, "%Y-%m-%d")
+  if (is.list(x)) {
+    v <- vapply(x, config_flow, "")
+    if (is.null(names(x))) return(paste0("[", paste(v, collapse = ", "), "]"))
+    return(paste0("{", paste0(config_text(names(x)), ": ", v, collapse = ", ")[length(v) > 0L], "}"))
+  }
+  if (is.character(x)) return(config_text(x))
+  if (is.logical(x)) return(if (x) "true" else "false")
+  short <- format(x, digits = 15, scientific = FALSE, trim = TRUE)
+  if (as.numeric(short) == x) short else format(x, digits = 17, scientific = FALSE, trim = TRUE)
+}
+
+# Texts in double quotes, with every character escaped that JSON or YAML
+# does not take as it is.
+config_text <- function(x) {
+  x <- gsub("\"", "\\\"", gsub("\\", "\\\\", enc2utf8(x), fixed = TRUE), fixed = TRUE)
+  other <- !grepl("^[ -~]*$", x, perl = TRUE)
+  x[other] <- vapply(x[other], function(one) {
+    code <- utf8ToInt(one)
+    odd <- code < 0x20 | (code >= 0x7f & code < 0xa0) | code %in% c(0x2028, 0x2029, 0xfeff, 0xfffe, 0xffff)
+    ch <- intToUtf8(code, multiple = TRUE)
+    ch[odd] <- sprintf("\\u%04x", code[odd])
+    paste(ch, collapse = "")
+  }, "")
+  paste0("\"", x, "\"")
+}
+
+config_json <- function(parts) {
+  one <- function(nm) {
+    x <- parts[[nm]]
+    # The parts of a study over several lines, a table's rows one to a line.
+    if (is.list(x) && !is.null(names(x)) && length(x)) {
+      v <- vapply(x, function(y) {
+        if (inherits(y, "ds_rows") && length(y)) paste0("[\n", paste0("      ", vapply(y, config_flow, ""), collapse = ",\n"), "\n    ]")
+        else config_flow(y)
+      }, "")
+      x <- paste0("{\n", paste0("    ", config_text(names(x)), ": ", v, collapse = ",\n"), "\n  }")
+    } else {
+      x <- config_flow(x)
+    }
+    paste0("  ", config_text(nm), ": ", x)
+  }
+  c("{", paste(vapply(names(parts), one, ""), collapse = ",\n"), "}")
+}
+
+config_yaml <- function(parts) {
+  key <- function(nm) {
+    plain <- grepl("^[A-Za-z_][A-Za-z0-9_.-]*$", nm) &
+      !tolower(nm) %in% c("y", "n", "yes", "no", "on", "off", "true", "false", "null")
+    ifelse(plain, nm, config_text(nm))
+  }
+  block <- function(x, indent) {
+    pad <- strrep(" ", indent)
+    out <- character()
+    for (i in seq_along(x)) {
+      v <- x[[i]]
+      nm <- paste0(pad, key(names(x)[[i]]), ":")
+      if (inherits(v, "ds_rows") && length(v)) {
+        out <- c(out, nm, paste0(pad, "  - ", vapply(v, config_flow, "")))
+      } else if (is.list(v) && !is.null(names(v)) && length(v)) {
+        out <- c(out, nm, block(v, indent + 2L))
+      } else {
+        out <- c(out, paste(nm, config_flow(v)))
+      }
+    }
+    out
+  }
+  says <- list(
+    protocol = "# What the protocol says.", conduct = "# How the trial is assumed to go.",
+    findings = "# Errors planted on purpose."
+  )
+  out <- c("# A study for sim.data. All of its data is simulated.", "")
+  for (nm in names(parts)) {
+    if (is.list(parts[[nm]])) out <- c(out, "", says[[nm]])
+    out <- c(out, block(parts[nm], 0L))
+  }
+  out
+}

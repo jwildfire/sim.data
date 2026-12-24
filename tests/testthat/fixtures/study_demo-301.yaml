@@ -1,0 +1,46 @@
+# SIMULATED DATA. Every raw table in this study is made by the sim.data
+# pipeline from the seed below. No real participant, site or sponsor is
+# represented.
+#
+# demo-301 began as an example study for another use (an earlier synthetic
+# safety review). Its size and phase are kept here; its data is simulated
+# again by sim.data, so its numbers will differ from that earlier version.
+#
+# Treatment arms: sim.data's two arms for now (Arm A and Arm B). Named arms
+# come with sim.data's protocol support, and the numbers change then.
+
+format: study.portfolio/study/1
+id: demo-301
+origin: simulated
+seed: 301
+
+study:                       # what it is; the build reads this part
+  title: "DEMO-301 — Safety Review"
+  acronym: DEMO-301
+  phase: Phase 2
+  description: >-
+    A simulated phase 2 study of 1,000 screened participants at 150 sites.
+
+# The three parts below are read by sim.data. Their setting names are
+# sim.data's own: see `ds_params()` in sim.data.
+
+protocol:                    # what the protocol says
+  study_id: demo-301         # the same as id: sim.data reads both
+  visit_gap_days: 28
+
+conduct:                     # how we assume the trial goes
+  n_participants: 1000       # screened
+  n_sites: 150
+  start_dt: 2024-01-01
+  months: 12
+  enroll_months: 6
+  screen_fail_rate: 0.235    # about 765 of 1,000 enrolled, as in the earlier version
+
+findings:                    # problems planted on purpose
+  ie_violation_rate: 0.05
+
+build:                       # what to make from the raw data
+  snapshots: [2024-06-30, 2024-12-31]
+  packages:
+    sim.data: 0db809af251fed9df54650badfb7067b71928425
+  treatment_codes: held      # held or released

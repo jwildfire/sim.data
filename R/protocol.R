@@ -299,33 +299,11 @@ domain_of <- function(words) {
   ""
 }
 
-# The protocol as a list, from a file or as given. JSON is read as
-# JavaScript reads it, so that a file gives the same study in both engines.
+# The protocol as a list, from a file or as given.
 read_protocol_file <- function(protocol) {
   if (is.character(protocol) && length(protocol) == 1L && !is.na(protocol)) {
     if (!file.exists(protocol) || dir.exists(protocol)) stop("There is no protocol file at ", protocol, ".", call. = FALSE)
-    unread <- "The protocol file could not be read: "
-    bytes <- readBin(protocol, "raw", file.size(protocol))
-    if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
-    text <- rawToChar(bytes)
-    if (!validUTF8(text)) stop(unread, "it is not UTF-8 text.", call. = FALSE)
-    Encoding(text) <- "UTF-8"
-    text <- sub("^\ufeff", "", text)
-    is_yaml <- grepl("\\.ya?ml$", protocol, ignore.case = TRUE)
-    # YAML may escape a NUL too, and its reader would cut the text there. The
-    # same letters without quotes are refused with it.
-    if (is_yaml && grepl("(?<!\\\\)(\\\\\\\\)*\\\\(0|x00|u0000|U00000000)", text, perl = TRUE)) {
-      stop("The protocol holds a character that cannot be stored.", call. = FALSE)
-    }
-    protocol <- tryCatch(
-      if (is_yaml) {
-        # Never run R code that a file holds.
-        yaml::yaml.load(text, eval.expr = FALSE, handlers = list(seq = as.list))
-      } else {
-        last_of_each_name(jsonlite::parse_json(mark_unstorable(text)))
-      },
-      error = function(e) stop(unread, conditionMessage(e), call. = FALSE)
-    )
+    protocol <- read_document(protocol, "protocol")
   }
   if (is.list(protocol) && is.null(protocol[["format"]]) && is.list(protocol[["study"]]) &&
       any(c("usdmVersion", "systemName") %in% names(protocol))) {
@@ -337,8 +315,105 @@ read_protocol_file <- function(protocol) {
   if (!is.list(protocol) || !identical(protocol[["format"]], "study.builder/protocol/1")) {
     stop("This is not a protocol of the format study.builder/protocol/1.", call. = FALSE)
   }
-  if (!all_storable(protocol)) stop("The protocol holds a character that cannot be stored.", call. = FALSE)
+  check_document(protocol, "protocol")
   protocol
+}
+
+# A file as a list: YAML by its name, or JSON. `what` is the protocol or the
+# study, for messages, which name no path. The file may be anyone's: it runs
+# no code, and has a limit on its size and depth. JSON is read as JavaScript
+# reads it, and YAML by the rules of YAML 1.2, as JavaScript's readers do, so
+# that a file gives the same study in both engines. With `as_written`, a
+# number, a date or a word such as true comes as it stands in a YAML file, for
+# config_yaml() to write back.
+read_document <- function(path, what, as_written = FALSE) {
+  unread <- paste0("The ", what, " file could not be read: ")
+  if (file.size(path) > 1e7) stop("The ", what, " file is larger than 10 MB.", call. = FALSE)
+  bytes <- readBin(path, "raw", file.size(path))
+  if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
+  text <- rawToChar(bytes)
+  if (!validUTF8(text)) stop(unread, "it is not UTF-8 text.", call. = FALSE)
+  Encoding(text) <- "UTF-8"
+  text <- sub("^\ufeff", "", text)
+  is_yaml <- if (what == "study") !grepl("\\.json$", path, ignore.case = TRUE) else grepl("\\.ya?ml$", path, ignore.case = TRUE)
+  # Counted first: the readers themselves are slow, or fail, on a deep file.
+  open <- charToRaw(gsub("(?s)\"(?:[^\"\\\\]++|\\\\.)*+\"", "", text, perl = TRUE))
+  step <- (open == as.raw(0x5b) | open == as.raw(0x7b)) - (open == as.raw(0x5d) | open == as.raw(0x7d))
+  if (max(0L, cumsum(step)) > max_depth_read || (is_yaml && grepl("([-?][ \t]+){100}", text))) too_deep(paste(what, "file"))
+  # YAML may escape a NUL too, and its reader would cut the text there. The
+  # same letters without quotes are refused with it.
+  if (is_yaml && grepl("(?<!\\\\)(\\\\\\\\)*\\\\(0|x00|u0000|U00000000)", text, perl = TRUE)) {
+    stop("The ", if (what == "study") "study file" else what, " holds a character that cannot be stored.", call. = FALSE)
+  }
+  if (!is_yaml) {
+    return(tryCatch(
+      last_of_each_name(jsonlite::parse_json(mark_unstorable(text))),
+      error = function(e) stop(unread, conditionMessage(e), call. = FALSE)
+    ))
+  }
+  code <- FALSE
+  handlers <- yaml_words(as_written)
+  # 1e3 and 0o17 are numbers in YAML 1.2, but the yaml package gives them as
+  # texts, as it gives "1e3". One that has quotes somewhere in the file is a text.
+  handlers$str <- function(x) {
+    if (!grepl("^([-+]?(\\.[0-9]+|[0-9]+(\\.[0-9]*)?)[eE][-+]?[0-9]+|0o[0-7]+)$", x) ||
+      grepl(paste0("\"", x, "\""), text, fixed = TRUE) || grepl(paste0("'", x, "'"), text, fixed = TRUE)) {
+      return(x)
+    }
+    if (as_written) structure(x, class = "written") else if (startsWith(x, "0o")) strtoi(substring(x, 3), 8L) else as.numeric(x)
+  }
+  handlers$expr <- function(x) {
+    code <<- TRUE
+    x
+  }
+  fail <- function(e) stop(unread, conditionMessage(e), call. = FALSE)
+  x <- tryCatch(yaml::yaml.load(text, eval.expr = FALSE, handlers = handlers), error = fail, warning = fail)
+  if (code) stop("The ", what, " file holds R code (a !expr tag), which is not run. Write the value itself.", call. = FALSE)
+  x
+}
+
+# What the plain words of a YAML file stand for: the core schema of YAML 1.2,
+# where `yes` is a text and 012 is twelve.
+yaml_words <- function(as_written) {
+  keep <- function(as) function(x) if (as_written && !grepl(",", x, fixed = TRUE)) structure(x, class = "written") else as(x)
+  number <- keep(function(x) if (grepl("^[-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+|0x[0-9A-Fa-f]+)$", x)) as.numeric(x) else x)
+  word <- keep(function(x) if (x %in% c("true", "True", "TRUE")) TRUE else if (x %in% c("false", "False", "FALSE")) FALSE else x)
+  text <- keep(function(x) x)
+  c(
+    list(seq = as.list),
+    stats::setNames(rep(list(number), 5L), c("int", "int#hex", "int#oct", "float", "float#fix")),
+    stats::setNames(rep(list(word), 2L), c("bool#yes", "bool#no")),
+    stats::setNames(rep(list(text), 5L), c("int#base60", "float#base60", "timestamp#ymd", "timestamp#iso8601", "timestamp#spaced"))
+  )
+}
+
+max_depth_read <- 100L
+too_deep <- function(what) {
+  stop("The ", what, " is nested too deeply to read: at most ", max_depth_read, " levels.", call. = FALSE)
+}
+
+# Whether what was read can be worked with: not nested too deeply, not more
+# than a million values (a few lines of YAML can stand for more than memory
+# holds), and no text that cannot be stored, or is longer than `texts`. Goes
+# level by level, so its own work has the same limits.
+check_document <- function(x, what, texts = Inf) {
+  level <- list(x)
+  count <- 0
+  for (depth in 0:(max_depth_read + 1L)) {
+    lists <- vapply(level, is.list, TRUE)
+    words <- unlist(c(lapply(level[lists], names), Filter(is.character, level[!lists])), use.names = FALSE)
+    if (!all(storable(words))) stop("The ", what, " holds a character that cannot be stored.", call. = FALSE)
+    if (is.finite(texts) && any(nchar(words) > texts)) {
+      stop("The ", what, " holds a text of more than ", format(texts, big.mark = ","), " characters.", call. = FALSE)
+    }
+    level <- level[lists]
+    if (!length(level)) return(invisible(NULL))
+    count <- count + sum(lengths(level))
+    if (count > 1e6) stop("The ", what, " holds more than 1,000,000 values.", call. = FALSE)
+    level <- unlist(lapply(level, unclass), recursive = FALSE, use.names = FALSE)
+    if (!is.list(level)) level <- as.list(level)
+  }
+  too_deep(what)
 }
 
 # JSON may escape two things that are no text a database can hold: a NUL and
@@ -373,11 +448,6 @@ last_of_each_name <- function(x) {
     x <- x[length(nm) + 1L - match(one, rev(nm))]
   }
   lapply(x, last_of_each_name)
-}
-
-all_storable <- function(x) {
-  if (is.list(x)) return(all(storable(names(x))) && all(vapply(x, all_storable, TRUE)))
-  !is.character(x) || all(storable(x))
 }
 
 is_whole <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x) && abs(x) <= .Machine$integer.max

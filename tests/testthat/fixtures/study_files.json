@@ -1,0 +1,1387 @@
+[
+  {
+    "file": "study_all-parts.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "demo-301",
+      "origin": "simulated",
+      "seed": "301",
+      "study": {
+        "title": "DEMO-301: all parts",
+        "notes": [
+          "yes",
+          "2024-01-01",
+          {
+            "any": "thing"
+          }
+        ]
+      },
+      "protocol": {
+        "file": "protocol_small.json",
+        "phase": "Phase 3",
+        "arms": [
+          {
+            "arm_name": "Placebo",
+            "arm_weight": 1
+          },
+          {
+            "arm_name": "Low dose",
+            "arm_weight": 2.5
+          }
+        ]
+      },
+      "conduct": {
+        "n_participants": 60,
+        "n_sites": 6,
+        "start_dt": "2023-02-01",
+        "enroll_months": 4,
+        "screen_fail_rate": 0.20000000000000001,
+        "dropout_rate": 0.10000000000000001
+      },
+      "findings": {
+        "ie_violation_rate": 0.10000000000000001,
+        "conmed_dup_rate": 0
+      },
+      "build": {
+        "snapshots": [
+          "2023-06-30"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "settings": {
+      "id": "demo-301",
+      "seed": "301",
+      "params": {
+        "phase": "Phase 3",
+        "n_participants": 60,
+        "n_sites": 6,
+        "start_dt": "2023-02-01",
+        "enroll_months": 4,
+        "screen_fail_rate": 0.20000000000000001,
+        "dropout_rate": 0.10000000000000001,
+        "ie_violation_rate": 0.10000000000000001,
+        "conmed_dup_rate": 0,
+        "study_id": "demo-301"
+      },
+      "reference": {
+        "arms": [
+          {
+            "arm_name": "Placebo",
+            "arm_weight": 1
+          },
+          {
+            "arm_name": "Low dose",
+            "arm_weight": 2.5
+          }
+        ]
+      },
+      "protocol": {
+        "params": {
+          "study_end": "last_visit",
+          "study_id": "Example-12",
+          "phase": "P2",
+          "indication": "Gout",
+          "study_title": "A made-up protocol for tests",
+          "therapeutic_area": "",
+          "n_planned": 90
+        },
+        "reference": {
+          "arms": [
+            {
+              "arm_n": 1,
+              "arm_name": "Placebo",
+              "arm_weight": 1
+            },
+            {
+              "arm_n": 2,
+              "arm_name": "Low dose",
+              "arm_weight": 1
+            },
+            {
+              "arm_n": 3,
+              "arm_name": "High dose",
+              "arm_weight": 1
+            }
+          ],
+          "lab_tests": [
+            {
+              "lb_test_n": 1,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Alanine Aminotransferase",
+              "lb_unit": "U/L",
+              "lb_lo": 7,
+              "lb_hi": 56,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 1,
+              "lb_max": 2000,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 2,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Aspartate Aminotransferase",
+              "lb_unit": "U/L",
+              "lb_lo": 10,
+              "lb_hi": 40,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 1,
+              "lb_max": 2000,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 3,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Alkaline Phosphatase",
+              "lb_unit": "U/L",
+              "lb_lo": 44,
+              "lb_hi": 147,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 10,
+              "lb_max": 2000,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 4,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Gamma Glutamyl Transferase",
+              "lb_unit": "U/L",
+              "lb_lo": 9,
+              "lb_hi": 48,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 1,
+              "lb_max": 1500,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 5,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Total Bilirubin",
+              "lb_unit": "mg/dL",
+              "lb_lo": 0.10000000000000001,
+              "lb_hi": 1.2,
+              "lb_side": "H",
+              "lb_dec": 1,
+              "lb_min": 0.050000000000000003,
+              "lb_max": 30,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 6,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Albumin",
+              "lb_unit": "g/dL",
+              "lb_lo": 3.5,
+              "lb_hi": 5,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 1,
+              "lb_max": 6,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 7,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Total Protein",
+              "lb_unit": "g/dL",
+              "lb_lo": 6,
+              "lb_hi": 8.3000000000000007,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 3,
+              "lb_max": 11,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 8,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Creatinine",
+              "lb_unit": "mg/dL",
+              "lb_lo": 0.59999999999999998,
+              "lb_hi": 1.3,
+              "lb_side": "H",
+              "lb_dec": 2,
+              "lb_min": 0.20000000000000001,
+              "lb_max": 15,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 9,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Blood Urea Nitrogen",
+              "lb_unit": "mg/dL",
+              "lb_lo": 7,
+              "lb_hi": 20,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 1,
+              "lb_max": 150,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 10,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Glucose",
+              "lb_unit": "mg/dL",
+              "lb_lo": 70,
+              "lb_hi": 99,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 20,
+              "lb_max": 600,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 11,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Sodium",
+              "lb_unit": "mmol/L",
+              "lb_lo": 135,
+              "lb_hi": 145,
+              "lb_side": "L",
+              "lb_dec": 0,
+              "lb_min": 110,
+              "lb_max": 170,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 12,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Potassium",
+              "lb_unit": "mmol/L",
+              "lb_lo": 3.5,
+              "lb_hi": 5,
+              "lb_side": "H",
+              "lb_dec": 1,
+              "lb_min": 1.5,
+              "lb_max": 8,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 13,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Chloride",
+              "lb_unit": "mmol/L",
+              "lb_lo": 98,
+              "lb_hi": 107,
+              "lb_side": "L",
+              "lb_dec": 0,
+              "lb_min": 70,
+              "lb_max": 130,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 14,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Bicarbonate",
+              "lb_unit": "mmol/L",
+              "lb_lo": 22,
+              "lb_hi": 29,
+              "lb_side": "L",
+              "lb_dec": 0,
+              "lb_min": 5,
+              "lb_max": 45,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 15,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Calcium",
+              "lb_unit": "mg/dL",
+              "lb_lo": 8.5,
+              "lb_hi": 10.199999999999999,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 5,
+              "lb_max": 15,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 16,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Magnesium",
+              "lb_unit": "mg/dL",
+              "lb_lo": 1.7,
+              "lb_hi": 2.2000000000000002,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 0.5,
+              "lb_max": 5,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 17,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Phosphate",
+              "lb_unit": "mg/dL",
+              "lb_lo": 2.5,
+              "lb_hi": 4.5,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 0.5,
+              "lb_max": 10,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 18,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Uric Acid",
+              "lb_unit": "mg/dL",
+              "lb_lo": 3.5,
+              "lb_hi": 7.2000000000000002,
+              "lb_side": "H",
+              "lb_dec": 1,
+              "lb_min": 0.5,
+              "lb_max": 20,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 19,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Lactate Dehydrogenase",
+              "lb_unit": "U/L",
+              "lb_lo": 140,
+              "lb_hi": 280,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 50,
+              "lb_max": 5000,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 20,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Creatine Kinase",
+              "lb_unit": "U/L",
+              "lb_lo": 30,
+              "lb_hi": 200,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 10,
+              "lb_max": 10000,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 21,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Cholesterol",
+              "lb_unit": "mg/dL",
+              "lb_lo": 125,
+              "lb_hi": 200,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 50,
+              "lb_max": 600,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 22,
+              "lab_panel": "CHEMISTRY PANEL",
+              "lab_name": "Triglycerides",
+              "lb_unit": "mg/dL",
+              "lb_lo": 50,
+              "lb_hi": 150,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 10,
+              "lb_max": 2000,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 23,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Hemoglobin",
+              "lb_unit": "g/dL",
+              "lb_lo": 12,
+              "lb_hi": 17.5,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 4,
+              "lb_max": 22,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 24,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Hematocrit",
+              "lb_unit": "%",
+              "lb_lo": 36,
+              "lb_hi": 50,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 12,
+              "lb_max": 65,
+              "lb_from": 23,
+              "lb_ratio_lo": 2.8999999999999999,
+              "lb_ratio_hi": 3.0499999999999998,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 25,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Erythrocytes",
+              "lb_unit": "10^12/L",
+              "lb_lo": 4.2000000000000002,
+              "lb_hi": 5.9000000000000004,
+              "lb_side": "L",
+              "lb_dec": 2,
+              "lb_min": 1.5,
+              "lb_max": 8,
+              "lb_from": 23,
+              "lb_ratio_lo": 0.31,
+              "lb_ratio_hi": 0.34999999999999998,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 26,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Mean Corpuscular Volume",
+              "lb_unit": "fL",
+              "lb_lo": 80,
+              "lb_hi": 100,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 50,
+              "lb_max": 130,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 27,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Leukocytes",
+              "lb_unit": "10^9/L",
+              "lb_lo": 4,
+              "lb_hi": 11,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 0.5,
+              "lb_max": 100,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 28,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Neutrophils",
+              "lb_unit": "10^9/L",
+              "lb_lo": 1.8,
+              "lb_hi": 7.7000000000000002,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 0.10000000000000001,
+              "lb_max": 50,
+              "lb_from": 27,
+              "lb_ratio_lo": 0.45000000000000001,
+              "lb_ratio_hi": 0.59999999999999998,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 29,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Lymphocytes",
+              "lb_unit": "10^9/L",
+              "lb_lo": 1,
+              "lb_hi": 4.7999999999999998,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 0.10000000000000001,
+              "lb_max": 50,
+              "lb_from": 27,
+              "lb_ratio_lo": 0.17999999999999999,
+              "lb_ratio_hi": 0.28000000000000003,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 30,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Platelets",
+              "lb_unit": "10^9/L",
+              "lb_lo": 150,
+              "lb_hi": 400,
+              "lb_side": "L",
+              "lb_dec": 0,
+              "lb_min": 5,
+              "lb_max": 1500,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 31,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Monocytes",
+              "lb_unit": "10^9/L",
+              "lb_lo": 0.20000000000000001,
+              "lb_hi": 0.80000000000000004,
+              "lb_side": "H",
+              "lb_dec": 2,
+              "lb_min": 0,
+              "lb_max": 10,
+              "lb_from": 27,
+              "lb_ratio_lo": 0.050000000000000003,
+              "lb_ratio_hi": 0.070000000000000007,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 32,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Eosinophils",
+              "lb_unit": "10^9/L",
+              "lb_lo": 0,
+              "lb_hi": 0.5,
+              "lb_side": "H",
+              "lb_dec": 2,
+              "lb_min": 0,
+              "lb_max": 10,
+              "lb_from": 27,
+              "lb_ratio_lo": 0.01,
+              "lb_ratio_hi": 0.029999999999999999,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 33,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Basophils",
+              "lb_unit": "10^9/L",
+              "lb_lo": 0,
+              "lb_hi": 0.10000000000000001,
+              "lb_side": "H",
+              "lb_dec": 2,
+              "lb_min": 0,
+              "lb_max": 5,
+              "lb_from": 27,
+              "lb_ratio_lo": 0.002,
+              "lb_ratio_hi": 0.0080000000000000002,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 34,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Mean Corpuscular Hemoglobin",
+              "lb_unit": "pg",
+              "lb_lo": 27,
+              "lb_hi": 33,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 15,
+              "lb_max": 45,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 35,
+              "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+              "lab_name": "Mean Corpuscular Hemoglobin Concentration",
+              "lb_unit": "g/dL",
+              "lb_lo": 32,
+              "lb_hi": 36,
+              "lb_side": "L",
+              "lb_dec": 1,
+              "lb_min": 25,
+              "lb_max": 40,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 36,
+              "lab_panel": "HEMOGLOBIN A1C",
+              "lab_name": "Hemoglobin A1C",
+              "lb_unit": "%",
+              "lb_lo": 4,
+              "lb_hi": 5.5999999999999996,
+              "lb_side": "H",
+              "lb_dec": 1,
+              "lb_min": 3,
+              "lb_max": 18,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 39,
+              "lab_panel": "COAGULATION",
+              "lab_name": "Prothrombin Time",
+              "lb_unit": "s",
+              "lb_lo": 11,
+              "lb_hi": 13.5,
+              "lb_side": "H",
+              "lb_dec": 1,
+              "lb_min": 8,
+              "lb_max": 120,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            },
+            {
+              "lb_test_n": 40,
+              "lab_panel": "COAGULATION",
+              "lab_name": "International Normalized Ratio",
+              "lb_unit": null,
+              "lb_lo": 0.80000000000000004,
+              "lb_hi": 1.1000000000000001,
+              "lb_side": "H",
+              "lb_dec": 2,
+              "lb_min": 0.5,
+              "lb_max": 15,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 41,
+              "lab_panel": "COAGULATION",
+              "lab_name": "Activated Partial Thromboplastin Time",
+              "lb_unit": "s",
+              "lb_lo": 25,
+              "lb_hi": 35,
+              "lb_side": "H",
+              "lb_dec": 0,
+              "lb_min": 15,
+              "lb_max": 200,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": true
+            },
+            {
+              "lb_test_n": 1001,
+              "lab_panel": "CHEMISTRY PANEL TESTS",
+              "lab_name": "Sodium Concentration in Urine",
+              "lb_unit": null,
+              "lb_lo": null,
+              "lb_hi": null,
+              "lb_side": null,
+              "lb_dec": null,
+              "lb_min": null,
+              "lb_max": null,
+              "lb_from": null,
+              "lb_ratio_lo": null,
+              "lb_ratio_hi": null,
+              "lb_graded": false
+            }
+          ],
+          "pk_samples": [],
+          "visit_forms": [
+            {
+              "form_visit": "Screening",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "DM"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "IE"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Screening",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Baseline",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Baseline",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Baseline, after dose",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Baseline, after dose",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Week 2",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Week 2",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Week 2",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Week 6",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Week 6",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Week 6",
+              "form": "LB"
+            },
+            {
+              "form_visit": "Week 6",
+              "form": "DS"
+            },
+            {
+              "form_visit": "Week 10",
+              "form": "VISIT"
+            },
+            {
+              "form_visit": "Week 10",
+              "form": "VS"
+            },
+            {
+              "form_visit": "Week 10",
+              "form": "DS"
+            }
+          ],
+          "visit_labs": [
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Alanine Aminotransferase"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Uric Acid"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Hemoglobin"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Hematocrit"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Erythrocytes"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Mean Corpuscular Volume"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Leukocytes"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Neutrophils"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Lymphocytes"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Platelets"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Monocytes"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Eosinophils"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Basophils"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Mean Corpuscular Hemoglobin"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Mean Corpuscular Hemoglobin Concentration"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Hemoglobin A1C"
+            },
+            {
+              "lab_visit": "Screening",
+              "lab_name": "Sodium Concentration in Urine"
+            },
+            {
+              "lab_visit": "Baseline, after dose",
+              "lab_name": "Lymphocytes"
+            },
+            {
+              "lab_visit": "Baseline, after dose",
+              "lab_name": "Mean Corpuscular Hemoglobin Concentration"
+            },
+            {
+              "lab_visit": "Week 2",
+              "lab_name": "Alanine Aminotransferase"
+            },
+            {
+              "lab_visit": "Week 2",
+              "lab_name": "Uric Acid"
+            },
+            {
+              "lab_visit": "Week 2",
+              "lab_name": "Sodium Concentration in Urine"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Alanine Aminotransferase"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Aspartate Aminotransferase"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Alkaline Phosphatase"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Gamma Glutamyl Transferase"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Total Bilirubin"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Albumin"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Total Protein"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Creatinine"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Blood Urea Nitrogen"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Glucose"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Sodium"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Potassium"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Chloride"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Bicarbonate"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Calcium"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Magnesium"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Phosphate"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Uric Acid"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Lactate Dehydrogenase"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Creatine Kinase"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Cholesterol"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Triglycerides"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Prothrombin Time"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "International Normalized Ratio"
+            },
+            {
+              "lab_visit": "Week 6",
+              "lab_name": "Activated Partial Thromboplastin Time"
+            }
+          ],
+          "visit_plan": [
+            {
+              "visit_n": 1,
+              "visit_name": "Screening",
+              "visit_gaps": null,
+              "visit_day": -21,
+              "visit_before": 0,
+              "visit_after": 14,
+              "ends_treatment": false,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 2,
+              "visit_name": "Baseline",
+              "visit_gaps": null,
+              "visit_day": 1,
+              "visit_before": 0,
+              "visit_after": 0,
+              "ends_treatment": false,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 3,
+              "visit_name": "Baseline, after dose",
+              "visit_gaps": null,
+              "visit_day": 1,
+              "visit_before": 0,
+              "visit_after": 0,
+              "ends_treatment": false,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 4,
+              "visit_name": "Week 2",
+              "visit_gaps": null,
+              "visit_day": 15,
+              "visit_before": 1,
+              "visit_after": 2,
+              "ends_treatment": false,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 5,
+              "visit_name": "Week 6",
+              "visit_gaps": null,
+              "visit_day": 43,
+              "visit_before": 3,
+              "visit_after": 3,
+              "ends_treatment": true,
+              "if_left_early": null
+            },
+            {
+              "visit_n": 6,
+              "visit_name": "Week 10",
+              "visit_gaps": null,
+              "visit_day": 71,
+              "visit_before": 7,
+              "visit_after": 7,
+              "ends_treatment": false,
+              "if_left_early": null
+            }
+          ]
+        },
+        "notes": ["The protocol gives no randomization ratio, so every arm has the same weight.", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: product.", "The protocol plans 90 participants. A run screens enough to enroll them, unless it is given n_participants.", "Activities that are not simulated (2): Informed consent; 12-lead ECG.", "Lab tests left out, since their result is not a number (2): Glucose Presence in Urine; HIV.", "Lab tests recorded without a result, since the lab catalog has no range for them (1): Sodium Concentration in Urine.", "Lab activities left out, since the protocol does not say which tests they hold (1): Stored serum sample."]
+      }
+    }
+  },
+  {
+    "file": "study_demo-301.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "demo-301",
+      "origin": "simulated",
+      "seed": 301,
+      "study": {
+        "title": "DEMO-301 — Safety Review",
+        "acronym": "DEMO-301",
+        "phase": "Phase 2",
+        "description": "A simulated phase 2 study of 1,000 screened participants at 150 sites."
+      },
+      "protocol": {
+        "study_id": "demo-301",
+        "visit_gap_days": 28
+      },
+      "conduct": {
+        "n_participants": 1000,
+        "n_sites": 150,
+        "start_dt": "2024-01-01",
+        "months": 12,
+        "enroll_months": 6,
+        "screen_fail_rate": 0.23499999999999999
+      },
+      "findings": {
+        "ie_violation_rate": 0.050000000000000003
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30",
+          "2024-12-31"
+        ],
+        "packages": {
+          "sim.data": "0db809af251fed9df54650badfb7067b71928425"
+        },
+        "treatment_codes": "held"
+      }
+    },
+    "settings": {
+      "id": "demo-301",
+      "seed": 301,
+      "params": {
+        "study_id": "demo-301",
+        "visit_gap_days": 28,
+        "n_participants": 1000,
+        "n_sites": 150,
+        "start_dt": "2024-01-01",
+        "months": 12,
+        "enroll_months": 6,
+        "screen_fail_rate": 0.23499999999999999,
+        "ie_violation_rate": 0.050000000000000003
+      },
+      "reference": {},
+      "protocol": null
+    }
+  },
+  {
+    "file": "study_format-unknown.yaml",
+    "document": {
+      "format": "study.portfolio/study/2",
+      "id": "format-unknown",
+      "origin": "simulated",
+      "seed": 1,
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "This is not a study file of the format study.portfolio/study/1."
+  },
+  {
+    "file": "study_id-bad-form.yaml",
+    "document": {
+      "id": "Demo_301",
+      "format": "study.portfolio/study/1",
+      "origin": "simulated",
+      "seed": 1,
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "The study file needs an id of lower-case letters, digits and hyphens that starts with a letter or a digit."
+  },
+  {
+    "file": "study_no-origin.yaml",
+    "document": {
+      "id": "no-origin",
+      "seed": 1,
+      "format": "study.portfolio/study/1",
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30",
+          "2024-12-31"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "The study file must say its origin: simulated or public."
+  },
+  {
+    "file": "study_origin-unknown.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "origin-unknown",
+      "origin": "imagined",
+      "seed": 1,
+      "study": {
+        "title": "Broken on purpose"
+      }
+    },
+    "error": "The study file must say its origin: simulated or public."
+  },
+  {
+    "file": "study_protocol-study-id-differs.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "protocol-study-id-differs",
+      "origin": "simulated",
+      "seed": 1,
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "protocol": {
+        "study_id": "DEMO-301"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "The study file's id is protocol-study-id-differs, but its protocol.study_id is DEMO-301. They must be the same."
+  },
+  {
+    "file": "study_public-pilot.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "public-pilot",
+      "origin": "public",
+      "study": {
+        "title": "A public pilot study",
+        "phase": "Phase 2"
+      },
+      "protocol": {
+        "study_id": "public-pilot"
+      },
+      "source": {
+        "repository": "pharmaverse/pharmaversesdtm",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "license": "Apache-2.0",
+        "starts_at": "2_1_sdtm"
+      },
+      "build": {
+        "snapshots": [
+          "2014-12-31"
+        ],
+        "treatment_codes": "released"
+      }
+    },
+    "error": "sim.data makes simulated data, and this study uses public data."
+  },
+  {
+    "file": "study_seed-too-large.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "seed-too-large",
+      "origin": "simulated",
+      "seed": 9007199254740992,
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "The study file's seed must be a whole number or a text. Put a number above 9007199254740991 in quotes."
+  },
+  {
+    "file": "study_simulated-no-seed.yaml",
+    "document": {
+      "id": "simulated-no-seed",
+      "origin": "simulated",
+      "format": "study.portfolio/study/1",
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30",
+          "2024-12-31"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "A simulated study needs a seed: a whole number or a text."
+  },
+  {
+    "file": "study_simulated-small.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "simulated-small",
+      "origin": "simulated",
+      "seed": 101,
+      "study": {
+        "title": "A small phase 1 study",
+        "phase": "Phase 1"
+      },
+      "conduct": {
+        "n_participants": 40,
+        "n_sites": 3,
+        "months": 6
+      },
+      "build": {
+        "snapshots": [
+          "2024-03-31"
+        ],
+        "treatment_codes": "released"
+      }
+    },
+    "settings": {
+      "id": "simulated-small",
+      "seed": 101,
+      "params": {
+        "n_participants": 40,
+        "n_sites": 3,
+        "months": 6,
+        "study_id": "simulated-small"
+      },
+      "reference": {},
+      "protocol": null
+    }
+  },
+  {
+    "file": "study_simulated-string-seed.yaml",
+    "document": {
+      "format": "study.portfolio/study/1",
+      "id": "simulated-string-seed",
+      "origin": "simulated",
+      "seed": "9007199254740993",
+      "study": {
+        "title": "A study with a text seed"
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30",
+          "2024-09-30",
+          "2024-12-31"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "settings": {
+      "id": "simulated-string-seed",
+      "seed": "9007199254740993",
+      "params": {
+        "study_id": "simulated-string-seed"
+      },
+      "reference": {},
+      "protocol": null
+    }
+  },
+  {
+    "file": "study_unknown-part.yaml",
+    "document": {
+      "id": "unknown-part",
+      "format": "study.portfolio/study/1",
+      "origin": "simulated",
+      "seed": 1,
+      "study": {
+        "title": "Broken on purpose"
+      },
+      "conduc": {
+        "n_sites": 3
+      },
+      "build": {
+        "snapshots": [
+          "2024-06-30"
+        ],
+        "treatment_codes": "held"
+      }
+    },
+    "error": "A study file has no part called conduc. Its parts are: format, id, origin, seed, study, protocol, conduct, findings, build, source."
+  }
+]

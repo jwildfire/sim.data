@@ -1,0 +1,7 @@
+# Fails: origin is neither simulated nor public.
+format: study.portfolio/study/1
+id: origin-unknown
+origin: imagined
+seed: 1
+study:
+  title: Broken on purpose

@@ -9,7 +9,8 @@
 #' @param params Named list of study parameters; see [ds_params()] for the
 #'   names, defaults and limits. Parameters not given take their defaults; a
 #'   value outside its limits is an error.
-#' @param seed The seed: one number or one string. Every random draw is a
+#' @param seed The seed: one number or one string. Left out, it is the one in
+#'   `config`, or 1 without a study file. Every random draw is a
 #'   pure function of the seed, an event id and a draw name, so the same seed
 #'   gives the same rows. A string is at most 10,000 characters long.
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
@@ -28,6 +29,10 @@
 #'   Without `n_participants` the study screens enough participants to enroll
 #'   the number the protocol plans, `n_planned / (1 - screen_fail_rate)`, or 100
 #'   when it plans none.
+#' @param config Optional study file: a path to a study.yaml, or what
+#'   [ds_config()] returns. It holds a whole study: its id, seed, protocol and
+#'   settings. Anything given in `seed`, `params`, `reference` or `protocol`
+#'   wins over it.
 #'
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
@@ -43,8 +48,12 @@
 #' head(ds_table(r, "raw_subj"))
 #' ds_close(r)
 ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = NULL,
-                   max_depth = 12, verbose = FALSE, reference = list(), protocol = NULL) {
-  study <- study_settings(params, reference, protocol, workflows)
+                   max_depth = 12, verbose = FALSE, reference = list(), protocol = NULL, config = NULL) {
+  if (!is.null(config)) {
+    config <- ds_config(config, workflows)
+    if (missing(seed)) seed <- config$seed
+  }
+  study <- study_settings(params, reference, protocol, workflows, config)
   run <- new_run(study$values, seed, study$workflows, con, max_depth, verbose)
   run$notes <- study$notes
   root <- run$root
@@ -136,13 +145,20 @@ ds_run_workflow <- function(id, events, params = list(), seed = 1, workflows = d
 
 not_workflows <- "`workflows` must come from ds_workflows()."
 
-# The settings of a study from what it is given: the defaults, the protocol
-# over them, and `params` and `reference` over both. Gives `values`, every
-# parameter, checked; `workflows`, with the rows of its reference tables; and
-# `notes`, for a study with a protocol.
-study_settings <- function(params, reference, protocol, workflows) {
+# The settings of a study from what it is given, the last to speak winning:
+# the defaults, the protocol, the study file (`config`), then `params` and
+# `reference`. A protocol given beside a study file takes the place of the one
+# the file names. Gives `values`, every parameter, checked; `workflows`, with
+# the rows of its reference tables; and `notes`, for a study with a protocol.
+# `sized` is FALSE to leave the number of participants as it is.
+study_settings <- function(params, reference, protocol, workflows, config = NULL, sized = TRUE) {
   if (!inherits(workflows, "sim_data_workflows")) stop(not_workflows, call. = FALSE)
   notes <- NULL
+  protocol <- protocol %||% config$protocol
+  if (!is.null(config)) {
+    params <- over_params(config$params, params, workflows)
+    reference <- over(config$reference, reference %||% list(), "`reference` must be a named list.")
+  }
   if (!is.null(protocol)) {
     if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
     params <- over_params(protocol$params, params, workflows)
@@ -154,7 +170,7 @@ study_settings <- function(params, reference, protocol, workflows) {
   declared <- meta$Params %||% list()
   values <- resolve_params(params, declared, meta$ParamSums %||% list())
   if (!is.null(protocol)) {
-    if (!"n_participants" %in% names(params)) {
+    if (sized && !"n_participants" %in% names(params)) {
       size <- planned_size(values, declared$n_participants$max)
       values$n_participants <- size$n
       notes <- c(notes, size$note)

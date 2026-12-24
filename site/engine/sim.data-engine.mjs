@@ -18,6 +18,7 @@
 //
 // No dependencies. All data is simulated.
 
+import { configParts, GROUPS, STUDY_FORMAT } from "./config.mjs";
 import { brief, byCodePoint, isReadProtocol, readProtocol, storable } from "./protocol.mjs";
 
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
@@ -408,11 +409,60 @@ function progress(run, workflow, depth) {
   });
 }
 
-// R: study_settings(). The settings of a study from what it is given: the
-// defaults, the protocol over them, and params and reference over both.
-function studySettings(shipped, { params = {}, reference = {}, protocol = null }) {
+// R: ds_config(). A study file, study.yaml, as a parsed document, read into
+// { id, seed, params, reference, protocol } and checked. runStudy() does it by
+// itself for its option `config`.
+const readHere = new WeakSet();
+export function readConfig(document, engine) {
+  if (typeof document === "object" && document !== null && readHere.has(document)) return document;
+  const config = configParts(document, engine);
+  // Every value is checked now, so that a file is refused when it is read.
+  studySettings(engine, { config }, false);
+  readHere.add(config);
+  return config;
+}
+
+// R: ds_write_config(). The study of a run as a study file: a plain object, to
+// be written as JSON or YAML, with every setting and every table in full.
+// Running it gives the same study. It lacks the parts `study` and `build`,
+// which other tools ask for. `months` is left out when study_end works it out.
+export function configOf(run) {
+  const { engine, params } = run;
+  const id = params.study_id;
+  if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(id)) {
+    const like = String(id ?? "").replace(/[A-Z]/g, (c) => c.toLowerCase()).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    throw new Error("A study file's id has only lower-case letters, digits and hyphens, and this study's is " + brief(id ?? "missing") +
+      ". Run it with another study_id" + (like ? ", such as " + brief(like) : "") + ".");
+  }
+  const seed = /^(0|-?[1-9]\d{0,15})$/.test(run.seed) && Number.isSafeInteger(Number(run.seed)) ? Number(run.seed) : run.seed;
+  const document = { format: STUDY_FORMAT, id, origin: "simulated", seed };
+  for (const part of GROUPS) {
+    document[part] = {};
+    for (const [nm, d] of Object.entries(engine.params)) {
+      if (nm !== "study_id" && d.group === part && !workedOut(d, (other) => params[other])) document[part][nm] = params[nm];
+    }
+    for (const ref of engine.reference.filter((r) => r.replace && r.group === part)) {
+      const rows = referenceTable(engine, ref.id);
+      const empty = ref.columns.filter((c) => c.optional && rows.every((r) => r[c.name] === null)).map((c) => c.name);
+      for (const r of rows) for (const name of empty) delete r[name];
+      document[part][ref.id] = rows;
+    }
+  }
+  return document;
+}
+
+// R: study_settings(). The settings of a study from what it is given, the
+// last to speak winning: the defaults, the protocol, the study file (config),
+// then params and reference. A protocol given beside a study file takes the
+// place of the file's own.
+function studySettings(shipped, { params = {}, reference = {}, protocol = null, config = null }, sized = true) {
   const declared = shipped.params || {};
   let notes = [];
+  if (config !== null) {
+    protocol ??= config.protocol;
+    params = overParams(config.params, namedList(params, "params"), declared);
+    reference = { ...config.reference, ...namedList(reference ?? {}, "reference") };
+  }
   if (protocol !== null) {
     const p = isReadProtocol(protocol) ? protocol : readProtocol(protocol, shipped);
     params = overParams(p.params, namedList(params, "params"), declared);
@@ -422,7 +472,7 @@ function studySettings(shipped, { params = {}, reference = {}, protocol = null }
   const engine = setReference(shipped, reference);
   const values = resolveParams(params, declared, engine.param_sums || []);
   if (protocol !== null) {
-    if (!Object.hasOwn(params, "n_participants")) {
+    if (sized && !Object.hasOwn(params, "n_participants")) {
       const size = plannedSize(values, declared.n_participants.max);
       values.n_participants.value = size.n;
       notes.push(size.note);
@@ -463,10 +513,13 @@ function plannedSize(values, most) {
 // options: params, seed, reference (rows for reference tables, as for
 // setReference), protocol (a parsed protocol file, or the very object that
 // readProtocol() returned, not a copy of it; params and reference win over
-// it), maxDepth, onProgress.
+// it), config (a parsed study file, study.yaml, or what readConfig() returned:
+// a whole study, its seed included; the other options win over it), maxDepth,
+// onProgress.
 export async function runStudy(db, engine, options = {}) {
-  const study = studySettings(engine, { ...options, protocol: options.protocol ?? null });
-  const run = await newRun(db, study.engine, study.values, options);
+  const config = options.config === undefined || options.config === null ? null : readConfig(options.config, engine);
+  const study = studySettings(engine, { ...options, protocol: options.protocol ?? null, config });
+  const run = await newRun(db, study.engine, study.values, { ...options, seed: options.seed === undefined ? config?.seed : options.seed });
   run.notes = study.notes;
   const root = run.root;
   const dt = "start_dt" in run.params ? "CAST(start_dt AS DATE)" : "CAST(NULL AS DATE)";

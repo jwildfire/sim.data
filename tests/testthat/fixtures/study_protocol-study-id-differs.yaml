@@ -1,0 +1,12 @@
+# Fails: protocol.study_id differs from the id (sim.data reads both).
+format: study.portfolio/study/1
+id: protocol-study-id-differs
+origin: simulated
+seed: 1
+study:
+  title: Broken on purpose
+protocol:
+  study_id: DEMO-301
+build:
+  snapshots: [2024-06-30]
+  treatment_codes: held

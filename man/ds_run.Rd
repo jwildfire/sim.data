@@ -12,7 +12,8 @@ ds_run(
   max_depth = 12,
   verbose = FALSE,
   reference = list(),
-  protocol = NULL
+  protocol = NULL,
+  config = NULL
 )
 }
 \arguments{
@@ -20,7 +21,8 @@ ds_run(
 names, defaults and limits. Parameters not given take their defaults; a
 value outside its limits is an error.}
 
-\item{seed}{The seed: one number or one string. Every random draw is a
+\item{seed}{The seed: one number or one string. Left out, it is the one in
+\code{config}, or 1 without a study file. Every random draw is a
 pure function of the seed, an event id and a draw name, so the same seed
 gives the same rows. A string is at most 10,000 characters long.}
 
@@ -41,14 +43,24 @@ named, in place of the ones shipped. See \code{\link[=ds_reference]{ds_reference
 \item{protocol}{Optional protocol for the study to follow: a path to a file
 of the format \code{study.builder/protocol/1}, or what \code{\link[=ds_protocol]{ds_protocol()}} returns.
 It sets the visits, arms, labs and study record, and a study length that
-reaches the last visit; anything given in \code{params} or \code{reference} wins.}
+reaches the last visit; anything given in \code{params} or \code{reference} wins.
+Without \code{n_participants} the study screens enough participants to enroll
+the number the protocol plans, \code{n_planned / (1 - screen_fail_rate)}, or 100
+when it plans none.}
+
+\item{config}{Optional study file: a path to a study.yaml, or what
+\code{\link[=ds_config]{ds_config()}} returns. It holds a whole study: its id, seed, protocol and
+settings. Anything given in \code{seed}, \code{params}, \code{reference} or \code{protocol}
+wins over it.}
 }
 \value{
 A \code{sim_data_run} object: an environment holding the connection
 (\code{con}), the seed, the resolved parameters, the workflows, the step
 trace, the elapsed seconds and, with a protocol, \code{notes}: what the
-protocol asks for that is not simulated. The notes are about the protocol
-as it was read, before anything in \code{params} or \code{reference} replaced it.
+protocol asks for that is not simulated, how many are screened when you did
+not say, and the errors planted on purpose (the findings of \code{\link[=ds_params]{ds_params()}}),
+with their values. What the notes say of the protocol is about it as it was
+read, before anything in \code{params} or \code{reference} replaced it.
 }
 \description{
 Opens an in-memory DuckDB database, loads the random-draw macros with the
