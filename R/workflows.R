@@ -19,7 +19,9 @@
 #'   and is in no snapshot;
 #' * the names and SQL a table declares for snapshots with gsm's names (`gsm`,
 #'   `sql_gsm` and `only_gsm`, see [ds_snapshot()]) are names, each once in the
-#'   table, and SQL that is one expression over known tables;
+#'   table, and SQL that is one expression over known tables. One that is only a
+#'   name is a column of the table; a column that a longer one misspells is found
+#'   when the snapshot is taken;
 #' * a table marked `optional: true` is left out of the snapshots of a run that
 #'   has no row of it, at any date;
 #' * only a leaf appends to its own table, always with
@@ -441,7 +443,10 @@ check_gsm <- function(tb, known) {
     }
     if (length(bad)) problems <- c(problems, sprintf("%s: a sql_gsm uses %s", tb$leaf, paste(bad, collapse = ", ")))
   }
-  problems
+  # What is a name and nothing more has to be a column of the table.
+  from <- Filter(is_ident, lapply(snapshot_columns(tb, "gsm"), function(c) if (is.character(c$sql)) tolower(trimws(c$sql))))
+  own <- c(unlist(lapply(tb$columns, `[[`, "name")), "event_id", "entered_dt", "null", "true", "false")
+  c(problems, sprintf("%s: gsm's names take the column %s, which the table does not have", tb$leaf, setdiff(unlist(from), own)))
 }
 
 step_params <- list(

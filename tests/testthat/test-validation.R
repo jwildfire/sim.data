@@ -282,6 +282,13 @@ test_that("what a table declares for gsm's names is checked", {
   only <- function(col) with("steps:\n", paste0("  only_gsm:\n    - ", col, "\nsteps:\n"))
   expect_invalid(only("{name: note, type: VARCHAR}"), "rec: two columns of a snapshot with gsm's names have one name")
   expect_invalid(only("{name: more, type: TEXT}"), "rec: column more has type 'TEXT'")
+  gone <- function(x) paste0("rec: gsm's names take the column ", x, ", which the table does not have")
+  expect_invalid(note("sql_gsm: ' Nota '"), gone("nota"))
+  expect_invalid(only("{name: more, type: INTEGER}"), gone("more"))
+  expect_invalid(only("{name: current_date, type: DATE}"), gone("current_date"))
+  for (sql in c("REP", " rep ", "event_id", "'NULL'")) {
+    expect_s3_class(ds_workflows(write_workflows(only(paste0("{name: more, type: VARCHAR, sql_gsm: ", sql, "}")))), "sim_data_workflows")
+  }
   # A column without sql_gsm may have the name of the clock, and stays a column.
   f <- with("{name: note, type: VARCHAR}", "{name: note, type: VARCHAR}\n    - {name: current_date, type: VARCHAR}")
   dated <- ds_run(workflows = ds_workflows(write_workflows(f)))
