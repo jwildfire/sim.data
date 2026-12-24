@@ -19,7 +19,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { configOf, formatDouble, readConfig, resolveParams, setReference, settingsOf } from "../site/engine/sim.data-engine.mjs";
+import { configOf, formatDouble, readConfig, referenceTable, resolveParams, setReference, settingsOf } from "../site/engine/sim.data-engine.mjs";
 import { readProtocol } from "../site/engine/protocol.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -144,6 +144,12 @@ if (!given.length) {
   for (const [weight, departs] of [[0.9090909090909092, null], [0.909090909090911, "protocol"]]) {
     const x = settingsOf(study({ protocol: { file: protocol({ arms: [{ name: "A", weight: 0.9090909090909091 }] }), arms: [{ arm_name: "A", arm_weight: weight }] } }), engine);
     listIs.push(x.find((r) => r.name === "arms").departs === departs);
+  }
+  // A protocol says nothing of PK samples, nor of arms when it names none.
+  const silent = settingsOf(study({ protocol: { file: protocol({}), arms: [{ arm_name: "A", arm_weight: 1 }], pk_samples: referenceTable(engine, "pk_samples") } }), engine);
+  for (const [name, departs] of [["arms", "default"], ["pk_samples", null]]) {
+    const x = silent.find((r) => r.name === name);
+    listIs.push(x.start === 0 && !("planned" in x) && x.departs === departs);
   }
   if (listIs.includes(false)) bad++;
   console.log((listIs.includes(false) ? "DIFFERENT " : "equal     ") + "the list of settings in JavaScript: " + listIs.join(", "));

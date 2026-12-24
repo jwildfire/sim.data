@@ -1160,7 +1160,7 @@
         "value": "last_visit",
         "start": "last_visit",
         "from": "protocol",
-        "planned": "last_visit",
+        "planned": null,
         "departs": null
       },
       {
@@ -1544,7 +1544,7 @@
         "value": "0",
         "start": "0",
         "from": "protocol",
-        "planned": "0",
+        "planned": null,
         "departs": null
       },
       {
@@ -2782,8 +2782,8 @@
         "value": "months",
         "start": "months",
         "from": "default",
-        "planned": "last_visit",
-        "departs": "protocol"
+        "planned": null,
+        "departs": null
       },
       {
         "name": "enroll_months",
@@ -3166,7 +3166,7 @@
         "value": "0",
         "start": "0",
         "from": "protocol",
-        "planned": "0",
+        "planned": null,
         "departs": null
       },
       {
@@ -4330,7 +4330,7 @@
         "value": "last_visit",
         "start": "last_visit",
         "from": "protocol",
-        "planned": "last_visit",
+        "planned": null,
         "departs": null
       },
       {
@@ -4714,7 +4714,7 @@
         "value": "0",
         "start": "0",
         "from": "protocol",
-        "planned": "0",
+        "planned": null,
         "departs": null
       },
       {

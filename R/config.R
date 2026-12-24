@@ -305,12 +305,14 @@ follow_links <- function(file, folder) {
 #'   protocol says, else the default, or what is worked out then;
 #' * `from`: where `value` comes from: `study file`, `protocol`, `default`, or
 #'   `worked out`, from the other settings;
-#' * `planned`: what the protocol says, when it says it. The name of a protocol is
-#'   not the study's id, so `study_id` has none. A table that the protocol sets is
-#'   compared row by row, also one it leaves without rows;
+#' * `planned`: what the protocol says, when it says it. No protocol file says what
+#'   ends the study or which PK samples are taken, and its name is not the study's
+#'   id, so `study_end`, `pk_samples` and `study_id` have none. Nor has `arms` when
+#'   the protocol names no arms;
 #' * `departs`: `protocol` when the value is not the planned one; `default` when
-#'   nothing is planned and the file sets a value that is not the default. A
-#'   value written in the file that is the same anyway does not depart.
+#'   nothing is planned and the file sets a value that is not the default. Tables
+#'   are compared row by row. A value written in the file that is the same anyway
+#'   does not depart, nor does one that is worked out.
 #' @seealso [ds_config()], which reads and checks the file.
 #' @export
 #' @examples
@@ -347,7 +349,7 @@ ds_settings <- function(config, workflows = ds_workflows()) {
     value <- if (!is_worked_out(d, study$values)) study$values[[nm]]
     # A study file cannot do without its id.
     start <- if (set && nm != "study_id") without(nm) else value
-    planned <- if (nm != "study_id" && !identical(protocol$params[[nm]], "")) protocol$params[[nm]]
+    planned <- if (!nm %in% c("study_id", "study_end") && !identical(protocol$params[[nm]], "")) protocol$params[[nm]]
     sized <- nm == "n_participants" && !is.null(protocol) && study$values$n_planned > 0
     from <- if (set) "study file" else if (nm %in% names(given)) "protocol" else
       if (same(value, d$default) && !sized) "default" else "worked out"
@@ -361,12 +363,15 @@ ds_settings <- function(config, workflows = ds_workflows()) {
     rows <- function(set) reference_df(set$reference[[id]])
     value <- rows(study$workflows)
     start <- rows(by_protocol)
-    planned <- id %in% names(protocol$reference)
+    by_plan <- id %in% names(protocol$reference)
+    # A protocol without arms says nothing of them, and none has PK samples.
+    planned <- by_plan && (nrow(start) > 0L || !id %in% c("arms", "pk_samples"))
+    changed <- !same_rows(value, start) && (planned || !same_rows(value, rows(workflows)))
     list(
       value = text(nrow(value)), start = text(nrow(start)),
-      from = if (id %in% names(config$reference)) "study file" else if (planned) "protocol" else "default",
+      from = if (id %in% names(config$reference)) "study file" else if (by_plan) "protocol" else "default",
       planned = if (planned) text(nrow(start)) else NA_character_,
-      departs = if (same_rows(value, start)) NA_character_ else if (planned) "protocol" else "default"
+      departs = if (!changed) NA_character_ else if (planned) "protocol" else "default"
     )
   })
   about <- ds_params(workflows)

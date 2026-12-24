@@ -451,7 +451,8 @@ export function readConfig(document, engine) {
 //     the number of rows for a table;
 //   start: the same with this one setting taken out of the file;
 //   from: "study file", "protocol", "default" or "worked out";
-//   planned: what the protocol says; absent when it does not say it;
+//   planned: what the protocol says; absent when it does not say it, as always
+//     for study_id, study_end and pk_samples;
 //   departs: "protocol" when value is not the planned one, "default" when
 //     nothing is planned and the file sets another value than the default,
 //     else null.
@@ -488,8 +489,9 @@ export function settingsOf(document, engine) {
     const value = isWorkedOut(name, study.values) ? null : study.values[name].value;
     // A study file cannot do without its id.
     const start = set && name !== "study_id" ? without(name) : value;
-    // The name of a protocol is not the study's id, and an empty text says nothing.
-    const planned = name === "study_id" ? undefined : protocol?.params[name] || undefined;
+    // The name of a protocol is not the study's id, it does not say what ends the
+    // study, and an empty text says nothing.
+    const planned = name === "study_id" || name === "study_end" ? undefined : protocol?.params[name] || undefined;
     const sized = name === "n_participants" && protocol !== null && study.values.n_planned.value > 0;
     const from = set ? "study file" : Object.hasOwn(given, name) ? "protocol" : same(value, d.default) && !sized ? "default" : "worked out";
     const changed = value !== null && !same(value, planned ?? d.default) && (planned !== undefined || !same(value, start));
@@ -502,12 +504,15 @@ export function settingsOf(document, engine) {
   const tables = engine.reference.filter((r) => r.replace).map((r) => {
     const value = referenceTable(study.engine, r.id);
     const start = referenceTable(byProtocol, r.id);
-    const planned = protocol !== null && Object.hasOwn(protocol.reference, r.id);
+    const byPlan = protocol !== null && Object.hasOwn(protocol.reference, r.id);
+    // A protocol without arms says nothing of them, and none has PK samples.
+    const planned = byPlan && (start.length > 0 || (r.id !== "arms" && r.id !== "pk_samples"));
+    const changed = !sameRows(value, start) && (planned || !sameRows(value, referenceTable(engine, r.id)));
     return {
       name: r.id, group: r.group, kind: "table", label: r.label ?? null, unit: null, value: value.length, start: start.length,
-      from: Object.hasOwn(config.reference, r.id) ? "study file" : planned ? "protocol" : "default",
+      from: Object.hasOwn(config.reference, r.id) ? "study file" : byPlan ? "protocol" : "default",
       ...(planned && { planned: start.length }),
-      departs: sameRows(value, start) ? null : planned ? "protocol" : "default",
+      departs: !changed ? null : planned ? "protocol" : "default",
     };
   });
   return [...settings, ...tables];

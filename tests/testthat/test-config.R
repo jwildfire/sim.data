@@ -79,7 +79,8 @@ test_that("the list says where a value comes from, what it was, and what it depa
   row("study_title", "A made-up protocol for tests", "A made-up protocol for tests", "protocol", "A made-up protocol for tests")
   # Months in the file end the study by them, and not at the last visit.
   row("months", "3", NA, "study file", NA, "default")
-  row("study_end", "months", "months", "default", "last_visit", "protocol")
+  # That is no change of its own: no protocol says what ends the study.
+  row("study_end", "months", "months", "default")
   row("enroll_months", "3", "3", "worked out")
   row("n_sites", "10", "10", "default")
 
@@ -97,6 +98,8 @@ test_that("the list says where a value comes from, what it was, and what it depa
   x <- ds_settings(file(arms = arms), shared)
   row("arms", 3, 3, "study file", 3, "protocol")
   row("months", NA, NA, "worked out")
+  row("study_end", "last_visit", "last_visit", "protocol")
+  row("pk_samples", 0, 0, "protocol")
   row("n_participants", "120", "120", "worked out")
   # Also when what is worked out is the default.
   p$participants <- 75
@@ -108,6 +111,15 @@ test_that("the list says where a value comes from, what it was, and what it depa
   row("n_planned", "30", "0", "study file", NA, "default")
   x <- ds_settings(file(), shared)
   row("n_participants", "100", "100", "default")
+  # A protocol says nothing of PK samples, nor of arms when it names none.
+  pk <- ds_reference("pk_samples", shared)
+  x <- ds_settings(file(pk_samples = pk), shared)
+  row("pk_samples", nrow(pk), 0, "study file")
+  x <- ds_settings(file(pk_samples = pk[1:2, ]), shared)
+  row("pk_samples", 2, 0, "study file", NA, "default")
+  p$arms <- NULL
+  x <- ds_settings(file(arms = arms), shared)
+  row("arms", 3, 0, "study file", NA, "default")
   # Too many would have to be screened without the number in the file.
   p$participants <- 900000
   x <- ds_settings(c(file(), list(conduct = list(n_participants = 50))), shared)

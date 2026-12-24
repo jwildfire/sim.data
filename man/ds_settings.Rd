@@ -23,12 +23,14 @@ work out;
 protocol says, else the default, or what is worked out then;
 \item \code{from}: where \code{value} comes from: \verb{study file}, \code{protocol}, \code{default}, or
 \verb{worked out}, from the other settings;
-\item \code{planned}: what the protocol says, when it says it. The name of a protocol is
-not the study's id, so \code{study_id} has none. A table that the protocol sets is
-compared row by row, also one it leaves without rows;
+\item \code{planned}: what the protocol says, when it says it. No protocol file says what
+ends the study or which PK samples are taken, and its name is not the study's
+id, so \code{study_end}, \code{pk_samples} and \code{study_id} have none. Nor has \code{arms} when
+the protocol names no arms;
 \item \code{departs}: \code{protocol} when the value is not the planned one; \code{default} when
-nothing is planned and the file sets a value that is not the default. A
-value written in the file that is the same anyway does not depart.
+nothing is planned and the file sets a value that is not the default. Tables
+are compared row by row. A value written in the file that is the same anyway
+does not depart, nor does one that is worked out.
 }
 }
 \description{
