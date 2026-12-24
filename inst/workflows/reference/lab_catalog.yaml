@@ -20,8 +20,8 @@ table:
   columns:
     - {name: cat_n, type: INTEGER}
     - {name: cat_kind, type: VARCHAR}
-    - {name: battrnam, type: VARCHAR}
-    - {name: lbtstnam, type: VARCHAR}
+    - {name: lab_panel, type: VARCHAR}
+    - {name: lab_name, type: VARCHAR}
     - {name: lb_unit, type: VARCHAR}
     - {name: lb_lo, type: DOUBLE}
     - {name: lb_hi, type: DOUBLE}

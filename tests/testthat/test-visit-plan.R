@@ -3,12 +3,12 @@ plan <- function(...) {
   p <- data.frame(...)
   list(
     visit_plan = p,
-    visit_forms = merge(data.frame(form_visit = unique(p$visnam)), data.frame(form = c("VISIT", "VS", "LB"))),
+    visit_forms = merge(data.frame(form_visit = unique(p$visit_name)), data.frame(form = c("VISIT", "VS", "LB"))),
     pk_samples = ds_reference("pk_samples")[0, ]
   )
 }
 by_day <- plan(
-  visnam = c("Screen", "Run-in", "Day 1", "Same day", "Week 4", "Week 8", "Follow-up"),
+  visit_name = c("Screen", "Run-in", "Day 1", "Same day", "Week 4", "Week 8", "Follow-up"),
   visit_day = c(-20, -3, 1, 1, 29, 57, 85), visit_before = c(5, 0, 0, 0, 2, 3, 3),
   visit_after = c(8, 0, 0, 0, 6, 3, 3), ends_treatment = c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE)
 )
@@ -19,7 +19,7 @@ visits_of <- function(r) {
   v <- ds_table(r, "raw_visit")
   p <- ds_table(r, "visit_plan")
   i <- match(v$subjid, s$subjid)
-  k <- match(v$foldername, p$visnam)
+  k <- match(v$foldername, p$visit_name)
   data.frame(
     subjid = v$subjid, visit = v$foldername, dt = as.Date(v$visit_dt), enrolled = s$enrollyn[i] == "Y",
     at = as.integer(as.Date(v$visit_dt) - s$firstdosedate[i]), n = p$visit_n[k],
@@ -77,7 +77,7 @@ test_that("a study ends by its months or at the last visit", {
 })
 
 test_that("a plan with no visit before day 1 has no screening visit", {
-  p <- plan(visnam = c("Day 1", "Day 8"), visit_day = c(1, 8))
+  p <- plan(visit_name = c("Day 1", "Day 8"), visit_day = c(1, 8))
   r <- ds_run(list(n_participants = 30, n_sites = 3, study_end = "last_visit"), reference = p)
   on.exit(ds_close(r))
   v <- visits_of(r)
@@ -89,7 +89,7 @@ test_that("screening leaves room for every other visit before day 1", {
   # Screening could be up to 9 days before the first dose, but the call is 21
   # days before it, or up to 5 days later: screening is on day -16 at the latest.
   for (late in c(0, 5)) {
-    p <- plan(visnam = c("Screen", "Call", "Day 1"), visit_day = c(-42, -21, 1),
+    p <- plan(visit_name = c("Screen", "Call", "Day 1"), visit_day = c(-42, -21, 1),
               visit_before = 0, visit_after = c(33, late, 0))
     r <- ds_run(list(n_participants = 150, n_sites = 3), reference = p)
     v <- visits_of(r)
@@ -104,8 +104,8 @@ test_that("screening leaves room for every other visit before day 1", {
 
 test_that("a plan that ends on the day of first dose ends everyone then", {
   plans <- list(
-    plan(visnam = "Only", visit_day = 1),
-    plan(visnam = c("Screen", "Dose"), visit_day = c(-7, 1))
+    plan(visit_name = "Only", visit_day = 1),
+    plan(visit_name = c("Screen", "Dose"), visit_day = c(-7, 1))
   )
   for (p in plans) {
     for (end in c("months", "last_visit")) {
@@ -123,21 +123,21 @@ test_that("a plan that ends on the day of first dose ends everyone then", {
 
 test_that("a plan that cannot be followed stops the run with one sentence", {
   bad <- function(says, ..., params = list()) expect_error(ds_run(params, reference = plan(...)), says)
-  bad("^The visit B has no study day \\(visit_day\\)", visnam = c("A", "B"), visit_day = c(1, NA))
-  bad("^The visit B has no study day \\(visit_day\\)", visnam = c("A", "B"))
-  bad("^The visit A is on study day 0", visnam = c("A", "B"), visit_day = 0:1)
-  bad("visit_day must be a whole number\\.$", visnam = "A", visit_day = 1.5)
-  bad("^There is more than one visit called A\\.$", visnam = c("A", "A"), visit_day = 1:2)
+  bad("^The visit B has no study day \\(visit_day\\)", visit_name = c("A", "B"), visit_day = c(1, NA))
+  bad("^The visit B has no study day \\(visit_day\\)", visit_name = c("A", "B"))
+  bad("^The visit A is on study day 0", visit_name = c("A", "B"), visit_day = 0:1)
+  bad("visit_day must be a whole number\\.$", visit_name = "A", visit_day = 1.5)
+  bad("^There is more than one visit called A\\.$", visit_name = c("A", "A"), visit_day = 1:2)
   bad("^The visits must be in the order of their days, but B is planned before A\\.$",
-    visnam = c("A", "B"), visit_day = 2:1)
-  bad("on or after the day of first dose\\.$", visnam = "A", visit_day = -1)
-  bad("^Treatment must end at one visit", visnam = c("A", "B"), visit_day = 1:2, ends_treatment = TRUE)
-  bad("needs a window", visnam = "A", visit_day = 1, visit_after = -1)
+    visit_name = c("A", "B"), visit_day = 2:1)
+  bad("on or after the day of first dose\\.$", visit_name = "A", visit_day = -1)
+  bad("^Treatment must end at one visit", visit_name = c("A", "B"), visit_day = 1:2, ends_treatment = TRUE)
+  bad("needs a window", visit_name = "A", visit_day = 1, visit_after = -1)
   bad("^Enrollment is too short for the screening in the visit plan: .* 42 days, but enrollment lasts 60 days",
-    visnam = c("A", "B"), visit_day = c(-42, 1), params = list(enroll_months = 2))
+    visit_name = c("A", "B"), visit_day = c(-42, 1), params = list(enroll_months = 2))
   # The forms still name the shipped visits.
   expect_error(
-    ds_run(reference = list(visit_plan = data.frame(visnam = "A", visit_day = 1))),
+    ds_run(reference = list(visit_plan = data.frame(visit_name = "A", visit_day = 1))),
     "^visit_forms names the visit End of Treatment, which visit_plan does not have\\.$"
   )
 })

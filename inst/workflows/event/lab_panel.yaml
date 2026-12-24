@@ -18,6 +18,6 @@ steps:
       key: t.lb_test_n
       where: >-
         NOT EXISTS (SELECT 1 FROM visit_labs)
-        OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam AND l.lab_n = ev.lb_test_n)
+        OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name AND l.lab_name = ev.lab_name)
       with:
         event_dt: ev.event_dt

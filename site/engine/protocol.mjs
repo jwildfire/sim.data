@@ -14,7 +14,7 @@
 
 const FORMAT = "study.builder/protocol/1";
 const TABLE_KEYS = [
-  "battrnam", "lbtstnam", "lb_unit", "lb_lo", "lb_hi", "lb_side", "lb_dec", "lb_min", "lb_max",
+  "lab_panel", "lab_name", "lb_unit", "lb_lo", "lb_hi", "lb_side", "lb_dec", "lb_min", "lb_max",
   "lb_from", "lb_ratio_lo", "lb_ratio_hi", "lb_graded",
 ];
 
@@ -180,7 +180,7 @@ export function readProtocol(protocol, engine) {
     if (tests.length) forms.push("LB");
     if (i === ends || i === visits.length - 1) forms.push("DS");
     for (const form of forms) visitForms.push({ form_visit: v.name, form });
-    for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_n: n });
+    for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_name: labs.nameOf(n) });
   });
 
   const arms = items("arms").map(clean);
@@ -221,7 +221,7 @@ export function readProtocol(protocol, engine) {
   say("Lab activities left out, since the protocol does not say which tests they hold", catalog.noTests);
 
   const visitPlan = visits.map((v, i) => ({
-    visit_n: i + 1, visnam: v.name, visit_gaps: null, visit_day: v.day,
+    visit_n: i + 1, visit_name: v.name, visit_gaps: null, visit_day: v.day,
     visit_before: v.before, visit_after: v.after, ends_treatment: i === ends, if_left_early: null,
   }));
   visitPlan.forEach((v, i) => {
@@ -312,13 +312,13 @@ function labReader(engine) {
       .split(/[,;&/]| and /)
       .map((part) => lookUp(part, ["panel"]))
       .filter((i) => i >= 0)
-      .map((i) => catalog[i].battrnam);
+      .map((i) => catalog[i].lab_panel);
     if (!batteries.length) {
       noTests.add(activity.name);
       return [];
     }
     return catalog.flatMap((row, i) => {
-      if (row.cat_kind !== "test" || !batteries.includes(row.battrnam)) return [];
+      if (row.cat_kind !== "test" || !batteries.includes(row.lab_panel)) return [];
       used.add(i);
       return [row.cat_n];
     });
@@ -337,10 +337,11 @@ function labReader(engine) {
       labTests.push({
         lb_test_n: n,
         ...Object.fromEntries(TABLE_KEYS.map((k) => [k, null])),
-        battrnam: upper(battery), lbtstnam: test, lb_graded: false,
+        lab_panel: upper(battery), lab_name: test, lb_graded: false,
       });
     }
     return { labTests, yesNo, noRange: extra.keys(), noTests };
   };
-  return { testsOf, tables };
+  const nameOf = (n) => catalog.find((r) => r.cat_n === n)?.lab_name ?? [...extra.keys()][n - 1001];
+  return { testsOf, nameOf, tables };
 }

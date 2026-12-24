@@ -33,7 +33,7 @@ steps:
           ev.activity_dt AS visit_date,
           coalesce(fc.gsm_form, ev.form) AS form,
           ev.subjid || '-XXXX' AS subjectname,
-          ev.visnam,
+          ev.visit_name AS visnam,
           ev.form AS form_domain,
           ev.event_id,
           ev.event_dt AS entered_dt

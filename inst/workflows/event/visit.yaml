@@ -34,10 +34,10 @@ steps:
       as: lab_panel
       key: "'LB'"
       where: >-
-        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'LB')
+        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'LB')
         AND EXISTS (SELECT 1 FROM lab_tests)
         AND (NOT EXISTS (SELECT 1 FROM visit_labs)
-             OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam))
+             OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -48,7 +48,7 @@ steps:
     params:
       workflow: raw_vs
       where: >-
-        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'VS')
+        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'VS')
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -62,7 +62,7 @@ steps:
       from: pk_samples p
       key: p.pk_n
       where: >-
-        ev.pk_visit = ev.visnam
+        ev.pk_visit = ev.visit_name
         AND ev.event_dt + (ev.pk_day - 1) <= least(ev.end_dt, ev.study_end_dt)
       with:
         event_dt: ev.event_dt + (ev.pk_day - 1)
@@ -74,7 +74,7 @@ steps:
     params:
       workflow: raw_overallresponse
       where: >-
-        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visnam AND f.form = 'RS')
+        EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = ev.visit_name AND f.form = 'RS')
       with:
         event_dt: ev.event_dt
         entry_lag: >-
@@ -89,11 +89,11 @@ steps:
       key: f.form
       # No lab form where no lab test is drawn.
       where: >-
-        ev.form_visit = ev.visnam
+        ev.form_visit = ev.visit_name
         AND (ev.form <> 'LB'
              OR (EXISTS (SELECT 1 FROM lab_tests)
                  AND (NOT EXISTS (SELECT 1 FROM visit_labs)
-                      OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visnam))))
+                      OR EXISTS (SELECT 1 FROM visit_labs l WHERE l.lab_visit = ev.visit_name))))
       with:
         activity_dt: ev.event_dt
         event_dt: >-

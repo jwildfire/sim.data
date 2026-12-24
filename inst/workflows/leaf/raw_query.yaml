@@ -40,7 +40,7 @@ steps:
           SELECT
             ev.study_id AS studyid,
             ev.subjid || '-XXXX' AS subjectname,
-            ev.visnam,
+            ev.visit_name AS visnam,
             ev.form,
             ev.query_n AS query_seq,
             ev.event_dt AS created,

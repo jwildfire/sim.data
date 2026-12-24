@@ -45,7 +45,7 @@ steps:
           coalesce(fc.gsm_form, ev.form) AS form,
           ev.field,
           ev.subjid || '-XXXX' AS subjectname,
-          ev.visnam,
+          ev.visit_name AS visnam,
           ev.form AS form_domain,
           u_int(ev.event_id, 'chg_gap', 1, 14) AS chg_gap,
           ev.event_id,

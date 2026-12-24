@@ -29,8 +29,8 @@
     "lab_tests": [
       {
         "lb_test_n": 1,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Alanine Aminotransferase",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Alanine Aminotransferase",
         "lb_unit": "U/L",
         "lb_lo": 7,
         "lb_hi": 56,
@@ -45,8 +45,8 @@
       },
       {
         "lb_test_n": 2,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Aspartate Aminotransferase",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Aspartate Aminotransferase",
         "lb_unit": "U/L",
         "lb_lo": 10,
         "lb_hi": 40,
@@ -61,8 +61,8 @@
       },
       {
         "lb_test_n": 3,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Alkaline Phosphatase",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Alkaline Phosphatase",
         "lb_unit": "U/L",
         "lb_lo": 44,
         "lb_hi": 147,
@@ -77,8 +77,8 @@
       },
       {
         "lb_test_n": 4,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Gamma Glutamyl Transferase",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Gamma Glutamyl Transferase",
         "lb_unit": "U/L",
         "lb_lo": 9,
         "lb_hi": 48,
@@ -93,8 +93,8 @@
       },
       {
         "lb_test_n": 5,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Total Bilirubin",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Total Bilirubin",
         "lb_unit": "mg/dL",
         "lb_lo": 0.1,
         "lb_hi": 1.2,
@@ -109,8 +109,8 @@
       },
       {
         "lb_test_n": 6,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Albumin",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Albumin",
         "lb_unit": "g/dL",
         "lb_lo": 3.5,
         "lb_hi": 5,
@@ -125,8 +125,8 @@
       },
       {
         "lb_test_n": 7,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Total Protein",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Total Protein",
         "lb_unit": "g/dL",
         "lb_lo": 6,
         "lb_hi": 8.3,
@@ -141,8 +141,8 @@
       },
       {
         "lb_test_n": 8,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Creatinine",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Creatinine",
         "lb_unit": "mg/dL",
         "lb_lo": 0.6,
         "lb_hi": 1.3,
@@ -157,8 +157,8 @@
       },
       {
         "lb_test_n": 9,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Blood Urea Nitrogen",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Blood Urea Nitrogen",
         "lb_unit": "mg/dL",
         "lb_lo": 7,
         "lb_hi": 20,
@@ -173,8 +173,8 @@
       },
       {
         "lb_test_n": 10,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Glucose",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Glucose",
         "lb_unit": "mg/dL",
         "lb_lo": 70,
         "lb_hi": 99,
@@ -189,8 +189,8 @@
       },
       {
         "lb_test_n": 11,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Sodium",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Sodium",
         "lb_unit": "mmol/L",
         "lb_lo": 135,
         "lb_hi": 145,
@@ -205,8 +205,8 @@
       },
       {
         "lb_test_n": 12,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Potassium",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Potassium",
         "lb_unit": "mmol/L",
         "lb_lo": 3.5,
         "lb_hi": 5,
@@ -221,8 +221,8 @@
       },
       {
         "lb_test_n": 13,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Chloride",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Chloride",
         "lb_unit": "mmol/L",
         "lb_lo": 98,
         "lb_hi": 107,
@@ -237,8 +237,8 @@
       },
       {
         "lb_test_n": 14,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Bicarbonate",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Bicarbonate",
         "lb_unit": "mmol/L",
         "lb_lo": 22,
         "lb_hi": 29,
@@ -253,8 +253,8 @@
       },
       {
         "lb_test_n": 15,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Calcium",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Calcium",
         "lb_unit": "mg/dL",
         "lb_lo": 8.5,
         "lb_hi": 10.2,
@@ -269,8 +269,8 @@
       },
       {
         "lb_test_n": 16,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Magnesium",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Magnesium",
         "lb_unit": "mg/dL",
         "lb_lo": 1.7,
         "lb_hi": 2.2,
@@ -285,8 +285,8 @@
       },
       {
         "lb_test_n": 17,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Phosphate",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Phosphate",
         "lb_unit": "mg/dL",
         "lb_lo": 2.5,
         "lb_hi": 4.5,
@@ -301,8 +301,8 @@
       },
       {
         "lb_test_n": 18,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Uric Acid",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Uric Acid",
         "lb_unit": "mg/dL",
         "lb_lo": 3.5,
         "lb_hi": 7.2,
@@ -317,8 +317,8 @@
       },
       {
         "lb_test_n": 19,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Lactate Dehydrogenase",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Lactate Dehydrogenase",
         "lb_unit": "U/L",
         "lb_lo": 140,
         "lb_hi": 280,
@@ -333,8 +333,8 @@
       },
       {
         "lb_test_n": 20,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Creatine Kinase",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Creatine Kinase",
         "lb_unit": "U/L",
         "lb_lo": 30,
         "lb_hi": 200,
@@ -349,8 +349,8 @@
       },
       {
         "lb_test_n": 21,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Cholesterol",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Cholesterol",
         "lb_unit": "mg/dL",
         "lb_lo": 125,
         "lb_hi": 200,
@@ -365,8 +365,8 @@
       },
       {
         "lb_test_n": 22,
-        "battrnam": "CHEMISTRY PANEL",
-        "lbtstnam": "Triglycerides",
+        "lab_panel": "CHEMISTRY PANEL",
+        "lab_name": "Triglycerides",
         "lb_unit": "mg/dL",
         "lb_lo": 50,
         "lb_hi": 150,
@@ -381,8 +381,8 @@
       },
       {
         "lb_test_n": 23,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Hemoglobin",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Hemoglobin",
         "lb_unit": "g/dL",
         "lb_lo": 12,
         "lb_hi": 17.5,
@@ -397,8 +397,8 @@
       },
       {
         "lb_test_n": 24,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Hematocrit",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Hematocrit",
         "lb_unit": "%",
         "lb_lo": 36,
         "lb_hi": 50,
@@ -413,8 +413,8 @@
       },
       {
         "lb_test_n": 25,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Erythrocytes",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Erythrocytes",
         "lb_unit": "10^12/L",
         "lb_lo": 4.2,
         "lb_hi": 5.9,
@@ -429,8 +429,8 @@
       },
       {
         "lb_test_n": 26,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Mean Corpuscular Volume",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Mean Corpuscular Volume",
         "lb_unit": "fL",
         "lb_lo": 80,
         "lb_hi": 100,
@@ -445,8 +445,8 @@
       },
       {
         "lb_test_n": 27,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Leukocytes",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Leukocytes",
         "lb_unit": "10^9/L",
         "lb_lo": 4,
         "lb_hi": 11,
@@ -461,8 +461,8 @@
       },
       {
         "lb_test_n": 28,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Neutrophils",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Neutrophils",
         "lb_unit": "10^9/L",
         "lb_lo": 1.8,
         "lb_hi": 7.7,
@@ -477,8 +477,8 @@
       },
       {
         "lb_test_n": 29,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Lymphocytes",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Lymphocytes",
         "lb_unit": "10^9/L",
         "lb_lo": 1,
         "lb_hi": 4.8,
@@ -493,8 +493,8 @@
       },
       {
         "lb_test_n": 30,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Platelets",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Platelets",
         "lb_unit": "10^9/L",
         "lb_lo": 150,
         "lb_hi": 400,
@@ -509,8 +509,8 @@
       },
       {
         "lb_test_n": 31,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Monocytes",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Monocytes",
         "lb_unit": "10^9/L",
         "lb_lo": 0.2,
         "lb_hi": 0.8,
@@ -525,8 +525,8 @@
       },
       {
         "lb_test_n": 32,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Eosinophils",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Eosinophils",
         "lb_unit": "10^9/L",
         "lb_lo": 0,
         "lb_hi": 0.5,
@@ -541,8 +541,8 @@
       },
       {
         "lb_test_n": 33,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Basophils",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Basophils",
         "lb_unit": "10^9/L",
         "lb_lo": 0,
         "lb_hi": 0.1,
@@ -557,8 +557,8 @@
       },
       {
         "lb_test_n": 34,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Mean Corpuscular Hemoglobin",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Mean Corpuscular Hemoglobin",
         "lb_unit": "pg",
         "lb_lo": 27,
         "lb_hi": 33,
@@ -573,8 +573,8 @@
       },
       {
         "lb_test_n": 35,
-        "battrnam": "HEMATOLOGY&DIFFERENTIAL PANEL",
-        "lbtstnam": "Mean Corpuscular Hemoglobin Concentration",
+        "lab_panel": "HEMATOLOGY&DIFFERENTIAL PANEL",
+        "lab_name": "Mean Corpuscular Hemoglobin Concentration",
         "lb_unit": "g/dL",
         "lb_lo": 32,
         "lb_hi": 36,
@@ -589,8 +589,8 @@
       },
       {
         "lb_test_n": 36,
-        "battrnam": "HEMOGLOBIN A1C",
-        "lbtstnam": "Hemoglobin A1C",
+        "lab_panel": "HEMOGLOBIN A1C",
+        "lab_name": "Hemoglobin A1C",
         "lb_unit": "%",
         "lb_lo": 4,
         "lb_hi": 5.6,
@@ -605,8 +605,8 @@
       },
       {
         "lb_test_n": 39,
-        "battrnam": "COAGULATION",
-        "lbtstnam": "Prothrombin Time",
+        "lab_panel": "COAGULATION",
+        "lab_name": "Prothrombin Time",
         "lb_unit": "s",
         "lb_lo": 11,
         "lb_hi": 13.5,
@@ -621,8 +621,8 @@
       },
       {
         "lb_test_n": 40,
-        "battrnam": "COAGULATION",
-        "lbtstnam": "International Normalized Ratio",
+        "lab_panel": "COAGULATION",
+        "lab_name": "International Normalized Ratio",
         "lb_unit": null,
         "lb_lo": 0.8,
         "lb_hi": 1.1,
@@ -637,8 +637,8 @@
       },
       {
         "lb_test_n": 41,
-        "battrnam": "COAGULATION",
-        "lbtstnam": "Activated Partial Thromboplastin Time",
+        "lab_panel": "COAGULATION",
+        "lab_name": "Activated Partial Thromboplastin Time",
         "lb_unit": "s",
         "lb_lo": 25,
         "lb_hi": 35,
@@ -653,8 +653,8 @@
       },
       {
         "lb_test_n": 1001,
-        "battrnam": "CHEMISTRY PANEL TESTS",
-        "lbtstnam": "Sodium Concentration in Urine",
+        "lab_panel": "CHEMISTRY PANEL TESTS",
+        "lab_name": "Sodium Concentration in Urine",
         "lb_unit": null,
         "lb_lo": null,
         "lb_hi": null,
@@ -750,197 +750,197 @@
     "visit_labs": [
       {
         "lab_visit": "Screening",
-        "lab_n": 1
+        "lab_name": "Alanine Aminotransferase"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 18
+        "lab_name": "Uric Acid"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 23
+        "lab_name": "Hemoglobin"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 24
+        "lab_name": "Hematocrit"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 25
+        "lab_name": "Erythrocytes"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 26
+        "lab_name": "Mean Corpuscular Volume"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 27
+        "lab_name": "Leukocytes"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 28
+        "lab_name": "Neutrophils"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 29
+        "lab_name": "Lymphocytes"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 30
+        "lab_name": "Platelets"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 31
+        "lab_name": "Monocytes"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 32
+        "lab_name": "Eosinophils"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 33
+        "lab_name": "Basophils"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 34
+        "lab_name": "Mean Corpuscular Hemoglobin"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 35
+        "lab_name": "Mean Corpuscular Hemoglobin Concentration"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 36
+        "lab_name": "Hemoglobin A1C"
       },
       {
         "lab_visit": "Screening",
-        "lab_n": 1001
+        "lab_name": "Sodium Concentration in Urine"
       },
       {
         "lab_visit": "Baseline, after dose",
-        "lab_n": 29
+        "lab_name": "Lymphocytes"
       },
       {
         "lab_visit": "Baseline, after dose",
-        "lab_n": 35
+        "lab_name": "Mean Corpuscular Hemoglobin Concentration"
       },
       {
         "lab_visit": "Week 2",
-        "lab_n": 1
+        "lab_name": "Alanine Aminotransferase"
       },
       {
         "lab_visit": "Week 2",
-        "lab_n": 18
+        "lab_name": "Uric Acid"
       },
       {
         "lab_visit": "Week 2",
-        "lab_n": 1001
+        "lab_name": "Sodium Concentration in Urine"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 1
+        "lab_name": "Alanine Aminotransferase"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 2
+        "lab_name": "Aspartate Aminotransferase"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 3
+        "lab_name": "Alkaline Phosphatase"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 4
+        "lab_name": "Gamma Glutamyl Transferase"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 5
+        "lab_name": "Total Bilirubin"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 6
+        "lab_name": "Albumin"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 7
+        "lab_name": "Total Protein"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 8
+        "lab_name": "Creatinine"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 9
+        "lab_name": "Blood Urea Nitrogen"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 10
+        "lab_name": "Glucose"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 11
+        "lab_name": "Sodium"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 12
+        "lab_name": "Potassium"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 13
+        "lab_name": "Chloride"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 14
+        "lab_name": "Bicarbonate"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 15
+        "lab_name": "Calcium"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 16
+        "lab_name": "Magnesium"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 17
+        "lab_name": "Phosphate"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 18
+        "lab_name": "Uric Acid"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 19
+        "lab_name": "Lactate Dehydrogenase"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 20
+        "lab_name": "Creatine Kinase"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 21
+        "lab_name": "Cholesterol"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 22
+        "lab_name": "Triglycerides"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 39
+        "lab_name": "Prothrombin Time"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 40
+        "lab_name": "International Normalized Ratio"
       },
       {
         "lab_visit": "Week 6",
-        "lab_n": 41
+        "lab_name": "Activated Partial Thromboplastin Time"
       }
     ],
     "visit_plan": [
       {
         "visit_n": 1,
-        "visnam": "Screening",
+        "visit_name": "Screening",
         "visit_gaps": null,
         "visit_day": -21,
         "visit_before": 0,
@@ -950,7 +950,7 @@
       },
       {
         "visit_n": 2,
-        "visnam": "Baseline",
+        "visit_name": "Baseline",
         "visit_gaps": null,
         "visit_day": 1,
         "visit_before": 0,
@@ -960,7 +960,7 @@
       },
       {
         "visit_n": 3,
-        "visnam": "Baseline, after dose",
+        "visit_name": "Baseline, after dose",
         "visit_gaps": null,
         "visit_day": 1,
         "visit_before": 0,
@@ -970,7 +970,7 @@
       },
       {
         "visit_n": 4,
-        "visnam": "Week 2",
+        "visit_name": "Week 2",
         "visit_gaps": null,
         "visit_day": 15,
         "visit_before": 1,
@@ -980,7 +980,7 @@
       },
       {
         "visit_n": 5,
-        "visnam": "Week 6",
+        "visit_name": "Week 6",
         "visit_gaps": null,
         "visit_day": 43,
         "visit_before": 3,
@@ -990,7 +990,7 @@
       },
       {
         "visit_n": 6,
-        "visnam": "Week 10",
+        "visit_name": "Week 10",
         "visit_gaps": null,
         "visit_day": 71,
         "visit_before": 7,

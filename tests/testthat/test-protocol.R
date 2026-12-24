@@ -14,22 +14,22 @@ test_that("a protocol's visits, labs, arms and facts are read", {
   p <- ds_protocol(small)
   expect_s3_class(p, "sim_data_protocol")
   plan <- p$reference$visit_plan
-  expect_identical(plan$visnam, c("Screening", "Baseline", "Baseline, after dose", "Week 2", "Week 6", "Week 10"))
+  expect_identical(plan$visit_name, c("Screening", "Baseline", "Baseline, after dose", "Week 2", "Week 6", "Week 10"))
   expect_identical(plan$visit_day, c(-21L, 1L, 1L, 15L, 43L, 71L))
-  expect_identical(plan$visnam[plan$ends_treatment], "Week 6")
+  expect_identical(plan$visit_name[plan$ends_treatment], "Week 6")
   expect_identical(p$reference$arms$arm_name, c("Placebo", "Low dose", "High dose"))
   expect_identical(p$params$n_planned, 90L)
   expect_identical(p$params$study_end, "last_visit")
   expect_null(p$params$months)
   labs <- p$reference$lab_tests
-  at <- function(v) labs$lbtstnam[match(p$reference$visit_labs$lab_n[p$reference$visit_labs$lab_visit == v], labs$lb_test_n)]
+  at <- function(v) p$reference$visit_labs$lab_name[p$reference$visit_labs$lab_visit == v]
   expect_setequal(at("Week 2"), c("Alanine Aminotransferase", "Uric Acid", "Sodium Concentration in Urine"))
   expect_setequal(at("Baseline, after dose"), c("Lymphocytes", "Mean Corpuscular Hemoglobin Concentration"))
   expect_true(all(c("Hemoglobin A1C", "Platelets", "Basophils") %in% at("Screening")))
   expect_true(all(c("Sodium", "Prothrombin Time") %in% at("Week 6")))
   # Lymphocytes are worked out from leukocytes, which are in the table for that.
-  expect_true("Leukocytes" %in% labs$lbtstnam)
-  odd <- labs[labs$lbtstnam == "Sodium Concentration in Urine", ]
+  expect_true("Leukocytes" %in% labs$lab_name)
+  odd <- labs[labs$lab_name == "Sodium Concentration in Urine", ]
   expect_true(is.na(odd$lb_lo) && is.na(odd$lb_unit))
   notes <- paste(p$notes, collapse = "\n")
   expect_match(notes, "no randomization ratio")
@@ -49,7 +49,7 @@ test_that("a study follows its protocol, and what the caller gives wins", {
   s <- ds_table(r, "raw_subj")
   v <- ds_table(r, "raw_visit")
   plan <- p$reference$visit_plan
-  k <- match(v$foldername, plan$visnam)
+  k <- match(v$foldername, plan$visit_name)
   off <- as.integer(as.Date(v$visit_dt) - s$firstdosedate[match(v$subjid, s$subjid)])
   at <- plan$visit_day - (plan$visit_day > 0)
   dosed <- !is.na(off)
@@ -82,7 +82,7 @@ test_that("YAML and JSON files and lists give the same settings", {
   # A YAML file never runs code.
   writeLines(c("format: study.builder/protocol/1", "visits:", "- id: v1", "  name: !expr stop('ran')", "  day: 1"), y)
   p <- suppressWarnings(ds_protocol(y))
-  expect_identical(p$reference$visit_plan$visnam, "stop('ran')")
+  expect_identical(p$reference$visit_plan$visit_name, "stop('ran')")
 })
 
 test_that("hostile names are stored as written and change nothing else", {
@@ -274,5 +274,5 @@ test_that("a NUL in a YAML file is refused too", {
   for (nul in c("\\0", "\\x00", "\\u0000", "\\U00000000", "\\\\\\0")) {
     expect_error(ds_protocol(y(paste0('"Low', nul, 'dose"'))), "^The protocol holds a character that cannot be stored\\.$", info = nul)
   }
-  expect_identical(ds_protocol(y('"Low\\\\0 \\x41"'))$reference$visit_plan$visnam, "Low\\0 A")
+  expect_identical(ds_protocol(y('"Low\\\\0 \\x41"'))$reference$visit_plan$visit_name, "Low\\0 A")
 })

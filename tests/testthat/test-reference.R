@@ -18,7 +18,7 @@ test_that("the shipped rows given back change nothing", {
 
 test_that("a study uses the rows it is given, as a data frame or as a list of rows", {
   labs <- data.frame(
-    battrnam = "PANEL", lbtstnam = c("First", "Second"), lb_unit = "U/L", lb_lo = c(1, 10), lb_hi = c(2, 20),
+    lab_panel = "PANEL", lab_name = c("First", "Second"), lb_unit = "U/L", lb_lo = c(1, 10), lb_hi = c(2, 20),
     lb_side = "H", lb_dec = 1, lb_min = 0, lb_max = 100, lb_graded = FALSE
   )
   rows <- lapply(1:2, function(i) as.list(labs[i, ]))
@@ -77,7 +77,7 @@ hostile <- c(
 
 test_that("given text is stored as it is and runs nothing", {
   labs <- data.frame(
-    battrnam = hostile, lbtstnam = rev(hostile), lb_unit = hostile, lb_lo = 1, lb_hi = 2,
+    lab_panel = hostile, lab_name = rev(hostile), lb_unit = hostile, lb_lo = 1, lb_hi = 2,
     lb_side = "H", lb_dec = 1, lb_min = 0, lb_max = 100, lb_graded = FALSE
   )
   r <- ds_run(tiny, reference = list(lab_tests = labs))

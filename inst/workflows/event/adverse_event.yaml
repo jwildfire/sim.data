@@ -50,8 +50,8 @@ steps:
       key: "'AE'"
       with:
         form: "'AE'"
-        visnam: >-
-          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visnam = v.instancename
+        visit_name: >-
+          (SELECT v.instancename FROM raw_visit v JOIN visit_plan p ON p.visit_name = v.instancename
            WHERE v.studyid = ev.study_id AND v.subjid = ev.subjid AND CAST(v.visit_dt AS DATE) <= ev.event_dt
            ORDER BY CAST(v.visit_dt AS DATE) DESC, p.visit_n DESC LIMIT 1)
         activity_dt: ev.event_dt

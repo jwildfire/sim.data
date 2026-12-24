@@ -77,7 +77,7 @@ with a deprecation warning. A later release will refuse them.
     as: conmed                                     # optional: make new events of this type
     repeat: "u_int(ev.event_id, 'n_conmed', 1, 3)" # optional: rows per parent event
     from: lab_tests t                              # optional: a table to join
-    key: "t.lbtstnam || CAST(rep AS VARCHAR)"      # optional: names each child (default rep)
+    key: "t.lab_name || CAST(rep AS VARCHAR)"      # optional: names each child (default rep)
     where: "u(ev.parent_id, 'conmed') < ev.conmed_prob"  # optional filter (shortened here)
     with:                                          # optional new or replaced columns
       form: "'AE'"
@@ -302,7 +302,7 @@ table:
   name: lab_tests
   columns:
     - {name: test_n, type: INTEGER}
-    - {name: lbtstnam, type: VARCHAR}
+    - {name: lab_name, type: VARCHAR}
 rows:
   - [1, ALT]
   - [2, AST]
@@ -325,12 +325,12 @@ table:
   replace: true
   columns:
     - {name: test_n, type: INTEGER, number_rows: true}  # left out by the caller: numbered 1, 2, 3
-    - {name: lbtstnam, type: VARCHAR}                    # needed
+    - {name: lab_name, type: VARCHAR}                    # needed
     - {name: note, type: VARCHAR, optional: true}        # left out by the caller: NULL
 rows: [...]
 checks:
-  - SELECT 'The test ' || t.lbtstnam || ' is listed twice.' AS problem FROM lab_tests t
-    GROUP BY t.lbtstnam HAVING count(*) > 1 ORDER BY 1
+  - SELECT 'The test ' || t.lab_name || ' is listed twice.' AS problem FROM lab_tests t
+    GROUP BY t.lab_name HAVING count(*) > 1 ORDER BY 1
 ```
 
 - A check is one `SELECT` over reference tables and `params` that returns one plain

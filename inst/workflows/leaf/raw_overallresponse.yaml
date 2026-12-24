@@ -31,10 +31,10 @@ steps:
         INSERT INTO raw_overallresponse BY NAME
         SELECT
           ev.study_id AS studyid,
-          ev.visnam AS foldername,
+          ev.visit_name AS foldername,
           CASE WHEN EXISTS (
                  SELECT 1 FROM visit_plan p
-                 JOIN visit_forms f ON f.form_visit = p.visnam AND f.form = 'RS'
+                 JOIN visit_forms f ON f.form_visit = p.visit_name AND f.form = 'RS'
                  WHERE p.visit_n < ev.visit_n
                    AND ev.first_dose_dt + plan_offset(p.visit_day, p.visit_gaps, ev.visit_gap_days)
                        <= least(ev.end_dt, ev.study_end_dt)

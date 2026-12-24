@@ -197,7 +197,7 @@ test_that("vital signs and lab results stay within plausible limits", {
   expect_true(all(d$sysbp >= 85 & d$sysbp <= 200))
   expect_true(all(d$pulse >= 45 & d$pulse <= 150))
   expect_true(all(d$resp >= 10 & d$resp <= 30))
-  i <- match(lb$lbtstnam, lab_tests$lbtstnam)
+  i <- match(lb$lbtstnam, lab_tests$lab_name)
   expect_true(all(lb$rptresn >= lab_tests$lb_min[i] - 1e-9))
   expect_true(all(lb$rptresn <= lab_tests$lb_max[i] + 1e-9))
   expect_lte(max(lb$rptresn[lb$lbtstnam == "Potassium"]), 8)

@@ -100,7 +100,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   }
   ends <- max(ends)
   plan <- list(
-    visit_n = seq_along(visits), visnam = name, visit_day = day,
+    visit_n = seq_along(visits), visit_name = name, visit_day = day,
     visit_before = lapply(visits, `[[`, "before"), visit_after = lapply(visits, `[[`, "after"),
     ends_treatment = seq_along(visits) == ends
   )
@@ -221,7 +221,7 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
       lab_tests = catalog$lab_tests,
       pk_samples = none(c("pk_n", "pk_visit", "pk_day", "pktpt", "pk_time")),
       visit_forms = data.frame(form_visit = rep(name, lengths(form)), form = unlist(form)),
-      visit_labs = data.frame(lab_visit = rep(name, lengths(drawn)), lab_n = as.integer(unlist(drawn))),
+      visit_labs = data.frame(lab_visit = rep(name, lengths(drawn)), lab_name = catalog$lab_tests$lab_name[match(unlist(drawn), catalog$lab_tests$lb_test_n)]),
       visit_plan = reference_df(ref)
     ),
     notes = notes
@@ -365,7 +365,7 @@ read_labs <- function(activities, workflows) {
   asked[one] <- as.list(panel[one])
   panels <- which(open & !one)
   batteries <- lapply(strsplit(panel[panels], "[,;&/]| and "), function(part) {
-    catalog$battrnam[stats::na.omit(look_up(part, "panel"))]
+    catalog$lab_panel[stats::na.omit(look_up(part, "panel"))]
   })
 
   every <- as.character(unlist(asked))
@@ -378,7 +378,7 @@ read_labs <- function(activities, workflows) {
   number[yes_no] <- NA
 
   tests <- lapply(asked, function(x) as.integer(stats::na.omit(number[match(x, test)])))
-  whole <- lapply(batteries, function(b) which(catalog$cat_kind == "test" & catalog$battrnam %in% b))
+  whole <- lapply(batteries, function(b) which(catalog$cat_kind == "test" & catalog$lab_panel %in% b))
   tests[panels] <- lapply(whole, function(i) catalog$cat_n[i])
 
   # A test worked out from another needs that one in the table too.
@@ -391,8 +391,8 @@ read_labs <- function(activities, workflows) {
   if (any(own)) {
     add <- table[rep(NA_integer_, sum(own)), ]
     add$lb_test_n <- number[own]
-    add$battrnam <- toupper_ascii(rep(panel, lengths(asked))[match(test[own], every)])
-    add$lbtstnam <- test[own]
+    add$lab_panel <- toupper_ascii(rep(panel, lengths(asked))[match(test[own], every)])
+    add$lab_name <- test[own]
     add$lb_graded <- FALSE
     table <- rbind(table, add)
   }

@@ -5,7 +5,7 @@ labs_at <- function(r) {
 p <- list(n_participants = 15, n_sites = 2)
 
 test_that("visit_labs says which tests a visit draws, and keeps their values", {
-  some <- data.frame(lab_visit = c("Screening", "VISIT 2", "VISIT 2"), lab_n = c(1, 1, 24))
+  some <- data.frame(lab_visit = c("Screening", "VISIT 2", "VISIT 2"), lab_name = c("Alanine Aminotransferase", "Alanine Aminotransferase", "Hematocrit"))
   forms <- ds_reference("visit_forms")
   a <- ds_run(p, seed = 8)
   b <- ds_run(p, seed = 8, reference = list(visit_labs = some))
@@ -39,7 +39,7 @@ test_that("a visit where no lab test is drawn has no lab form", {
     list(lab = unique(e$visnam[e$form_domain == "LB"]), other = e[e$form_domain != "LB", c("event_id", "entered_dt")])
   }
   all <- forms_at()
-  one <- forms_at(reference = list(visit_labs = data.frame(lab_visit = "Screening", lab_n = 1:3)))
+  one <- forms_at(reference = list(visit_labs = data.frame(lab_visit = "Screening", lab_name = ds_reference("lab_tests")$lab_name[1:3])))
   none <- forms_at(reference = list(lab_tests = ds_reference("lab_tests")[0, ]))
   expect_identical(one$lab, "Screening")
   expect_length(none$lab, 0)
@@ -48,7 +48,7 @@ test_that("a visit where no lab test is drawn has no lab form", {
 
 test_that("a test with no range has a record and no result", {
   labs <- rbind(ds_reference("lab_tests")[1, ], NA)
-  labs[2, c("lb_test_n", "battrnam", "lbtstnam")] <- list(2L, "PANEL", "Odd marker")
+  labs[2, c("lb_test_n", "lab_panel", "lab_name")] <- list(2L, "PANEL", "Odd marker")
   r <- ds_run(p, reference = list(lab_tests = labs))
   on.exit(ds_close(r))
   lb <- ds_table(r, "raw_lb")
@@ -61,8 +61,18 @@ test_that("a test with no range has a record and no result", {
 
 test_that("visit_labs that match nothing stop the run", {
   bad <- function(says, ...) expect_error(ds_run(p, reference = list(visit_labs = data.frame(...))), says)
-  bad("^visit_labs names the lab test 99, which lab_tests does not have\\.$", lab_visit = "Screening", lab_n = 99)
-  bad("^visit_labs lists lab tests at the visit Nowhere, which has no LB form", lab_visit = "Nowhere", lab_n = 1)
+  bad("^visit_labs names the lab test ALT, which lab_tests does not have\\.$", lab_visit = "Screening", lab_name = "ALT")
+  bad("^visit_labs lists lab tests at the visit Nowhere, which has no LB form", lab_visit = "Nowhere", lab_name = "Sodium")
+  bad("^visit_labs lists the lab test Sodium more than once at the visit Screening\\.$", lab_visit = "Screening", lab_name = c("Sodium", "Sodium"))
+})
+
+test_that("tables a caller fills keep no gsm names, and the raw tables do", {
+  expect_true(all(c("visit_name") %in% names(ds_reference("visit_plan"))))
+  expect_named(ds_reference("visit_labs"), c("lab_visit", "lab_name"))
+  expect_true(all(c("lab_panel", "lab_name") %in% names(ds_reference("lab_tests"))))
+  expect_false(any(c("visnam", "lbtstnam", "battrnam") %in% unlist(lapply(ds_reference(), names))))
+  expect_error(ds_run(reference = list(visit_plan = data.frame(visnam = "A", visit_day = 1))),
+               "^Reference table visit_plan has no column named visnam\\.$")
 })
 
 test_that("the lab catalog agrees with lab_tests and can be used as lab_tests", {
@@ -74,6 +84,8 @@ test_that("the lab catalog agrees with lab_tests and can be used as lab_tests", 
   expect_equal(tests[1:30, same], own[same], ignore_attr = TRUE)
   # The parts of the leukocytes add up to less than the whole.
   expect_lt(sum(tests$lb_ratio_hi[tests$lb_from %in% 27]), 1)
+  # Its own name finds each test, so a test by another name is never called the same.
+  expect_identical(read_labs(lapply(tests$lab_name, function(x) list(name = x, collects = character())), ds_workflows())$lab_tests$lab_name, tests$lab_name)
   # Every name belongs to one row, and is written the way names are looked up.
   nm <- unlist(strsplit(cat$lab_names, "|", fixed = TRUE))
   expect_false(anyDuplicated(nm) > 0)
@@ -82,8 +94,8 @@ test_that("the lab catalog agrees with lab_tests and can be used as lab_tests", 
   r <- ds_run(p, reference = list(lab_tests = tests[names(own)]))
   on.exit(ds_close(r))
   lb <- ds_table(r, "raw_lb")
-  expect_setequal(lb$lbtstnam, tests$lbtstnam)
-  i <- match(lb$lbtstnam, tests$lbtstnam)
+  expect_setequal(lb$lbtstnam, tests$lab_name)
+  i <- match(lb$lbtstnam, tests$lab_name)
   expect_true(all(lb$rptresn >= tests$lb_min[i] & lb$rptresn <= tests$lb_max[i]))
   # A graded result lies outside the normal range, whatever the decimals.
   graded <- lb$toxgrg_nsv %in% c("1", "2", "3", "4")

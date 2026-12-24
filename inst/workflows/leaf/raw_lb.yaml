@@ -86,9 +86,9 @@ steps:
                 SELECT
                   ev.study_id AS studyid,
                   ev.subjid,
-                  ev.visnam,
+                  ev.visit_name AS visnam,
                   ev.event_dt AS lb_dt,
-                  ev.battrnam, ev.lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
+                  ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,
                   ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,
                   b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,
                   b.lb_min AS b_min, b.lb_max AS b_max,

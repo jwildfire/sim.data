@@ -17,7 +17,7 @@ table:
   replace: true
   columns:
     - {name: visit_n, type: INTEGER, number_rows: true}
-    - {name: visnam, type: VARCHAR}
+    - {name: visit_name, type: VARCHAR}
     - {name: visit_gaps, type: INTEGER, optional: true}
     - {name: visit_day, type: INTEGER, optional: true}
     - {name: visit_before, type: INTEGER, optional: true}
@@ -40,12 +40,12 @@ checks:
     SELECT 'visit_plan needs a number of its own (visit_n) for every visit.' AS problem
     FROM visit_plan p HAVING count(*) > count(DISTINCT p.visit_n)
   - >-
-    SELECT 'Every visit needs a name.' AS problem FROM visit_plan p WHERE trim(coalesce(p.visnam, '')) = ''
+    SELECT 'Every visit needs a name.' AS problem FROM visit_plan p WHERE trim(coalesce(p.visit_name, '')) = ''
   - >-
-    SELECT 'There is more than one visit called ' || p.visnam || '.' AS problem
-    FROM visit_plan p GROUP BY p.visnam HAVING count(*) > 1 ORDER BY 1
+    SELECT 'There is more than one visit called ' || p.visit_name || '.' AS problem
+    FROM visit_plan p GROUP BY p.visit_name HAVING count(*) > 1 ORDER BY 1
   - >-
-    SELECT 'The visit ' || p.visnam || ' has no study day (visit_day); give one for every visit, '
+    SELECT 'The visit ' || p.visit_name || ' has no study day (visit_day); give one for every visit, '
            || 'or visit_gaps for every visit but the screening visit.' AS problem
     FROM visit_plan p
     WHERE p.visit_day IS NULL
@@ -53,32 +53,32 @@ checks:
            OR (p.visit_gaps IS NULL AND p.visit_n > (SELECT min(f.visit_n) FROM visit_plan f)))
     ORDER BY 1
   - >-
-    SELECT 'The visit ' || p.visnam || ' has both a study day (visit_day) and visit_gaps; give one of them.' AS problem
+    SELECT 'The visit ' || p.visit_name || ' has both a study day (visit_day) and visit_gaps; give one of them.' AS problem
     FROM visit_plan p WHERE p.visit_day IS NOT NULL AND p.visit_gaps IS NOT NULL ORDER BY 1
   - >-
-    SELECT 'The visit ' || p.visnam || ' is on study day 0, which does not exist: day 1 is the day of first dose '
+    SELECT 'The visit ' || p.visit_name || ' is on study day 0, which does not exist: day 1 is the day of first dose '
            || 'and day -1 the day before it.' AS problem
     FROM visit_plan p WHERE p.visit_day = 0 ORDER BY 1
   - >-
-    SELECT 'The visit ' || p.visnam || ' is planned more than 100 years from first dose.' AS problem
+    SELECT 'The visit ' || p.visit_name || ' is planned more than 100 years from first dose.' AS problem
     FROM visit_plan p CROSS JOIN params q
     WHERE abs(CAST(coalesce(p.visit_day, 0) AS BIGINT)) > 36500
        OR abs(CAST(coalesce(p.visit_gaps, 0) AS BIGINT) * q.visit_gap_days) > 36500
        OR coalesce(p.visit_before, 0) > 36500 OR coalesce(p.visit_after, 0) > 36500
     ORDER BY 1
   - >-
-    SELECT 'The visit ' || p.visnam || ' needs a window (visit_before, visit_after) of 0 days or more.' AS problem
+    SELECT 'The visit ' || p.visit_name || ' needs a window (visit_before, visit_after) of 0 days or more.' AS problem
     FROM visit_plan p WHERE p.visit_before < 0 OR p.visit_after < 0 ORDER BY 1
   - >-
-    SELECT 'The visit ' || p.visnam || ' needs visit_gaps of 0 or more.' AS problem
+    SELECT 'The visit ' || p.visit_name || ' needs visit_gaps of 0 or more.' AS problem
     FROM visit_plan p WHERE p.visit_gaps < 0 ORDER BY 1
   - >-
-    SELECT 'The visits must be in the order of their days, but ' || d.visnam || ' is planned before '
+    SELECT 'The visits must be in the order of their days, but ' || d.visit_name || ' is planned before '
            || d.prior || '.' AS problem
-    FROM (SELECT p.visnam, p.visit_n,
+    FROM (SELECT p.visit_name, p.visit_n,
                  coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1) AS dy,
                  lag(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) OVER (ORDER BY p.visit_n) AS prior_dy,
-                 lag(p.visnam) OVER (ORDER BY p.visit_n) AS prior
+                 lag(p.visit_name) OVER (ORDER BY p.visit_n) AS prior
           FROM visit_plan p) d
     WHERE d.dy < d.prior_dy ORDER BY d.visit_n
   - >-
@@ -117,7 +117,7 @@ checks:
     WHERE e.open_days + e.screen_days >= e.enroll_days
   - >-
     SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem
-    FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = f.form_visit) ORDER BY 1
+    FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = f.form_visit) ORDER BY 1
   - >-
     SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem
-    FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visnam = s.pk_visit) ORDER BY 1
+    FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = s.pk_visit) ORDER BY 1

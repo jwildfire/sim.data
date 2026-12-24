@@ -43,15 +43,15 @@ const { runStudy, snapshot, snapshotSql, tableNames } = await import(
 const { wrapConnection } = await import(path.join(repo, "site", "engine", "duckdb-db.mjs"));
 
 // A row for the reference table lab_tests.
-const lab = (lbtstnam, more = {}) => ({
-  lb_test_n: 1, battrnam: "PANEL", lbtstnam, lb_unit: "U/L", lb_lo: 7, lb_hi: 56, lb_side: "H", lb_dec: 0,
+const lab = (lab_name, more = {}) => ({
+  lb_test_n: 1, lab_panel: "PANEL", lab_name, lb_unit: "U/L", lb_lo: 7, lb_hi: 56, lb_side: "H", lb_dec: 0,
   lb_min: 1, lb_max: 2000, lb_graded: true, ...more,
 });
 
 // A visit plan with one form and no samples at each of its visits.
 const byDay = (visit_plan) => ({
   visit_plan,
-  visit_forms: [...new Set(visit_plan.map((v) => v.visnam || "A"))]
+  visit_forms: [...new Set(visit_plan.map((v) => v.visit_name || "A"))]
     .flatMap((form_visit) => ["VISIT", "VS", "LB"].map((form) => ({ form_visit, form }))),
   pk_samples: [],
 });
@@ -165,10 +165,10 @@ const CASES = [
     seed: 13,
     params: { n_participants: 50, n_sites: 3, study_end: "last_visit", enroll_months: 3 },
     reference: byDay([
-      { visnam: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visnam: "Run-in; --", visit_day: -3, visit_after: 9 },
-      { visnam: "Day 1", visit_day: 1 }, { visnam: "Also day 1", visit_day: 1 },
-      { visnam: "Week 4", visit_day: 29, visit_before: 2, visit_after: 6 },
-      { visnam: "<i>Last</i>", visit_day: 57, visit_before: 3, visit_after: 3, ends_treatment: true, if_left_early: true },
+      { visit_name: "Screen's", visit_day: -20, visit_before: 5, visit_after: 8 }, { visit_name: "Run-in; --", visit_day: -3, visit_after: 9 },
+      { visit_name: "Day 1", visit_day: 1 }, { visit_name: "Also day 1", visit_day: 1 },
+      { visit_name: "Week 4", visit_day: 29, visit_before: 2, visit_after: 6 },
+      { visit_name: "<i>Last</i>", visit_day: 57, visit_before: 3, visit_after: 3, ends_treatment: true, if_left_early: true },
     ]),
     as_of: ["2024-05-31"],
   },
@@ -238,22 +238,22 @@ const CASES = [
   { name: "bad-params-names", seed: 1, params: { zz: 1, 7: 1, Z: 1 }, error: true },
   // Rows both engines refuse, with the same sentence.
   ...[
-    { visit_plan: [] }, byDay([{ visnam: "A" }, { visnam: "B" }]), byDay([{ visnam: "A", visit_day: 1 }, { visnam: "B" }]),
-    byDay([{ visnam: "A", visit_day: 0 }]), byDay([{ visnam: "A", visit_day: "1" }]), byDay([{ visnam: "A", visit_day: -1 }]),
-    byDay([{ visnam: "A", visit_day: 1 }, { visnam: "A", visit_day: 2 }]), byDay([{ visnam: "A", visit_day: 1, visit_gaps: 0 }]),
-    byDay([{ visnam: "A", visit_day: 5 }, { visnam: "B", visit_day: 2 }]), byDay([{ visnam: "", visit_day: 1 }]),
-    byDay([{ visnam: "A", visit_day: 1, visit_before: -1 }]), byDay([{ visnam: "A", visit_day: 40000 }]),
-    byDay([{ visnam: "A", visit_day: -100 }, { visnam: "B", visit_day: 1 }]),
-    byDay([{ visnam: "A", visit_day: 1, ends_treatment: true }, { visnam: "B", visit_day: 2, ends_treatment: true }]),
-    byDay([{ visnam: "A", visit_day: -2, if_left_early: true }, { visnam: "B", visit_day: 2 }]),
-    { visit_plan: [{ visnam: "A", visit_day: 1 }] },
+    { visit_plan: [] }, byDay([{ visit_name: "A" }, { visit_name: "B" }]), byDay([{ visit_name: "A", visit_day: 1 }, { visit_name: "B" }]),
+    byDay([{ visit_name: "A", visit_day: 0 }]), byDay([{ visit_name: "A", visit_day: "1" }]), byDay([{ visit_name: "A", visit_day: -1 }]),
+    byDay([{ visit_name: "A", visit_day: 1 }, { visit_name: "A", visit_day: 2 }]), byDay([{ visit_name: "A", visit_day: 1, visit_gaps: 0 }]),
+    byDay([{ visit_name: "A", visit_day: 5 }, { visit_name: "B", visit_day: 2 }]), byDay([{ visit_name: "", visit_day: 1 }]),
+    byDay([{ visit_name: "A", visit_day: 1, visit_before: -1 }]), byDay([{ visit_name: "A", visit_day: 40000 }]),
+    byDay([{ visit_name: "A", visit_day: -100 }, { visit_name: "B", visit_day: 1 }]),
+    byDay([{ visit_name: "A", visit_day: 1, ends_treatment: true }, { visit_name: "B", visit_day: 2, ends_treatment: true }]),
+    byDay([{ visit_name: "A", visit_day: -2, if_left_early: true }, { visit_name: "B", visit_day: 2 }]),
+    { visit_plan: [{ visit_name: "A", visit_day: 1 }] },
     { arms: [] }, { arms: [{ arm_name: "A" }] },
     ...[0, -1, 1.5, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
     { arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "A", arm_weight: 1 }] }, { arms: [{ arm_name: " ", arm_weight: 1 }] },
     { arms: [{ arm_n: 1, arm_name: "A", arm_weight: 1 }, { arm_n: 1, arm_name: "B", arm_weight: 1 }] },
     { arms: { a: { arm_name: "A", arm_weight: 1 } } }, { arms: {} }, { "": [] }, { zz: [], 7: [] },
     { arms: [{ zz: 1, 7: 1 }] }, { arms: [{ arm_name: "x\uffff", arm_weight: 1 }] },
-    { visit_plan: [{ visnam: "A", visit_day: 2147483647, visit_after: 3 }] },
+    { visit_plan: [{ visit_name: "A", visit_day: 2147483647, visit_after: 3 }] },
     { lab_tests: [lab("INR", { lb_lo: 0.8, lb_hi: 1.1, lb_dec: 1, lb_min: 0.5, lb_max: 15 })] },
     { lab_tests: [lab("Low", { lb_lo: 0.8, lb_hi: 1.1, lb_dec: 1, lb_min: 0.5, lb_max: 15, lb_side: "L" })] },
     { lab_tests: [lab("No room", { lb_max: 56 })] },
