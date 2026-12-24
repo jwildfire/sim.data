@@ -162,3 +162,88 @@ test_that("a protocol that cannot be used says why in one sentence", {
   })
   expect_error(ds_run(list(enroll_months = 1), protocol = small), "^Enrollment is too short for the screening")
 })
+
+# The text of a file: the small protocol with one piece replaced.
+small_text <- function(from = "", to = "") {
+  text <- paste(readLines(small, encoding = "UTF-8"), collapse = "\n")
+  if (nzchar(from)) stopifnot(grepl(from, text, fixed = TRUE))
+  if (nzchar(from)) sub(from, to, text, fixed = TRUE) else text
+}
+json_file <- function(text) {
+  f <- tempfile(fileext = ".json")
+  writeLines(text, f, useBytes = TRUE)
+  f
+}
+
+test_that("a name given twice in a JSON file counts the last time, as in JavaScript", {
+  p <- ds_protocol(json_file(small_text('"day": 71', '"day": 29, "day": 71')))
+  expect_identical(p, ds_protocol(small))
+  p <- ds_protocol(json_file(small_text('"v5": ["a2"]', '"v5": ["a2"], "v5": ["a6"]')))
+  forms <- p$reference$visit_forms
+  expect_identical(forms$form[forms$form_visit == "Week 10"], c("VISIT", "LB", "DS"))
+  p <- ds_protocol(json_file(small_text('"visits": [', '"visits": [], "visits": [')))
+  expect_identical(p, ds_protocol(small))
+})
+
+test_that("text that cannot be stored is refused", {
+  says <- "^The protocol holds a character that cannot be stored\\.$"
+  for (bad in c("\\u0000", "\\ud800", "\\udc00", "\\ud83d\\ud83d\\ude00", "\\ude00\\ud83d", "\\uffff")) {
+    expect_error(ds_protocol(json_file(small_text('"Low dose"', paste0('"Low', bad, 'dose"')))), says, info = bad)
+    expect_error(ds_protocol(json_file(small_text('"source"', paste0('"sou', bad, 'rce"')))), says, info = bad)
+  }
+  # A whole pair, and a backslash before the letters, are text like any other.
+  arm <- function(text) ds_protocol(json_file(small_text('"Low dose"', text)))$reference$arms$arm_name[[2]]
+  expect_identical(arm('"\\ud83d\\ude00"'), "\U0001F600")
+  expect_identical(arm('"\\\\u0000 \\\\ud800"'), "\\u0000 \\ud800")
+  f <- tempfile(fileext = ".json")
+  writeBin(c(charToRaw(small_text()), as.raw(0)), f)
+  expect_error(ds_protocol(f), "^The protocol file could not be read: it holds a NUL character\\.$")
+  writeBin(c(charToRaw(small_text()), as.raw(0xff)), f)
+  expect_error(ds_protocol(f), "^The protocol file could not be read: it is not UTF-8 text\\.$")
+})
+
+test_that("a very long text is refused, and a long one is read", {
+  long <- function(n) paste0('"A', strrep(" ", n), 'B"')
+  p <- ds_protocol(json_file(small_text('"A made-up protocol for tests"', long(9998))))
+  expect_equal(nchar(p$params$study_title), 10000)
+  expect_error(ds_protocol(json_file(small_text('"A made-up protocol for tests"', long(9999)))),
+               "^The protocol holds a text of more than 10,000 characters\\.$")
+  # A long name is cut short in a message, which keeps its end.
+  expect_error(ds_protocol(json_file(small_text('"name": "Baseline", "epoch": "Treatment", "day": 1', paste0('"name": "', strrep("x", 9000), '"')))),
+               "^The visit x{200}\\.\\.\\. needs a study day, in whole days\\.$")
+})
+
+test_that("a visit or an activity without an id is refused", {
+  expect_error(ds_protocol(json_file(small_text('"id": "v2", "name"', '"name"'))), "^The visit Baseline has no id\\.$")
+  expect_error(ds_protocol(json_file(small_text('"id": "v2", "name": "Baseline"', '"id": " "'))),
+               "^A visit of the protocol has no id\\.$")
+  expect_error(ds_protocol(json_file(small_text('"id": "a2", "name"', '"id": 2, "name"'))),
+               "^The activity Vital signs has no id\\.$")
+})
+
+test_that("of several wrong names the first by code point is the one named", {
+  expect_error(ds_protocol(json_file(small_text('"schedule": {', '"schedule": { "zz": [], "7": [], "Z": [],'))),
+               "^The schedule names the visit id 7, which")
+})
+
+test_that("a protocol without arms says so, and runs once it is given some", {
+  p <- ds_protocol(json_file(small_text('["Placebo", "Low dose", "High dose"]', "[]")))
+  expect_match(p$notes, "^The protocol has no arms, so the study cannot run until", all = FALSE)
+  expect_error(ds_run(protocol = p), "^A study needs at least one arm\\.$")
+  r <- ds_run(list(n_participants = 5, n_sites = 1), protocol = p,
+              reference = list(arms = data.frame(arm_name = "Drug", arm_weight = 1)))
+  ds_close(r)
+  expect_s3_class(r, "sim_data_run")
+})
+
+test_that("a plan too far away is refused with the sentence about it", {
+  far <- "^The visit Week 10 is planned more than 100 years from first dose\\.$"
+  expect_error(ds_run(protocol = json_file(small_text('"day": 71', '"day": 2147483647'))), far)
+  expect_error(ds_run(protocol = json_file(small_text('"day": 71, "before": 7, "after": 7', '"day": 71, "after": 2147483647'))), far)
+  expect_error(ds_run(protocol = json_file(small_text('"day": 71', '"day": 36500'))),
+               "^To reach the last planned visit the study would have to run for more than 240 months\\.")
+  expect_error(
+    ds_run(list(months = 0), reference = list(visit_plan = within(ds_reference("visit_plan"), visit_gaps[8] <- 1e8))),
+    "^The visit Follow-up is planned more than 100 years from first dose\\.$"
+  )
+})

@@ -58,11 +58,12 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   visits <- lapply(items("visits"), function(v) {
     id <- protocol_text(v, "id")
     name <- protocol_text(v, "name")
+    if (!nzchar(id)) stop(if (nzchar(name)) paste("The visit", brief(name)) else "A visit of the protocol", " has no id.", call. = FALSE)
     if (!nzchar(name)) name <- id
     day <- field(v, "day")
-    if (!is_whole(day)) stop("The visit ", name, " needs a study day, in whole days.", call. = FALSE)
+    if (!is_whole(day)) stop("The visit ", brief(name), " needs a study day, in whole days.", call. = FALSE)
     if (day == 0) {
-      stop("The visit ", name, " is on study day 0, which does not exist: day 1 is the day of first dose ",
+      stop("The visit ", brief(name), " is on study day 0, which does not exist: day 1 is the day of first dose ",
         "and day -1 the day before it.",
         call. = FALSE
       )
@@ -76,8 +77,8 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   visits <- visits[order(vapply(visits, function(v) as.numeric(v$day), 0))]
   name <- vapply(visits, `[[`, "", "name")
   id <- vapply(visits, `[[`, "", "id")
-  if (anyDuplicated(name)) stop("There is more than one visit called ", name[duplicated(name)][[1]], ".", call. = FALSE)
-  if (anyDuplicated(id)) stop("The protocol has more than one visit with the id ", id[duplicated(id)][[1]], ".", call. = FALSE)
+  if (anyDuplicated(name)) stop("There is more than one visit called ", brief(name[duplicated(name)][[1]]), ".", call. = FALSE)
+  if (anyDuplicated(id)) stop("The protocol has more than one visit with the id ", brief(id[duplicated(id)][[1]]), ".", call. = FALSE)
   day <- vapply(visits, function(v) as.numeric(v$day), 0)
 
   # The last visit of a treatment epoch ends treatment.
@@ -99,10 +100,14 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
 
   # The activities, and the lab tests each stands for.
   activities <- lapply(items("activities"), function(a) {
+    id <- protocol_text(a, "id")
     name <- protocol_text(a, "name")
+    if (!nzchar(id)) {
+      stop(if (nzchar(name)) paste("The activity", brief(name)) else "An activity of the protocol", " has no id.", call. = FALSE)
+    }
     list(
-      id = protocol_text(a, "id"), name = name, domain = protocol_text(a, "domain"),
-      collects = Filter(nzchar, vapply(items_of(field(a, "collects"), paste("What the activity", name, "collects")), clean_text, ""))
+      id = id, name = name, domain = protocol_text(a, "domain"),
+      collects = Filter(nzchar, vapply(items_of(field(a, "collects"), paste("What the activity", brief(name), "collects")), clean_text, ""))
     )
   })
   act_id <- vapply(activities, `[[`, "", "id")
@@ -115,10 +120,10 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   forms <- list()
   drawn <- list()
   for (i in seq_along(visits)) {
-    here <- vapply(items_of(field(schedule, id[[i]]), paste("The schedule of the visit", name[[i]])), clean_text, "")
+    here <- vapply(items_of(field(schedule, id[[i]]), paste("The schedule of the visit", brief(name[[i]]))), clean_text, "")
     k <- match(here, act_id)
     if (anyNA(k)) {
-      stop("The schedule of the visit ", name[[i]], " names the activity ", here[is.na(k)][[1]],
+      stop("The schedule of the visit ", brief(name[[i]]), " names the activity ", brief(here[is.na(k)][[1]]),
         ", which the protocol does not have.",
         call. = FALSE
       )
@@ -134,10 +139,13 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     forms[[i]] <- data.frame(form_visit = name[[i]], form = form)
     if (length(tests)) drawn[[i]] <- data.frame(lab_visit = name[[i]], lab_n = tests)
   }
-  lost <- setdiff(names(schedule), id)
-  if (length(lost)) stop("The schedule names the visit id ", lost[[1]], ", which the protocol does not have.", call. = FALSE)
+  lost <- sort_c(setdiff(names(schedule), id))
+  if (length(lost)) stop("The schedule names the visit id ", brief(lost[[1]]), ", which the protocol does not have.", call. = FALSE)
 
   arms <- vapply(items("arms"), clean_text, "")
+  if (!length(arms)) {
+    notes <- c(notes, "The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).")
+  }
   if (length(arms) > 1L) {
     notes <- c(notes, "The protocol gives no randomization ratio, so every arm has the same weight.")
   }
@@ -215,24 +223,72 @@ print.sim_data_protocol <- function(x, ...) {
   invisible(x)
 }
 
+# The protocol as a list, from a file or as given. JSON is read as
+# JavaScript reads it, so that a file gives the same study in both engines.
 read_protocol_file <- function(protocol) {
   if (is.character(protocol) && length(protocol) == 1L && !is.na(protocol)) {
     if (!file.exists(protocol) || dir.exists(protocol)) stop("There is no protocol file at ", protocol, ".", call. = FALSE)
-    text <- paste(readLines(protocol, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    unread <- "The protocol file could not be read: "
+    bytes <- readBin(protocol, "raw", file.size(protocol))
+    if (any(bytes == as.raw(0))) stop(unread, "it holds a NUL character.", call. = FALSE)
+    text <- rawToChar(bytes)
+    if (!validUTF8(text)) stop(unread, "it is not UTF-8 text.", call. = FALSE)
+    Encoding(text) <- "UTF-8"
+    text <- sub("^\ufeff", "", text)
     protocol <- tryCatch(
       if (grepl("\\.ya?ml$", protocol, ignore.case = TRUE)) {
         # Never run R code that a file holds.
         yaml::yaml.load(text, eval.expr = FALSE, handlers = list(seq = as.list))
       } else {
-        jsonlite::parse_json(text)
+        last_of_each_name(jsonlite::parse_json(mark_unstorable(text)))
       },
-      error = function(e) stop("The protocol file could not be read: ", conditionMessage(e), call. = FALSE)
+      error = function(e) stop(unread, conditionMessage(e), call. = FALSE)
     )
   }
   if (!is.list(protocol) || !identical(protocol[["format"]], "study.builder/protocol/1")) {
     stop("This is not a protocol of the format study.builder/protocol/1.", call. = FALSE)
   }
+  if (!all_storable(protocol)) stop("The protocol holds a character that cannot be stored.", call. = FALSE)
   protocol
+}
+
+# JSON may escape two things that are no text a database can hold: a NUL and
+# half of a surrogate pair. jsonlite would cut the text there or fail. They
+# are read as U+FFFF, which stands for no character, and refused after.
+mark_unstorable <- function(json) {
+  at <- gregexpr("\\\\(u[0-9A-Fa-f]{4}|.)", json, perl = TRUE)
+  esc <- regmatches(json, at)[[1]]
+  code <- rep(-1L, length(esc))
+  u <- nchar(esc) == 6L
+  code[u] <- strtoi(substring(esc[u], 3L), 16L)
+  if (!any(code == 0L | (code >= 0xD800 & code <= 0xDFFF))) return(json)
+  n <- length(esc)
+  pos <- as.integer(at[[1]])
+  touches <- c(pos[-1] == pos[-n] + 6L, FALSE)[seq_len(n)]
+  high <- code >= 0xD800 & code <= 0xDBFF
+  low <- code >= 0xDC00 & code <= 0xDFFF
+  pair <- high & touches & c(low[-1], FALSE)[seq_len(n)]
+  bad <- code == 0L | (high & !pair) | (low & !c(FALSE, pair[-n])[seq_len(n)])
+  esc[bad] <- "\\uffff"
+  regmatches(json, at) <- list(esc)
+  json
+}
+
+# JSON.parse() keeps the last value of a name given twice, in the place of
+# the first. jsonlite keeps both.
+last_of_each_name <- function(x) {
+  if (!is.list(x)) return(x)
+  nm <- names(x)
+  if (anyDuplicated(nm)) {
+    one <- unique(nm)
+    x <- x[length(nm) + 1L - match(one, rev(nm))]
+  }
+  lapply(x, last_of_each_name)
+}
+
+all_storable <- function(x) {
+  if (is.list(x)) return(all(storable(names(x))) && all(vapply(x, all_storable, TRUE)))
+  !is.character(x) || all(storable(x))
 }
 
 is_whole <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x) && abs(x) <= .Machine$integer.max
@@ -240,6 +296,7 @@ is_whole <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x ==
 # Text of a protocol: without space at its ends; "" for anything but text.
 clean_text <- function(x) {
   if (!is.character(x) || length(x) != 1L || is.na(x)) return("")
+  if (nchar(x) > 10000L) stop("The protocol holds a text of more than 10,000 characters.", call. = FALSE)
   gsub("^[ \t\r\n]+|[ \t\r\n]+$", "", enc2utf8(x))
 }
 # A list of a protocol: an unnamed list, or nothing.

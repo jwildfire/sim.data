@@ -18,7 +18,7 @@
 //
 // No dependencies. All data is simulated.
 
-import { readProtocol } from "./protocol.mjs";
+import { brief, byCodePoint, isReadProtocol, readProtocol, storable } from "./protocol.mjs";
 
 const EVENT_COLS = ["event_id", "parent_id", "event_type", "rep"];
 
@@ -77,8 +77,19 @@ export function seedText(seed) {
     }
     return formatDouble(seed);
   }
-  if (typeof seed === "string") return seed;
+  if (typeof seed === "string") {
+    if (!storable(seed)) throw new Error("`seed` holds a character that cannot be stored.");
+    return seed;
+  }
   throw new Error("`seed` must be one number or one string.");
+}
+
+// The params or the reference given to a run. An empty array counts as
+// nothing given, as an empty list does in R, where the two are one thing.
+function namedList(x, what) {
+  if (Array.isArray(x) && !x.length) return {};
+  if (x === null || typeof x !== "object" || Array.isArray(x)) throw new Error("`" + what + "` must be a named list.");
+  return x;
 }
 
 // R: resolve_params(). Returns { name: { type, value } } in declared order.
@@ -88,13 +99,11 @@ export function seedText(seed) {
 // value outside its declared min and max is refused, never moved to the
 // nearest limit, and so is a sum of parameters above its max (sums).
 export function resolveParams(params, declared, sums = []) {
-  if (params === null || typeof params !== "object" || Array.isArray(params)) {
-    throw new Error("`params` must be a named list.");
-  }
+  params = namedList(params, "params");
   // Own names only: `in` would also find names such as "constructor" or
   // "toString" on the object prototype, which R does not know.
-  const unknown = Object.keys(params).filter((k) => !Object.hasOwn(declared, k));
-  if (unknown.length) throw new Error("Unknown parameter(s): " + unknown.join(", ") + ". See ds_params().");
+  const unknown = Object.keys(params).filter((k) => !Object.hasOwn(declared, k)).sort(byCodePoint);
+  if (unknown.length) throw new Error("Unknown parameter(s): " + brief(unknown.join(", "), 1000) + ". See ds_params().");
   const out = {};
   for (const [nm, d] of Object.entries(declared)) {
     const type = d.type || "string";
@@ -114,6 +123,7 @@ export function resolveParams(params, declared, sums = []) {
       if (!isIsoDate(v)) throw new Error("Parameter " + nm + " must be a date (YYYY-MM-DD).");
     } else if (type === "string") {
       if (typeof v !== "string") throw new Error("Parameter " + nm + " must be a string.");
+      if (!storable(v)) throw new Error("Parameter " + nm + " holds a character that cannot be stored.");
     } else {
       throw new Error("Parameter " + nm + " has unknown type '" + type + "'.");
     }
@@ -178,16 +188,22 @@ async function loadMacros(db, engine, seed) {
 // Accepts and rejects the same rows as R, with the same messages.
 export function setReference(engine, reference) {
   if (reference === null || reference === undefined) return engine;
-  if (typeof reference !== "object" || Array.isArray(reference)) throw new Error("`reference` must be a named list.");
+  reference = namedList(reference, "reference");
+  if (Object.hasOwn(reference, "")) throw new Error("`reference` must be a named list.");
+  const all = engine.reference.map((r) => r.id);
   const open = engine.reference.filter((r) => r.replace).map((r) => r.id);
+  // Names in one order and tables in the package's, so that both engines name
+  // the same one when several are wrong.
+  const given = Object.keys(reference).sort(byCodePoint);
+  const lost = given.find((id) => !all.includes(id));
+  if (lost !== undefined) throw new Error("There is no reference table named " + brief(lost) + ".");
+  const fixed = given.find((id) => !open.includes(id));
+  if (fixed !== undefined) {
+    throw new Error("The rows of reference table " + fixed + " are fixed. You can replace: " + open.join(", ") + ".");
+  }
   const rows = new Map();
-  for (const id of Object.keys(reference)) {
-    const ref = engine.reference.find((r) => r.id === id);
-    if (!ref) throw new Error("There is no reference table named " + id + ".");
-    if (!open.includes(id)) {
-      throw new Error("The rows of reference table " + id + " are fixed. You can replace: " + open.join(", ") + ".");
-    }
-    rows.set(id, referenceRows(reference[id], ref));
+  for (const ref of engine.reference) {
+    if (Object.hasOwn(reference, ref.id)) rows.set(ref.id, referenceRows(reference[ref.id], ref));
   }
   if (!rows.size) return engine;
   return {
@@ -205,8 +221,8 @@ function referenceRows(given, ref) {
   if (!given.length) return [];
   const cols = ref.columns.map((c) => c.name);
   const have = [...new Set(given.flatMap((r) => Object.keys(r)))];
-  const unknown = have.find((c) => !cols.includes(c));
-  if (unknown !== undefined) throw new Error(where + " has no column named " + unknown + ".");
+  const [unknown] = have.filter((c) => !cols.includes(c)).sort(byCodePoint);
+  if (unknown !== undefined) throw new Error(where + " has no column named " + brief(unknown) + ".");
   for (const c of ref.columns) {
     if (!have.includes(c.name) && !c.optional && !c.number_rows) {
       throw new Error(where + " needs the column " + c.name + ".");
@@ -240,6 +256,7 @@ function referenceValue(v, col, where) {
       return v;
     case "VARCHAR":
       if (typeof v !== "string") bad("text");
+      if (!storable(v)) throw new Error(where + col.name + " holds a character that cannot be stored.");
       return v;
     default:
       return bad("left out: columns of type " + col.type + " cannot be set");
@@ -275,7 +292,7 @@ async function checkReference(db, engine) {
   for (const ref of engine.reference) {
     for (const sql of ref.checks || []) {
       const { columns, rows } = await db.query(sql);
-      if (rows.length) throw new Error(rows[0][columns[0]]);
+      if (rows.length) throw new Error(brief(rows[0][columns[0]], 1000));
     }
   }
 }
@@ -356,19 +373,18 @@ function progress(run, workflow, depth) {
 
 // R: ds_run(). Simulates a study and returns the run (keep it for snapshot()).
 // options: params, seed, reference (rows for reference tables, as for
-// setReference), protocol (a parsed protocol file, or what readProtocol()
-// returns; params and reference win over it), maxDepth, onProgress.
+// setReference), protocol (a parsed protocol file, or the very object that
+// readProtocol() returned, not a copy of it; params and reference win over
+// it), maxDepth, onProgress.
 export async function runStudy(db, engine, options = {}) {
   let given = options;
   let notes = [];
-  if (options.protocol) {
-    const p = Object.hasOwn(options.protocol, "notes") && Object.hasOwn(options.protocol, "params")
-      ? options.protocol
-      : readProtocol(options.protocol, engine);
+  if (options.protocol !== null && options.protocol !== undefined) {
+    const p = isReadProtocol(options.protocol) ? options.protocol : readProtocol(options.protocol, engine);
     given = {
       ...options,
-      params: { ...p.params, ...options.params },
-      reference: { ...p.reference, ...options.reference },
+      params: { ...p.params, ...namedList(options.params === undefined ? {} : options.params, "params") },
+      reference: { ...p.reference, ...namedList(options.reference ?? {}, "reference") },
     };
     notes = p.notes;
   }

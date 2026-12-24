@@ -18,18 +18,71 @@ const TABLE_KEYS = [
   "lb_from", "lb_ratio_lo", "lb_ratio_hi", "lb_graded",
 ];
 
+// What readProtocol() returned, so that runStudy() need not guess from an
+// object's keys, which are other people's text, whether it was read here.
+const readHere = new WeakSet();
+export const isReadProtocol = (x) => typeof x === "object" && x !== null && readHere.has(x);
+
 const isRecord = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
 const own = (x, key) => (isRecord(x) && Object.hasOwn(x, key) ? x[key] : undefined);
 const isWhole = (x) => typeof x === "number" && Number.isInteger(x) && Math.abs(x) <= 2147483647;
-const clean = (x) => (typeof x === "string" ? x.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") : "");
+// R: brief(). Someone's text for use in a message.
+export function brief(x, most = 200) {
+  if (x.length <= most) return x;
+  const chars = [...x];
+  return chars.length > most ? chars.slice(0, most).join("") + "..." : x;
+}
+// Whether a text can go into the database as it is (R: storable()): no NUL,
+// no half of a surrogate pair, and no U+FFFF, which is no character.
+export const storable = (x) => !x.includes("\0") && !x.includes("\uffff") && x.isWellFormed();
+const MAX_TEXT = 10000;
+const isSpace = (c) => c === 32 || c === 9 || c === 13 || c === 10;
+// R: clean_text(). Trims by stepping in from each end: a pattern for the end
+// takes time that grows with the square of a long run of spaces.
+function clean(x) {
+  if (typeof x !== "string") return "";
+  if (x.length > MAX_TEXT && (x.length > 2 * MAX_TEXT || [...x].length > MAX_TEXT)) {
+    throw new Error("The protocol holds a text of more than 10,000 characters.");
+  }
+  let from = 0;
+  let to = x.length;
+  while (from < to && isSpace(x.charCodeAt(from))) from += 1;
+  while (to > from && isSpace(x.charCodeAt(to - 1))) to -= 1;
+  return x.slice(from, to);
+}
 const text = (x, key) => clean(own(x, key));
 const lower = (x) => x.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const upper = (x) => x.replace(/[a-z]/g, (c) => c.toUpperCase());
 const add = (list, x) => {
   if (!list.includes(x)) list.push(x);
 };
+// R: sort_c(). By code point, where < compares by UTF-16 unit.
+export function byCodePoint(a, b) {
+  const x = [...a];
+  const y = [...b];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] !== y[i]) return x[i].codePointAt(0) - y[i].codePointAt(0);
+  }
+  return x.length - y.length;
+}
 const twice = (list) => list.find((x, i) => list.indexOf(x) !== i);
 const byNumber = (a, b) => a - b;
+
+// R: all_storable(). Every text and every key of a parsed document. A list
+// of what is left to look at, not recursion, so that depth is no limit.
+function allStorable(document) {
+  const left = [document];
+  while (left.length) {
+    const x = left.pop();
+    if (typeof x === "string" && !storable(x)) return false;
+    if (typeof x !== "object" || x === null) continue;
+    for (const key of Object.keys(x)) {
+      if (!Array.isArray(x) && !storable(key)) return false;
+      left.push(x[key]);
+    }
+  }
+  return true;
+}
 
 // A list of a protocol, or nothing.
 function itemsOf(x, what) {
@@ -40,17 +93,20 @@ function itemsOf(x, what) {
 
 export function readProtocol(protocol, engine) {
   if (own(protocol, "format") !== FORMAT) throw new Error("This is not a protocol of the format " + FORMAT + ".");
+  if (!allStorable(protocol)) throw new Error("The protocol holds a character that cannot be stored.");
   const items = (key) => itemsOf(own(protocol, key), "The protocol's " + key);
   const notes = [];
 
   const visits = items("visits").map((v) => {
     const id = text(v, "id");
-    const name = text(v, "name") || id;
+    const said = text(v, "name");
+    if (!id) throw new Error((said ? "The visit " + brief(said) : "A visit of the protocol") + " has no id.");
+    const name = said || id;
     const day = own(v, "day");
-    if (!isWhole(day)) throw new Error("The visit " + name + " needs a study day, in whole days.");
+    if (!isWhole(day)) throw new Error("The visit " + brief(name) + " needs a study day, in whole days.");
     if (day === 0) {
       throw new Error(
-        "The visit " + name + " is on study day 0, which does not exist: day 1 is the day of first dose " +
+        "The visit " + brief(name) + " is on study day 0, which does not exist: day 1 is the day of first dose " +
           "and day -1 the day before it."
       );
     }
@@ -59,9 +115,9 @@ export function readProtocol(protocol, engine) {
   if (!visits.length) throw new Error("The protocol has no visits.");
   visits.sort((a, b) => a.day - b.day);
   const sameName = twice(visits.map((v) => v.name));
-  if (sameName !== undefined) throw new Error("There is more than one visit called " + sameName + ".");
+  if (sameName !== undefined) throw new Error("There is more than one visit called " + brief(sameName) + ".");
   const sameId = twice(visits.map((v) => v.id));
-  if (sameId !== undefined) throw new Error("The protocol has more than one visit with the id " + sameId + ".");
+  if (sameId !== undefined) throw new Error("The protocol has more than one visit with the id " + brief(sameId) + ".");
 
   // The last visit of a treatment epoch ends treatment.
   const treats = itemsOf(own(own(protocol, "design"), "epochs"), "The protocol's list of epochs")
@@ -75,12 +131,14 @@ export function readProtocol(protocol, engine) {
 
   // The activities, and the lab tests each stands for.
   const activities = items("activities").map((a) => {
+    const id = text(a, "id");
     const name = text(a, "name");
+    if (!id) throw new Error((name ? "The activity " + brief(name) : "An activity of the protocol") + " has no id.");
     return {
-      id: text(a, "id"),
+      id,
       name,
       domain: text(a, "domain"),
-      collects: itemsOf(own(a, "collects"), "What the activity " + name + " collects").map(clean).filter((x) => x !== ""),
+      collects: itemsOf(own(a, "collects"), "What the activity " + brief(name) + " collects").map(clean).filter((x) => x !== ""),
     };
   });
   const labs = labReader(engine);
@@ -90,11 +148,11 @@ export function readProtocol(protocol, engine) {
   const visitForms = [];
   const visitLabs = [];
   visits.forEach((v, i) => {
-    const ids = itemsOf(own(schedule, v.id), "The schedule of the visit " + v.name).map(clean);
+    const ids = itemsOf(own(schedule, v.id), "The schedule of the visit " + brief(v.name)).map(clean);
     const lost = ids.find((id) => !activities.some((a) => a.id === id));
     if (lost !== undefined) {
       throw new Error(
-        "The schedule of the visit " + v.name + " names the activity " + lost + ", which the protocol does not have."
+        "The schedule of the visit " + brief(v.name) + " names the activity " + brief(lost) + ", which the protocol does not have."
       );
     }
     const here = activities.filter((a, k) => ids.includes(a.id) && activities.findIndex((b) => b.id === a.id) === k);
@@ -108,10 +166,13 @@ export function readProtocol(protocol, engine) {
     for (const form of forms) visitForms.push({ form_visit: v.name, form });
     for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_n: n });
   });
-  const lost = Object.keys(schedule ?? {}).find((id) => !visits.some((v) => v.id === id));
-  if (lost !== undefined) throw new Error("The schedule names the visit id " + lost + ", which the protocol does not have.");
+  const [lost] = Object.keys(schedule ?? {}).filter((id) => !visits.some((v) => v.id === id)).sort(byCodePoint);
+  if (lost !== undefined) throw new Error("The schedule names the visit id " + brief(lost) + ", which the protocol does not have.");
 
   const arms = items("arms").map(clean);
+  if (!arms.length) {
+    notes.push("The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).");
+  }
   if (arms.length > 1) notes.push("The protocol gives no randomization ratio, so every arm has the same weight.");
 
   // The study record.
@@ -153,7 +214,7 @@ export function readProtocol(protocol, engine) {
       if (!isWhole(v[key])) throw new Error("Reference table visit_plan, row " + (i + 1) + ": " + key + " must be a whole number.");
     }
   });
-  return {
+  const settings = {
     params,
     reference: {
       arms: arms.map((arm_name, i) => ({ arm_n: i + 1, arm_name, arm_weight: 1 })),
@@ -165,7 +226,14 @@ export function readProtocol(protocol, engine) {
     },
     notes,
   };
+  readHere.add(settings);
+  return settings;
 }
+
+// Words that do not change which test a lab name means, when it ends in them.
+const ENDINGS = [
+  " concentration", " count", " of blood", " in blood", " in serum or plasma", " in serum plasma", " in serum", " in plasma",
+];
 
 // R: lab_reader(). Looks lab tests up in lab_catalog by name and collects
 // what a protocol asks for.
@@ -194,9 +262,8 @@ function labReader(engine) {
       .replace(/^ | $/g, "");
   const lookUp = (x, kinds) => {
     const full = plain(x);
-    const short = full.replace(
-      /( concentration| count| of blood| in blood| in serum or plasma| in serum plasma| in serum| in plasma)+$/, ""
-    );
+    let short = full;
+    for (let end; (end = ENDINGS.find((e) => short.endsWith(e))); ) short = short.slice(0, -end.length);
     for (const key of [full, short]) {
       const i = known.get(key);
       if (i !== undefined && kinds.includes(catalog[i].cat_kind)) return i;

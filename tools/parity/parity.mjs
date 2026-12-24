@@ -29,6 +29,7 @@
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +55,19 @@ const byDay = (visit_plan) => ({
     .flatMap((form_visit) => ["VISIT", "VS", "LB"].map((form) => ({ form_visit, form }))),
   pk_samples: [],
 });
+
+// Protocol files made from the small one of the tests by replacing a piece of
+// its text, so that they can hold what no object can: a name given twice.
+const smallText = fs.readFileSync(path.join(repo, "tests", "testthat", "fixtures", "protocol_small.json"), "utf8");
+const madeDir = fs.mkdtempSync(path.join(os.tmpdir(), "parity-"));
+process.on("exit", () => fs.rmSync(madeDir, { recursive: true, force: true }));
+const made = (i, from, to) => {
+  if (!smallText.includes(from)) throw new Error("The small protocol does not hold " + from);
+  const file = path.join(madeDir, "protocol-" + i + ".json");
+  fs.writeFileSync(file, smallText.replace(from, () => to));
+  return file;
+};
+const smallStudy = { n_participants: 12, n_sites: 2 };
 
 // The made-up protocols of the tests, and any files named on the command
 // line; each engine reads the file with its own reader.
@@ -165,6 +179,31 @@ const CASES = [
     reference: { arms: [{ arm_name: "Drug", arm_weight: 2 }, { arm_name: "None", arm_weight: 1 }] },
     as_of: ["2024-05-31"],
   },
+  // A file whose own keys look like settings already read, and names twice.
+  ...[
+    ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
+    ['"day": 71', '"day": 29, "day": 71'],
+    ['"name": "Example 12"', '"name": "First", "name": "Second"'],
+    ['"v5": ["a2"]', '"v5": ["a2"], "v5": ["a6"]'],
+    ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": ["\\ud83d\\ude00", "\\\\u0000"]'],
+  ].map(([from, to], i) => ({ name: "made-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("ok" + i, from, to) })),
+  // Protocols both engines refuse, with the same sentence.
+  ...[
+    ['"format": "study.builder/protocol/1"', '"format": "nonsense", "params": {}, "reference": {}'],
+    ['"Low dose"', '"Low\\u0000dose"'], ['"Low dose"', '"Low\\udc00dose"'], ['"source"', '"sou\\ud800rce"'],
+    ['"id": "v2", "name"', '"name"'], ['"schedule": {', '"schedule": { "zz": [], "7": [],'],
+    ['"schedule": {', '"schedule": { "": ["a1"],'], ['"A made-up protocol for tests"', '"' + "a".repeat(10001) + '"'],
+    ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": []'],
+    ['"day": 71', '"day": 2147483647'], ['"day": 71', '"day": 36500'], ['"after": 7', '"after": 2147483647'],
+  ].map(([from, to], i) => ({
+    name: "bad-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("bad" + i, from, to), error: true,
+  })),
+  // Empty lists are nothing given; the other shapes are refused alike.
+  { name: "empty-lists", seed: 17, params: [], reference: [], as_of: ["2024-06-30"] },
+  { name: "bad-params-list", seed: 1, params: [5], error: true },
+  { name: "bad-reference-list", seed: 1, params: {}, reference: [5], error: true },
+  { name: "bad-params-text", seed: 1, params: { study_title: "x\uffff" }, error: true },
+  { name: "bad-params-names", seed: 1, params: { zz: 1, 7: 1, Z: 1 }, error: true },
   // Rows both engines refuse, with the same sentence.
   ...[
     { visit_plan: [] }, byDay([{ visnam: "A" }, { visnam: "B" }]), byDay([{ visnam: "A", visit_day: 1 }, { visnam: "B" }]),
@@ -180,6 +219,9 @@ const CASES = [
     ...[0, -1, 1.5, "2", null, true].map((w) => ({ arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "B", arm_weight: w }] })),
     { arms: [{ arm_name: "A", arm_weight: 1 }, { arm_name: "A", arm_weight: 1 }] }, { arms: [{ arm_name: " ", arm_weight: 1 }] },
     { arms: [{ arm_n: 1, arm_name: "A", arm_weight: 1 }, { arm_n: 1, arm_name: "B", arm_weight: 1 }] },
+    { arms: { a: { arm_name: "A", arm_weight: 1 } } }, { arms: {} }, { "": [] }, { zz: [], 7: [] },
+    { arms: [{ zz: 1, 7: 1 }] }, { arms: [{ arm_name: "x\uffff", arm_weight: 1 }] },
+    { visit_plan: [{ visnam: "A", visit_day: 2147483647, visit_after: 3 }] },
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },

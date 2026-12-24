@@ -42,6 +42,15 @@ test_that("rows that cannot be used stop the run with one sentence", {
   expect_error(try_reference(geography = forms), "^The rows of reference table geography are fixed\\.")
   expect_error(try_reference(forms), "must be a named list")
   expect_error(try_reference(visit_forms = "VS"), "must be a data frame or a list of rows")
+  # Rows under names are not a list of rows, in either engine.
+  expect_error(try_reference(visit_forms = list(a = as.list(forms[1, ]))), "must be a data frame or a list of rows")
+  # Of several wrong names, the first by code point.
+  expect_error(try_reference(zz = forms, Z = forms), "^There is no reference table named Z\\.$")
+  expect_error(try_reference(visit_forms = cbind(forms, zz = 1, Z = 1)), "has no column named Z\\.$")
+  bad <- forms
+  bad$form[1] <- "a\xffb"
+  expect_error(try_reference(visit_forms = bad),
+               "^Reference table visit_forms, row 1: form holds a character that cannot be stored\\.$")
   expect_error(try_reference(visit_forms = forms["form"]), "^Reference table visit_forms needs the column form_visit\\.$")
   expect_error(try_reference(visit_forms = cbind(forms, x = 1)), "has no column named x\\.$")
   forms$form[2] <- NA
@@ -54,7 +63,10 @@ test_that("rows that cannot be used stop the run with one sentence", {
   expect_error(try_reference(lab_tests = labs), "row 3: lb_lo must be a number\\.$")
   labs$lb_lo[3] <- 500
   expect_error(try_reference(lab_tests = labs), "^The lab test Alkaline Phosphatase needs lb_min, lb_lo")
-  expect_error(ds_reference("nowhere"), "There is no reference table named nowhere")
+  expect_error(ds_reference("nowhere"), "^There is no reference table named nowhere\\.$")
+  for (x in list(c("arms", "visit_plan"), NA_character_, 1, character())) {
+    expect_error(ds_reference(x), "^`table` must be the name of one reference table, such as \"arms\"\\.$")
+  }
 })
 
 # Text that would do harm if it were pasted into SQL or a page.

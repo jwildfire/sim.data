@@ -10,12 +10,13 @@
 pkgload::load_all(".", quiet = TRUE, export_all = FALSE, helpers = FALSE)
 source(file.path("tests", "testthat", "helper-protocol.R"))
 files <- commandArgs(trailingOnly = TRUE)
+workflows <- ds_workflows()
 if (identical(files, "--keep")) {
   for (f in protocol_fixtures(file.path("tests", "testthat", "fixtures"))) {
-    writeLines(protocol_json(ds_protocol(f), pretty = TRUE), protocol_settings_file(f), useBytes = TRUE)
+    writeLines(protocol_json(ds_protocol(f, workflows), pretty = TRUE), protocol_settings_file(f), useBytes = TRUE)
   }
 } else {
-  one <- function(f) tryCatch(protocol_json(ds_protocol(f)), error = function(e) {
+  one <- function(f) tryCatch(protocol_json(ds_protocol(f, workflows)), error = function(e) {
     jsonlite::toJSON(list(error = conditionMessage(e)), auto_unbox = TRUE)
   })
   out <- paste0("[", paste(vapply(files, function(f) as.character(one(f)), ""), collapse = ","), "]")

@@ -29,7 +29,8 @@
 #' @return A `sim_data_run` object: an environment holding the connection
 #'   (`con`), the seed, the resolved parameters, the workflows, the step
 #'   trace, the elapsed seconds and, with a protocol, `notes`: what the
-#'   protocol asks for that is not simulated.
+#'   protocol asks for that is not simulated. The notes are about the protocol
+#'   as it was read, before anything in `params` or `reference` replaced it.
 #' @export
 #' @examples
 #' r <- ds_run(list(n_participants = 20, n_sites = 3), seed = 1)
@@ -42,7 +43,7 @@ ds_run <- function(params = list(), seed = 1, workflows = ds_workflows(), con = 
   if (!is.null(protocol)) {
     if (!inherits(protocol, "sim_data_protocol")) protocol <- ds_protocol(protocol, workflows)
     params <- over(protocol$params, params, "`params` must be a named list.")
-    reference <- over(protocol$reference, reference, "`reference` must be a named list.")
+    reference <- over(protocol$reference, reference %||% list(), "`reference` must be a named list.")
     notes <- protocol$notes
   }
   workflows <- set_reference(workflows, reference)
@@ -146,6 +147,7 @@ new_run <- function(params, seed, workflows, con, max_depth, verbose) {
   if (length(seed) != 1L || is.na(seed) || !(is.numeric(seed) || is.character(seed))) {
     stop("`seed` must be one number or one string.", call. = FALSE)
   }
+  if (is.character(seed) && !storable(seed)) stop("`seed` holds a character that cannot be stored.", call. = FALSE)
   if (is.numeric(seed) && seed != round(seed)) {
     stop("A numeric `seed` must be a whole number.", call. = FALSE)
   }
@@ -205,9 +207,9 @@ resolve_params <- function(params, declared, sums = list()) {
   if (!is.list(params) || (length(params) && is.null(names(params)))) {
     stop("`params` must be a named list.", call. = FALSE)
   }
-  unknown <- setdiff(names(params), names(declared))
+  unknown <- sort_c(setdiff(names(params), names(declared)))
   if (length(unknown)) {
-    stop("Unknown parameter(s): ", paste(unknown, collapse = ", "),
+    stop("Unknown parameter(s): ", brief(paste(unknown, collapse = ", "), 1000L),
       ". See ds_params().",
       call. = FALSE
     )
@@ -236,6 +238,7 @@ resolve_params <- function(params, declared, sums = list()) {
       date = parse_date_param(v, nm),
       string = {
         if (!is.character(v)) stop("Parameter ", nm, " must be a string.", call. = FALSE)
+        if (!storable(v)) stop("Parameter ", nm, " holds a character that cannot be stored.", call. = FALSE)
         v
       },
       stop("Parameter ", nm, " has unknown type '", type, "'.", call. = FALSE)

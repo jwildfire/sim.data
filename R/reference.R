@@ -31,9 +31,10 @@
 ds_reference <- function(table = NULL, workflows = ds_workflows()) {
   open <- Filter(function(r) isTRUE(r$replace), workflows$reference)
   if (is.null(table)) return(lapply(open, reference_df))
-  if (!is.character(table) || length(table) != 1L || !table %in% names(workflows$reference)) {
-    stop("There is no reference table named ", format(table), ".", call. = FALSE)
+  if (!is.character(table) || length(table) != 1L || is.na(table)) {
+    stop("`table` must be the name of one reference table, such as \"arms\".", call. = FALSE)
   }
+  if (!table %in% names(workflows$reference)) stop("There is no reference table named ", brief(table), ".", call. = FALSE)
   reference_df(workflows$reference[[table]])
 }
 
@@ -59,15 +60,18 @@ set_reference <- function(workflows, reference) {
     stop("`reference` must be a named list.", call. = FALSE)
   }
   open <- names(Filter(function(r) isTRUE(r$replace), workflows$reference))
-  for (id in names(reference)) {
-    ref <- workflows$reference[[id]]
-    if (is.null(ref)) stop("There is no reference table named ", id, ".", call. = FALSE)
-    if (!id %in% open) {
-      stop("The rows of reference table ", id, " are fixed. You can replace: ", paste(open, collapse = ", "), ".",
-        call. = FALSE
-      )
-    }
-    workflows$reference[[id]]$rows <- reference_rows(reference[[id]], ref)
+  # Names in one order and tables in the package's, so that both engines name
+  # the same one when several are wrong.
+  lost <- sort_c(setdiff(names(reference), names(workflows$reference)))
+  if (length(lost)) stop("There is no reference table named ", brief(lost[[1]]), ".", call. = FALSE)
+  fixed <- sort_c(setdiff(names(reference), open))
+  if (length(fixed)) {
+    stop("The rows of reference table ", fixed[[1]], " are fixed. You can replace: ", paste(open, collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
+  for (id in intersect(open, names(reference))) {
+    workflows$reference[[id]]$rows <- reference_rows(reference[[id]], workflows$reference[[id]])
   }
   workflows
 }
@@ -80,6 +84,8 @@ reference_rows <- function(given, ref) {
     given <- lapply(seq_len(nrow(given)), function(i) {
       lapply(given, function(x) if (is.factor(x)) as.character(x[[i]]) else x[[i]])
     })
+  } else if (!is.null(names(given))) {
+    given <- NULL
   }
   named <- function(r) is.list(r) && length(r) && !is.null(names(r)) && all(nzchar(names(r)))
   if (!is.list(given) || !all(vapply(given, named, logical(1)))) {
@@ -88,8 +94,8 @@ reference_rows <- function(given, ref) {
   if (!length(given)) return(list())
   cols <- vapply(ref$columns, `[[`, character(1), "name")
   have <- unique(unlist(lapply(given, names)))
-  unknown <- setdiff(have, cols)
-  if (length(unknown)) stop(where, " has no column named ", unknown[[1]], ".", call. = FALSE)
+  unknown <- sort_c(setdiff(have, cols))
+  if (length(unknown)) stop(where, " has no column named ", brief(unknown[[1]]), ".", call. = FALSE)
   for (c in ref$columns) {
     if (!c$name %in% have && !isTRUE(c$optional) && !isTRUE(c$number_rows)) {
       stop(where, " needs the column ", c$name, ".", call. = FALSE)
@@ -125,10 +131,25 @@ reference_value <- function(v, col, where) {
     DATE = format(tryCatch(parse_date_param(v, col$name), error = function(e) bad("a date (YYYY-MM-DD)")), "%Y-%m-%d"),
     VARCHAR = {
       if (!one || !is.character(v)) bad("text")
-      enc2utf8(v)
+      v <- enc2utf8(v)
+      if (!storable(v)) stop(where, col$name, " holds a character that cannot be stored.", call. = FALSE)
+      v
     },
     bad(paste0("left out: columns of type ", col$type, " cannot be set"))
   )
+}
+
+# Someone's text for use in a message: R cuts a long message off without a
+# word, and JavaScript does not.
+brief <- function(x, most = 200L) ifelse(nchar(x) > most, paste0(substr(x, 1L, most), "..."), x)
+
+# Whether each text can go into the database as it is: whole UTF-8, and
+# without U+FFFF, which is no character (mark_unstorable() uses it).
+storable <- function(x) {
+  x <- enc2utf8(as.character(x))
+  ok <- validUTF8(x)
+  ok[ok] <- !grepl("\uffff", x[ok], fixed = TRUE)
+  ok
 }
 
 # Run the checks the reference tables declare, on the loaded rows and the
@@ -138,7 +159,7 @@ check_reference <- function(con, workflows) {
   for (ref in workflows$reference) {
     for (sql in ref$checks) {
       found <- DBI::dbGetQuery(con, sql)
-      if (nrow(found)) stop(found[[1]][[1]], call. = FALSE)
+      if (nrow(found)) stop(brief(found[[1]][[1]], 1000L), call. = FALSE)
     }
   }
   invisible(NULL)
