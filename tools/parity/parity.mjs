@@ -77,7 +77,7 @@ const smallStudy = { n_participants: 12, n_sites: 2 };
 // The made-up protocols of the tests, and any files named on the command
 // line; each engine reads the file with its own reader.
 const protocolFiles = [
-  ...["protocol_small.json", "protocol_hostile.json"].map((f) => path.join(repo, "tests", "testthat", "fixtures", f)),
+  ...["protocol_small.json", "protocol_hostile.json", "protocol_full.json"].map((f) => path.join(repo, "tests", "testthat", "fixtures", f)),
   ...process.argv.slice(2).map((f) => path.resolve(f)),
 ];
 
@@ -218,6 +218,8 @@ const CASES = [
     ['"name": "Example 12"', '"name": "First", "name": "Second"'],
     ['"v5": ["a2"]', '"v5": ["a2"], "v5": ["a6"]'],
     ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": ["\\ud83d\\ude00", "\\\\u0000"]'],
+    ['"visits": [', '"\u{1F600}": 1, "zz": null, "__proto__": 1, "age": null, "acronym": "", "visits": ['],
+    ['"id": "a2", "name": "Vital signs", "domain": "VS"', '"id": "a2", "name": "VITAL \u017Figns"'],
   ].map(([from, to], i) => ({ name: "made-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("ok" + i, from, to) })),
   {
     name: "protocol-weighted-arms", seed: 16, params: smallStudy,
@@ -227,6 +229,7 @@ const CASES = [
   ...[
     ['"Low dose"', '{ "name": "Low dose", "weight": "2" }'], ['"Low dose"', '{ "name": "Low dose", "weight": 0 }'], ['"Low dose"', '{ "weight": 2 }'],
     ['"format": "study.builder/protocol/1"', '"format": "nonsense", "params": {}, "reference": {}'],
+    ['"format": "study.builder/protocol/1"', '"study": { "versions": [] }, "usdmVersion": "4.0.0"'],
     ['"Low dose"', '"Low\\u0000dose"'], ['"Low dose"', '"Low\\udc00dose"'], ['"source"', '"sou\\ud800rce"'],
     ['"id": "v2", "name"', '"name"'], ['"schedule": {', '"schedule": { "zz": [], "7": [],'],
     ['"schedule": {', '"schedule": { "": ["a1"],'], ['"A made-up protocol for tests"', '"' + "a".repeat(10001) + '"'],

@@ -1,0 +1,57 @@
+{
+  "params": {
+    "study_end": "last_visit",
+    "therapeutic_area": ""
+  },
+  "reference": {
+    "arms": [],
+    "lab_tests": [],
+    "pk_samples": [],
+    "visit_forms": [
+      {
+        "form_visit": "v1",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "v1",
+        "form": "DM"
+      },
+      {
+        "form_visit": "v1",
+        "form": "IE"
+      },
+      {
+        "form_visit": "v2",
+        "form": "VISIT"
+      },
+      {
+        "form_visit": "v2",
+        "form": "DS"
+      }
+    ],
+    "visit_labs": [],
+    "visit_plan": [
+      {
+        "visit_n": 1,
+        "visit_name": "v1",
+        "visit_gaps": null,
+        "visit_day": 1,
+        "visit_before": 0,
+        "visit_after": 0,
+        "ends_treatment": false,
+        "if_left_early": null
+      },
+      {
+        "visit_n": 2,
+        "visit_name": "v2",
+        "visit_gaps": null,
+        "visit_day": 29,
+        "visit_before": 0,
+        "visit_after": 0,
+        "ends_treatment": true,
+        "if_left_early": null
+      }
+    ]
+  },
+  "notes": ["The protocol does not say which visits are treatment, so treatment ends at the last visit.", "The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: phase, indication, title, product."]
+}

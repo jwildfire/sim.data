@@ -1,9 +1,21 @@
 small <- test_path("fixtures", "protocol_small.json")
 small_list <- function() jsonlite::read_json(small)
 
+# The text of a file: the small protocol with one piece replaced.
+small_text <- function(from = "", to = "") {
+  text <- paste(readLines(small, encoding = "UTF-8"), collapse = "\n")
+  if (nzchar(from)) stopifnot(grepl(from, text, fixed = TRUE))
+  if (nzchar(from)) sub(from, to, text, fixed = TRUE) else text
+}
+json_file <- function(text) {
+  f <- tempfile(fileext = ".json")
+  writeLines(text, f, useBytes = TRUE)
+  f
+}
+
 test_that("the settings read from each made-up protocol are the ones kept for both engines", {
   files <- protocol_fixtures(test_path("fixtures"))
-  expect_length(files, 2)
+  expect_length(files, 4)
   for (f in files) {
     kept <- jsonlite::read_json(protocol_settings_file(f))
     expect_equal(jsonlite::parse_json(protocol_json(ds_protocol(f))), kept, info = basename(f))
@@ -72,6 +84,57 @@ test_that("a study follows its protocol, and what the caller gives wins", {
   expect_identical(own$params[c("study_end", "months")], list(study_end = "months", months = 6L))
   expect_setequal(ds_table(own, "raw_randomization")$arm, "Drug")
   expect_identical(ds_table(own, "raw_study")$therapeutic_area, "Rheumatology")
+})
+
+test_that("the format's own examples are read: facts, weighted arms, and what is left out", {
+  p <- ds_protocol(test_path("fixtures", "protocol_full.json"))
+  expect_identical(p$params$therapeutic_area, "Invented medicine")
+  expect_identical(p$params$product, "Samplumab")
+  expect_identical(p$reference$arms$arm_weight, c(1, 2))
+  expect_match(p$notes, "^In the protocol and not simulated: acronym, short_title, age, eligibility\\.$", all = FALSE)
+  expect_false(any(grepl("made up|therapeutic area|does not know", p$notes)))
+  r <- ds_run(list(n_participants = 60, n_sites = 3), seed = 9, protocol = p)
+  on.exit(ds_close(r))
+  st <- ds_table(r, "raw_study")
+  expect_identical(c(st$therapeutic_area, st$product, st$phase), c("Invented medicine", "Samplumab", "P2"))
+  expect_setequal(ds_table(r, "raw_randomization")$arm, c("Placebo", "Samplumab"))
+  # Only a format and two visits: it needs arms, and no more.
+  bare <- test_path("fixtures", "protocol_minimal.json")
+  expect_error(ds_run(protocol = bare), "^A study needs at least one arm\\.$")
+  m <- ds_run(list(n_participants = 10, n_sites = 2), protocol = bare, reference = list(arms = data.frame(arm_name = "Drug", arm_weight = 1)))
+  on.exit(ds_close(m), add = TRUE)
+  expect_setequal(ds_table(m, "raw_visit")$foldername, c("v1", "v2"))
+})
+
+test_that("a field sim.data does not know is named in a note", {
+  p <- small_list()
+  p$colour <- "red"
+  p$visits[[1]]$room <- 4
+  p$visits[[2]]$room <- 5
+  p$arms[[1]] <- list(name = "Placebo", weight = 1, dose = "0")
+  expect_match(ds_protocol(p)$notes, "^Fields of the protocol that sim.data does not know \\(3\\): arms.dose; colour; visits.room\\.$", all = FALSE)
+})
+
+test_that("a USDM file is refused with what to do about it", {
+  says <- "^This is a CDISC USDM file, which sim.data does not read\\. Open it in study.builder and save it as a protocol file"
+  f <- json_file('{"study": {"id": null, "versions": []}, "usdmVersion": "4.0.0"}')
+  expect_error(ds_protocol(f), says)
+  expect_error(ds_run(protocol = f), says)
+})
+
+test_that("an activity with no name goes by its id, and one with no domain by its words", {
+  p <- small_list()
+  p$activities <- list(
+    list(id = "Pulse"), list(id = "a2", name = "Bloods", collects = list("Serum albumin")),
+    list(id = "a3", name = "Adverse events"), list(id = "a4", name = "Weight", domain = NULL), list(id = "a5", name = "ECG")
+  )
+  p$activities[[4]]["domain"] <- list(NULL)
+  p$schedule <- list(v1 = list("Pulse", "a2"), v2 = list("a3", "a4", "a5"))
+  got <- ds_protocol(p)
+  at <- function(v) got$reference$visit_forms$form[got$reference$visit_forms$form_visit == v]
+  expect_identical(at("Screening"), c("VISIT", "DM", "IE", "VS", "LB"))
+  expect_false("VS" %in% at("Baseline"))
+  expect_match(got$notes, "not simulated (2): Weight; ECG.", fixed = TRUE, all = FALSE)
 })
 
 test_that("an arm is a name, or a name and its weight", {
@@ -179,18 +242,6 @@ test_that("a protocol that cannot be used says why in one sentence", {
   })
   expect_error(ds_run(list(enroll_months = 1), protocol = small), "^Enrollment is too short for the screening")
 })
-
-# The text of a file: the small protocol with one piece replaced.
-small_text <- function(from = "", to = "") {
-  text <- paste(readLines(small, encoding = "UTF-8"), collapse = "\n")
-  if (nzchar(from)) stopifnot(grepl(from, text, fixed = TRUE))
-  if (nzchar(from)) sub(from, to, text, fixed = TRUE) else text
-}
-json_file <- function(text) {
-  f <- tempfile(fileext = ".json")
-  writeLines(text, f, useBytes = TRUE)
-  f
-}
 
 test_that("a name given twice in a JSON file counts the last time, as in JavaScript", {
   p <- ds_protocol(json_file(small_text('"day": 71', '"day": 29, "day": 71')))

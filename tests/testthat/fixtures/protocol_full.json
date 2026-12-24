@@ -1,0 +1,232 @@
+{
+  "format": "study.builder/protocol/1",
+  "name": "MADE-UP-01",
+  "title": "A Made-up Phase 2 Study of Samplumab in Adults with an Invented Condition",
+  "acronym": "MADEUP",
+  "short_title": "Samplumab in an Invented Condition",
+  "source": {
+    "kind": "example",
+    "version": "",
+    "timeline": "Main",
+    "file": "Written by hand for study.builder; no real trial, product or person is in it.",
+    "repository": "https://github.com/jwildfire/study.builder",
+    "commit": "",
+    "path": "protocols/examples/full.protocol.json",
+    "license": "Apache-2.0",
+    "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "attribution": "A made-up example of study.builder’s.",
+    "changes": "None.",
+    "edited": false
+  },
+  "phase": "P2",
+  "indication": "Invented condition",
+  "therapeutic_area": "Invented medicine",
+  "product": "Samplumab",
+  "participants": 90,
+  "age": {
+    "min": 18,
+    "max": 75,
+    "unit": "Year"
+  },
+  "arms": [
+    "Placebo",
+    {
+      "name": "Samplumab",
+      "weight": 2
+    }
+  ],
+  "epochs": [
+    "Screening",
+    "Treatment"
+  ],
+  "visits": [
+    {
+      "id": "v1",
+      "name": "Screening",
+      "epoch": "Screening",
+      "day": -14,
+      "before": 7,
+      "after": 0
+    },
+    {
+      "id": "v2",
+      "name": "Baseline",
+      "epoch": "Treatment",
+      "day": 1,
+      "before": 0,
+      "after": 0
+    },
+    {
+      "id": "v3",
+      "name": "Week 4",
+      "epoch": "Treatment",
+      "day": 29,
+      "before": 3,
+      "after": 3
+    }
+  ],
+  "activities": [
+    {
+      "id": "a1",
+      "name": "Vital signs",
+      "domain": "VS",
+      "collects": [
+        "Systolic blood pressure",
+        "Pulse rate"
+      ]
+    },
+    {
+      "id": "a2",
+      "name": "Chemistry",
+      "domain": "LB",
+      "collects": [
+        "Creatinine"
+      ]
+    },
+    {
+      "id": "a3",
+      "name": "Symptom score",
+      "domain": null,
+      "collects": []
+    }
+  ],
+  "schedule": {
+    "v1": [
+      "a1",
+      "a2"
+    ],
+    "v2": [
+      "a1",
+      "a2",
+      "a3"
+    ],
+    "v3": [
+      "a1",
+      "a2",
+      "a3"
+    ]
+  },
+  "design": {
+    "model": "Parallel Study",
+    "blinding": "Double Blind Study",
+    "arms": [
+      {
+        "name": "Placebo",
+        "type": "Placebo Control Arm",
+        "about": "Matching placebo"
+      },
+      {
+        "name": "Samplumab",
+        "type": "Investigational Arm",
+        "about": "Samplumab 10 mg"
+      }
+    ],
+    "epochs": [
+      {
+        "name": "Screening",
+        "type": "Screening Epoch",
+        "about": "Up to 14 days"
+      },
+      {
+        "name": "Treatment",
+        "type": "Treatment Epoch",
+        "about": "Four weeks"
+      }
+    ],
+    "cells": [
+      {
+        "arm": "Placebo",
+        "epoch": "Screening",
+        "elements": [
+          {
+            "name": "Screening",
+            "type": "No treatment",
+            "about": "Up to 14 days before the first dose"
+          }
+        ]
+      },
+      {
+        "arm": "Placebo",
+        "epoch": "Treatment",
+        "elements": [
+          {
+            "name": "Placebo",
+            "about": "Once a day"
+          }
+        ]
+      },
+      {
+        "arm": "Samplumab",
+        "epoch": "Screening",
+        "elements": [
+          {
+            "name": "Screening",
+            "type": "No treatment",
+            "about": "Up to 14 days before the first dose"
+          }
+        ]
+      },
+      {
+        "arm": "Samplumab",
+        "epoch": "Treatment",
+        "elements": [
+          {
+            "name": "Samplumab",
+            "about": "10 mg once a day"
+          }
+        ]
+      }
+    ],
+    "objectives": [
+      {
+        "level": "Primary Objective",
+        "text": "To compare samplumab with placebo on the symptom score.",
+        "endpoints": [
+          {
+            "id": "e1",
+            "level": "Primary Endpoint",
+            "text": "Change from baseline in the Symptom score at Week 4"
+          }
+        ]
+      }
+    ],
+    "estimands": [
+      {
+        "name": "Main estimand",
+        "summary": "Difference in means",
+        "population": "Everyone randomized",
+        "endpoint": "e1",
+        "interventions": [
+          "Samplumab",
+          "Placebo"
+        ],
+        "events": [
+          {
+            "text": "Stopping treatment early",
+            "strategy": "Treatment policy"
+          }
+        ]
+      }
+    ],
+    "population": {
+      "about": "Adults with an invented condition",
+      "completes": 80,
+      "sex": "Both",
+      "analysis": [
+        "Everyone randomized"
+      ]
+    }
+  },
+  "eligibility": {
+    "inclusion": [
+      "Adults aged 18 to 75 years.",
+      "A symptom score of either:\n- 10 or more at screening\n- 8 or more at screening and at baseline"
+    ],
+    "exclusion": [
+      "Resting heart rate <50 or >100 beats per minute."
+    ]
+  },
+  "notes": [
+    "1 other timeline in the file is not simulated (Early Termination): the times within a visit, and what happens off the schedule."
+  ]
+}

@@ -1,11 +1,11 @@
 {
   "params": {
-    "therapeutic_area": "",
     "study_end": "last_visit",
     "study_id": "Example-12",
     "phase": "P2",
     "indication": "Gout",
     "study_title": "A made-up protocol for tests",
+    "therapeutic_area": "",
     "n_planned": 90
   },
   "reference": {

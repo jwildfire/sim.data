@@ -19,8 +19,12 @@
 #'   laboratory, and not for clinical use;
 #' * its arms (`arms`), each a name, or a name and a weight; a name alone has
 #'   weight 1;
-#' * its name, phase, indication, title and planned number of participants,
-#'   for the study record.
+#' * its name, phase, indication, title, therapeutic area, product and planned
+#'   number of participants, for the study record.
+#'
+#' `acronym`, `short_title`, `age` and `eligibility` are known and not
+#' simulated. A USDM file itself is refused: study.builder reads it and saves
+#' it as a protocol file.
 #'
 #' The notes describe the protocol itself, not what a caller of [ds_run()]
 #' puts in its place. In a JSON file that gives a name twice, the last one
@@ -113,10 +117,11 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     if (!nzchar(id)) {
       stop(if (nzchar(name)) paste("The activity", brief(name)) else "An activity of the protocol", " has no id.", call. = FALSE)
     }
-    list(
-      id = id, name = name, domain = protocol_text(a, "domain"),
-      collects = Filter(nzchar, vapply(items_of(field(a, "collects"), paste("What the activity", brief(name), "collects")), clean_text, ""))
-    )
+    if (!nzchar(name)) name <- id
+    collects <- Filter(nzchar, vapply(items_of(field(a, "collects"), paste("What the activity", brief(name), "collects")), clean_text, ""))
+    # A domain of null says that it is not simulated; one left out is worked out.
+    domain <- if ("domain" %in% names(a)) protocol_text(a, "domain") else domain_of(c(name, collects))
+    list(id = id, name = name, domain = domain, collects = collects)
   })
   act_id <- vapply(activities, `[[`, "", "id")
   schedule <- p[["schedule"]]
@@ -176,19 +181,24 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   }
 
   # The study record.
-  params <- list(therapeutic_area = "", study_end = "last_visit")
+  params <- list(study_end = "last_visit")
   study_id <- gsub("^-|-$", "", gsub("[^A-Za-z0-9]+", "-", protocol_text(p, "name")))
   if (nzchar(study_id)) params$study_id <- study_id
-  facts <- c(phase = "phase", indication = "indication", study_title = "title")
+  facts <- c(phase = "phase", indication = "indication", study_title = "title", product = "product", therapeutic_area = "therapeutic_area")
   for (nm in names(facts)) {
     v <- protocol_text(p, facts[[nm]])
     if (nzchar(v)) params[[nm]] <- v
   }
-  missing <- c(facts[setdiff(names(facts), names(params))], "product")
-  notes <- c(
-    notes, "The protocol names no therapeutic area, so the study record leaves it empty.",
-    paste0("Not in the protocol, so made up on the study record: ", paste(missing, collapse = ", "), ".")
-  )
+  missing <- facts[setdiff(names(facts), names(params))]
+  if ("therapeutic_area" %in% missing) {
+    # Its default is an area, Oncology, which this protocol does not name.
+    params$therapeutic_area <- ""
+    notes <- c(notes, "The protocol names no therapeutic area, so the study record leaves it empty.")
+    missing <- setdiff(missing, "therapeutic_area")
+  }
+  if (length(missing)) {
+    notes <- c(notes, paste0("Not in the protocol, so made up on the study record: ", paste(missing, collapse = ", "), "."))
+  }
   planned <- p[["participants"]]
   if (is_whole(planned) && planned > 0) {
     params$n_planned <- as.integer(planned)
@@ -197,6 +207,14 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     ))
   }
 
+  shown <- Filter(function(key) !is.null(p[[key]]) && !identical(p[[key]], ""), c("acronym", "short_title", "age", "eligibility"))
+  if (length(shown)) notes <- c(notes, paste0("In the protocol and not simulated: ", paste(shown, collapse = ", "), "."))
+  unknown <- unknown_fields(p)
+  if (length(unknown)) {
+    notes <- c(notes, paste0(
+      "Fields of the protocol that sim.data does not know (", length(unknown), "): ", brief(listed(unknown), 1000L), "."
+    ))
+  }
   if (length(unused)) {
     notes <- c(notes, paste0("Activities that are not simulated (", length(unused), "): ", listed(unused), "."))
   }
@@ -249,6 +267,38 @@ print.sim_data_protocol <- function(x, ...) {
   invisible(x)
 }
 
+# The fields of the format study.builder/protocol/1, for those that this
+# reader does not know: of the protocol itself, and of what its lists hold.
+protocol_fields <- c(
+  "format", "name", "title", "acronym", "short_title", "source", "phase", "indication", "therapeutic_area", "product",
+  "participants", "age", "arms", "epochs", "visits", "activities", "schedule", "design", "eligibility", "notes"
+)
+item_fields <- list(
+  arms = c("name", "weight"), visits = c("id", "name", "epoch", "day", "before", "after"),
+  activities = c("id", "name", "domain", "collects")
+)
+unknown_fields <- function(p) {
+  within <- lapply(names(item_fields), function(key) {
+    extra <- setdiff(unlist(lapply(p[[key]], function(x) if (is.list(x)) names(x))), item_fields[[key]])
+    if (length(extra)) paste0(key, ".", extra)
+  })
+  sort_c(c(setdiff(names(p), protocol_fields), unlist(within)))
+}
+
+# The domain an activity stands for, by its name and what it collects, in
+# words the format's own package uses; "" for none.
+domain_of <- function(words) {
+  said <- tolower_ascii(paste(words, collapse = " "))
+  known <- c(
+    VS = "vital|blood pressure|temperature|weight|height|pulse|heart rate|respirat",
+    LB = paste0("hematolog|haematolog|chemistry|urinalysis|uninalysis|laborator|\\blabs?\\b|a1c|serolog|coagulation|",
+                "specimen|blood sample|serum|plasma"),
+    AE = "adverse"
+  )
+  for (domain in names(known)) if (grepl(known[[domain]], said, perl = TRUE)) return(domain)
+  ""
+}
+
 # The protocol as a list, from a file or as given. JSON is read as
 # JavaScript reads it, so that a file gives the same study in both engines.
 read_protocol_file <- function(protocol) {
@@ -275,6 +325,13 @@ read_protocol_file <- function(protocol) {
         last_of_each_name(jsonlite::parse_json(mark_unstorable(text)))
       },
       error = function(e) stop(unread, conditionMessage(e), call. = FALSE)
+    )
+  }
+  if (is.list(protocol) && is.null(protocol[["format"]]) && is.list(protocol[["study"]]) &&
+      any(c("usdmVersion", "systemName") %in% names(protocol))) {
+    stop("This is a CDISC USDM file, which sim.data does not read. Open it in study.builder and save it as a protocol file, ",
+      "of the format study.builder/protocol/1; then use that file.",
+      call. = FALSE
     )
   }
   if (!is.list(protocol) || !identical(protocol[["format"]], "study.builder/protocol/1")) {

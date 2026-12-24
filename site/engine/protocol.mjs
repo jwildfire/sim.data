@@ -92,7 +92,44 @@ function itemsOf(x, what) {
   return x;
 }
 
+// R: unknown_fields(). The fields that the format has, for those it has not:
+// of the protocol itself, and of what its lists hold.
+const FIELDS = [
+  "format", "name", "title", "acronym", "short_title", "source", "phase", "indication", "therapeutic_area", "product",
+  "participants", "age", "arms", "epochs", "visits", "activities", "schedule", "design", "eligibility", "notes",
+];
+const ITEM_FIELDS = {
+  arms: ["name", "weight"], visits: ["id", "name", "epoch", "day", "before", "after"],
+  activities: ["id", "name", "domain", "collects"],
+};
+function unknownFields(protocol) {
+  const extra = new Set(Object.keys(protocol).filter((key) => !FIELDS.includes(key)));
+  for (const [list, known] of Object.entries(ITEM_FIELDS)) {
+    for (const x of own(protocol, list) ?? []) {
+      if (isRecord(x)) for (const key of Object.keys(x)) if (!known.includes(key)) extra.add(list + "." + key);
+    }
+  }
+  return [...extra].sort(byCodePoint);
+}
+
+// R: domain_of(). The domain an activity stands for, by its name and what it
+// collects, in words the format's own package uses; "" for none.
+const DOMAIN_WORDS = [
+  ["VS", /vital|blood pressure|temperature|weight|height|pulse|heart rate|respirat/],
+  ["LB", /hematolog|haematolog|chemistry|urinalysis|uninalysis|laborator|\blabs?\b|a1c|serolog|coagulation|specimen|blood sample|serum|plasma/],
+  ["AE", /adverse/],
+];
+function domainOf(words) {
+  const said = lower(words.join(" "));
+  return DOMAIN_WORDS.find(([, pattern]) => pattern.test(said))?.[0] ?? "";
+}
+
 export function readProtocol(protocol, engine) {
+  if ((own(protocol, "format") ?? null) === null && typeof own(protocol, "study") === "object" && protocol.study !== null &&
+      (Object.hasOwn(protocol, "usdmVersion") || Object.hasOwn(protocol, "systemName"))) {
+    throw new Error("This is a CDISC USDM file, which sim.data does not read. Open it in study.builder and save it as a protocol file, " +
+      "of the format " + FORMAT + "; then use that file.");
+  }
   if (own(protocol, "format") !== FORMAT) throw new Error("This is not a protocol of the format " + FORMAT + ".");
   if (!allStorable(protocol)) throw new Error("The protocol holds a character that cannot be stored.");
   const items = (key) => itemsOf(own(protocol, key), "The protocol's " + key);
@@ -133,14 +170,13 @@ export function readProtocol(protocol, engine) {
   // The activities, and the lab tests each stands for.
   const activities = items("activities").map((a) => {
     const id = text(a, "id");
-    const name = text(a, "name");
-    if (!id) throw new Error((name ? "The activity " + brief(name) : "An activity of the protocol") + " has no id.");
-    return {
-      id,
-      name,
-      domain: text(a, "domain"),
-      collects: itemsOf(own(a, "collects"), "What the activity " + brief(name) + " collects").map(clean).filter((x) => x !== ""),
-    };
+    const said = text(a, "name");
+    const name = said || id;
+    if (!id) throw new Error((said ? "The activity " + brief(said) : "An activity of the protocol") + " has no id.");
+    const collects = itemsOf(own(a, "collects"), "What the activity " + brief(name) + " collects").map(clean).filter((x) => x !== "");
+    // A domain of null says that it is not simulated; one left out is worked out.
+    const domain = Object.hasOwn(a, "domain") ? text(a, "domain") : domainOf([name, ...collects]);
+    return { id, name, domain, collects };
   });
   const schedule = own(protocol, "schedule") ?? null;
   if (schedule !== null && !isRecord(schedule)) throw new Error("The protocol's schedule must list activities by visit id.");
@@ -197,18 +233,23 @@ export function readProtocol(protocol, engine) {
   if (arms.length > 1 && !arms.some((a) => a.weighed)) notes.push("The protocol gives no randomization ratio, so every arm has the same weight.");
 
   // The study record.
-  const params = { therapeutic_area: "", study_end: "last_visit" };
+  const params = { study_end: "last_visit" };
   const studyId = text(protocol, "name").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (studyId) params.study_id = studyId;
   const missing = [];
-  for (const [nm, key] of [["phase", "phase"], ["indication", "indication"], ["study_title", "title"]]) {
+  for (const [nm, key] of [
+    ["phase", "phase"], ["indication", "indication"], ["study_title", "title"], ["product", "product"],
+  ]) {
     const v = text(protocol, key);
     if (v) params[nm] = v;
     else missing.push(key);
   }
-  missing.push("product");
-  notes.push("The protocol names no therapeutic area, so the study record leaves it empty.");
-  notes.push("Not in the protocol, so made up on the study record: " + missing.join(", ") + ".");
+  params.therapeutic_area = text(protocol, "therapeutic_area");
+  if (!params.therapeutic_area) {
+    // Its default is an area, Oncology, which this protocol does not name.
+    notes.push("The protocol names no therapeutic area, so the study record leaves it empty.");
+  }
+  if (missing.length) notes.push("Not in the protocol, so made up on the study record: " + missing.join(", ") + ".");
   const planned = own(protocol, "participants");
   if (isWhole(planned) && planned > 0) {
     params.n_planned = planned;
@@ -217,6 +258,12 @@ export function readProtocol(protocol, engine) {
     );
   }
 
+  const shown = ["acronym", "short_title", "age", "eligibility"].filter((key) => (own(protocol, key) ?? "") !== "");
+  if (shown.length) notes.push("In the protocol and not simulated: " + shown.join(", ") + ".");
+  const unknown = unknownFields(protocol);
+  if (unknown.length) {
+    notes.push("Fields of the protocol that sim.data does not know (" + unknown.length + "): " + brief(unknown.join("; "), 1000) + ".");
+  }
   const say = (words, names) => {
     const list = [...names];
     if (list.length) notes.push(words + " (" + list.length + "): " + list.join("; ") + ".");
