@@ -18,13 +18,16 @@
 # (Raw_ConMeds, and gsm_schema_own_columns in helper-gsm-schema.R) are extras,
 # not differences; any other added table or column fails.
 
+# The studies of the reference's seeds, each with its three snapshots.
+schema_snaps <- gsm_schema_snapshots(gsm_schema_seeds(gsm_schema_read(test_path("fixtures", "gsm_datasim_schema.json"))))
+
 test_that("the raw tables match the gsm.datasim schema, apart from the known differences", {
   schema <- gsm_schema_read(test_path("fixtures", "gsm_datasim_schema.json"))
   known <- readLines(test_path("fixtures", "gsm_schema_known_differences.txt"), warn = FALSE)
   known <- known[nzchar(known)]
   # Value lists are written out in full, so a change in any value shows.
   expect_false(any(grepl(" more$", known)))
-  res <- gsm_schema_compare(schema, gsm_schema_snapshots(gsm_schema_seeds(schema)))
+  res <- gsm_schema_compare(schema, schema_snaps)
 
   new <- setdiff(res$differences, known)
   gone <- setdiff(known, res$differences)
@@ -91,7 +94,7 @@ test_that("every column is compared by value or says why it is not", {
 
 test_that("the comparison sees each kind of change", {
   schema <- gsm_schema_read(test_path("fixtures", "gsm_datasim_schema.json"))
-  snaps <- gsm_schema_snapshots(1:2)
+  snaps <- schema_snaps[grepl("^seed [12] ", names(schema_snaps))]
   base <- gsm_schema_compare(schema, snaps)$differences
   # The lines a change adds. `last` changes the last snapshot only.
   new_lines <- function(change, last = FALSE) {

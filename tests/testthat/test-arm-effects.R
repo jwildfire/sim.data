@@ -4,14 +4,23 @@
 arms <- data.frame(arm_name = c("Placebo", "Low", "High"), arm_weight = c(2L, 1L, 1L))
 score <- data.frame(score_name = "Total", score_base = 24, score_sd = 6.5, score_change = 2.5)
 params <- list(n_participants = 500, n_sites = 5, liver_rate = 0.1, query_rate = 0)
+# The lab tests an effect or a liver course touches, and a few besides: a run
+# with all thirty takes half as long again.
+some_labs <- ds_reference("lab_tests")
+some_labs <- some_labs[some_labs$lab_name %in% c(
+  "Alanine Aminotransferase", "Aspartate Aminotransferase", "Total Bilirubin", "Creatinine", "Sodium", "Glucose",
+  "Hemoglobin", "Hematocrit", "Erythrocytes", "Leukocytes", "Neutrophils", "Platelets"
+), ]
 effects <- function(on, of = NA_character_, times = NA_real_, add = NA_real_, arm = "High") {
   data.frame(effect_arm = arm, effect_on = on, effect_of = of, effect_times = times, effect_add = add)
 }
 study <- function(e = NULL, p = params, ...) {
-  ref <- utils::modifyList(list(
-    arms = arms, scores = score, visit_ecgs = data.frame(ecg_visit = c("VISIT 1", "VISIT 4")),
+  ref <- list(
+    arms = arms, scores = score, lab_tests = some_labs, visit_ecgs = data.frame(ecg_visit = c("VISIT 1", "VISIT 4")),
     visit_scores = data.frame(score_visit = c("VISIT 1", "VISIT 4", "Follow-up"), score_name = "Total")
-  ), list(...))
+  )
+  # Whole tables in place of these, not column by column.
+  ref[names(list(...))] <- list(...)
   ds_run(p, seed = 1, reference = c(ref, if (!is.null(e)) list(arm_effects = e)))
 }
 every_table <- function(run) {
@@ -25,19 +34,23 @@ plain <- every_table(plain_run)
 arm_of <- function(subjid) plain$raw_randomization$arm[match(subjid, plain$raw_randomization$subjid)]
 on_arm <- function(x, arm = "High") x[arm_of(person(x)) %in% arm, ]
 
+# The rows of everyone who is not on the arm High. Rows of a site count over
+# its participants (Raw_SDRWORKLOAD).
+rest <- function(x) {
+  who <- person(x)
+  x <- x[!is.na(who) & !arm_of(who) %in% "High", ]
+  rownames(x) <- NULL
+  x
+}
+plain_rest <- lapply(plain, rest)
+
 # The tables of a study with effects on the arm High, after checking that no
 # one else has another row.
 affected <- function(...) {
   r <- study(...)
   on.exit(ds_close(r))
   now <- every_table(r)
-  rest <- function(x) {
-    # Rows of a site count over its participants (Raw_SDRWORKLOAD).
-    x <- x[!is.na(person(x)) & !arm_of(person(x)) %in% "High", ]
-    rownames(x) <- NULL
-    x
-  }
-  for (t in names(plain)) expect_identical(rest(now[[t]]), rest(plain[[t]]), info = t)
+  for (t in names(plain)) expect_identical(rest(now[[t]]), plain_rest[[t]], info = t)
   now
 }
 
