@@ -49,10 +49,46 @@ sapply(snaps, function(s) nrow(s$Raw_AE))
 ds_close(run)
 ```
 
-- `ds_params()` lists the study parameters and their defaults.
+- `ds_params()` lists the study parameters, their defaults and their limits (see "Parameters" below).
 - `ds_event_log(run)` lists every event, and `ds_trace(run)` shows which step made what.
 - `ds_graph()` describes every workflow, for drawing.
 - A default run takes about two seconds.
+
+## Parameters
+
+`ds_run()` takes these as a named list; `ds_params()` gives the same table in R.
+A value outside its range stops the run with a message that names the range, in R
+and in the browser; nothing is moved to the nearest limit. `death_rate` and
+`dropout_rate` must add up to at most 1. The largest values of `n_participants`,
+`n_sites`, `months`, `visit_gap_days` and `entry_lag_mean`, and the range of
+`start_dt`, are ceilings, each tried out, not limits of the method: the largest
+`n_participants` takes minutes and gigabytes of memory.
+
+| Parameter | Default | Range | What it is |
+|---|---|---|---|
+| `study_id` | DS-001 | any text | Study identifier, the `studyid` of every table |
+| `n_participants` | 100 | 0 to 100,000 | Participants screened |
+| `n_sites` | 10 | 1 to 5,000 | Sites |
+| `start_dt` | 2024-01-01 | 1900-01-01 to 2100-12-31 | First day of the study |
+| `months` | 12 | 1 to 240 | Length of the study in calendar months |
+| `enroll_months` | 6 | 1 to 240 | Length of the enrollment period in calendar months; above `months` it counts as `months` |
+| `screen_fail_rate` | 0.25 | 0 to 1 | Share of screened participants who fail screening |
+| `ae_rate` | 0.5 | 0 to 3 | Adverse events per participant per 30 days on study |
+| `conmed_prob` | 0.4 | 0 to 1 | Chance that an adverse event is treated with medication |
+| `conmed_repeat_prob` | 0.1 | 0 to 1 | Chance that the first medication of a treated adverse event is given a second time |
+| `conmed_dup_rate` | 0 | 0 to 1 | Share of medication records entered twice |
+| `visit_gap_days` | 28 | 1 to 365 | Days between scheduled visits |
+| `entry_lag_mean` | 4 | 0 to 365 | Mean days from an activity to its data entry, before the site's own factor |
+| `query_rate` | 0.25 | 0 to 2 | Chance that an entered form raises a query (from 1 up, every form does); half of it is the chance of a re-query |
+| `death_rate` | 0.05 | 0 to 1 | Share of enrolled participants whose fate is death on study |
+| `dropout_rate` | 0.15 | 0 to 1 | Share of enrolled participants who leave early |
+| `ie_violation_rate` | 0.05 | 0 to 1 | Share of enrolled participants enrolled despite a criterion not met |
+| `pd_rate` | 0.25 | 0 to 1 | Protocol deviations per enrolled participant per 30 days on study |
+| `consent_withdrawal_share` | 0.4 | 0 to 1 | Share of those leaving early who withdraw consent; the rest are lost to follow-up |
+| `anticancer_prob` | 0.5 | 0 to 1 | Chance of new anticancer therapy before leaving early or dying |
+| `burden_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_BURDEN row |
+| `sdr_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_SDRWORKLOAD row |
+| `site_status_missing_rate` | 0.08 | 0 to 1 | Share of sites with a blank `site_status` |
 
 ## Raw domains
 
@@ -282,7 +318,7 @@ The full guide, with a worked example, is
 
 The Demo page runs the same SQL in `site/engine/sim.data-engine.mjs`, a small
 JavaScript engine over DuckDB-Wasm. `tools/parity/` checks that it makes
-exactly the rows the R package makes: it runs five studies in both engines and
+exactly the rows the R package makes: it runs six studies in both engines and
 compares every table, the snapshots (with their row order) and the order of
 every statement, then runs a small set of test workflows that skip steps by
 `when` and stop with errors, and checks that both engines accept or reject the
