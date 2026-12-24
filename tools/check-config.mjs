@@ -19,7 +19,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { readConfig } from "../site/engine/sim.data-engine.mjs";
+import { configOf, readConfig, resolveParams, setReference } from "../site/engine/sim.data-engine.mjs";
+import { readProtocol } from "../site/engine/protocol.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURES = path.join(ROOT, "tests/testthat/fixtures");
@@ -68,6 +69,38 @@ for (const f of files) {
   if (!same) bad++;
   console.log((same ? "equal     " : "DIFFERENT ") + f.file + ": " + (js.error ?? Object.keys(js.settings.params).length + " settings"));
   if (!same) console.log("  JavaScript " + JSON.stringify(js).slice(0, 600) + "\n  R          " + JSON.stringify(r).slice(0, 600));
+}
+if (!given.length) {
+  // What only a JavaScript caller can hand over: a Map, a Set or bytes, which
+  // some YAML readers make, would pass for empty if they were not refused.
+  const refused = (what, read, sentence) => {
+    let said = "read without a word";
+    try {
+      read();
+    } catch (e) {
+      said = e.message;
+    }
+    if (!sentence.test(said)) bad++;
+    console.log((sentence.test(said) ? "refused   " : "DIFFERENT ") + what + ": " + said);
+  };
+  const study = (more) => ({ format: "study.portfolio/study/1", id: "a", origin: "simulated", seed: 1, ...more });
+  const protocol = (more) => ({ format: "study.builder/protocol/1", visits: [{ id: "v1", name: "A", day: 1 }], ...more });
+  const odd = /^The (study file|protocol) holds something that is not text, a number, true or false, a list, or names and values, such as a Map or a Set\.$/;
+  const map = new Map([["n_sites", 3]]);
+  refused("a Map for a part", () => readConfig(study({ conduct: map }), engine), odd);
+  refused("a Set for a part", () => readConfig(study({ findings: new Set(["n_sites"]) }), engine), odd);
+  refused("a Map for a row", () => readConfig(study({ protocol: { arms: [new Map([["arm_name", "A"]])] } }), engine), odd);
+  refused("bytes for a value", () => readConfig(study({ protocol: { phase: new Uint8Array(2) } }), engine), odd);
+  refused("a Map in a protocol", () => readProtocol(protocol({ design: new Map([["epochs", []]]) }), engine), odd);
+  refused("a Map for params", () => resolveParams(map, engine.params), /^`params` must be a named list\.$/);
+  refused("a Map for reference", () => setReference(engine, map), /^`reference` must be a named list\.$/);
+  // A seed that some readers would not have exactly is written as a text.
+  const params = Object.fromEntries(Object.entries(engine.params).map(([name, d]) => [name, d.default]));
+  for (const [seed, want] of [["2147483647", 2147483647], ["2147483648", "2147483648"], ["-3000000000", "-3000000000"], ["007", "007"]]) {
+    const got = configOf({ engine, seed, params: { ...params, study_id: "a" } }).seed;
+    if (got !== want) bad++;
+    console.log((got === want ? "equal     " : "DIFFERENT ") + "the seed " + seed + " is written as " + JSON.stringify(got));
+  }
 }
 console.log(bad ? "study file check: " + bad + " different" : "study file check: ok");
 process.exit(bad ? 1 : 0);

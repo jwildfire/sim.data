@@ -224,6 +224,11 @@ const CASES = [
     ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": ["\\ud83d\\ude00", "\\\\u0000"]'],
     ['"visits": [', '"\u{1F600}": 1, "zz": null, "__proto__": 1, "age": null, "acronym": "", "visits": ['],
     ['"id": "a2", "name": "Vital signs", "domain": "VS"', '"id": "a2", "name": "VITAL \u017Figns"'],
+    // Sizes that are not a whole number above 0, and the file's own notes.
+    ...['"90"', "30.5", "-5", "0", "true", "[90]"].map((n) => ['"participants": 90', '"participants": ' + n]),
+    ['"participants": 90', '"participants": null'],
+    ['"notes": [', '"notes": ["One\\n\\u001b[31mtwo \\u202e", "", " One\\n\\u001b[31mtwo \\u202e ", 5, null, "' + "\u{1F600}y".repeat(501) + '", '],
+    ['"name": "Informed consent"', '"name": "Informed\\u0007\\nconsent"'],
   ].map(([from, to], i) => ({ name: "made-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("ok" + i, from, to) })),
   {
     name: "protocol-weighted-arms", seed: 16, params: smallStudy,
@@ -242,7 +247,10 @@ const CASES = [
     ['"id": "v2", "name"', '"name"'], ['"schedule": {', '"schedule": { "zz": [], "7": [],'],
     ['"schedule": {', '"schedule": { "": ["a1"],'], ['"A made-up protocol for tests"', '"' + "a".repeat(10001) + '"'],
     ['"arms": ["Placebo", "Low dose", "High dose"]', '"arms": []'],
-    ['"day": 71', '"day": 2147483647'], ['"day": 71', '"day": 36500'], ['"after": 7', '"after": 2147483647'],
+    ['"day": 71', '"day": 2147483647'], ['"day": 71', '"day": 36500'], ['"participants": 90', '"participants": 3000000000'], ['"participants": 90', '"participants": 1000001'],
+    ['"notes": [', '"notes": { "a": 1 }, "more": ['], ['"notes": [', '"notes": ["' + "a".repeat(10001) + '", '],
+    ['"notes": [', '"notes": [' + '"n", '.repeat(5000)],
+    ['"Low dose"', '"Low\\u001b[31m\\ndose", "Low\\u001b[31m\\ndose"'], ['"after": 7', '"after": 2147483647'],
   ].map(([from, to], i) => ({
     name: "bad-protocol-" + (i + 1), seed: 16, params: smallStudy, protocol: made("bad" + i, from, to), error: true,
   })),
@@ -258,6 +266,20 @@ const CASES = [
       conduct: { n_sites: 2, dropout_rate: 0.1 + 0.2, ae_rate: 0.9 },
     }),
   },
+  // A protocol in the call stands in for the file's protocol part: one written
+  // in full, one that names a file, and one with nothing there.
+  ...["protocol_small.json", "protocol_full.json"].map((file) => ({
+    name: "config-other-" + file, params: { n_participants: 20 }, protocol: path.join(repo, "tests", "testthat", "fixtures", file), write: true,
+    config: keptStudies().find((s) => s.file === "study_all-parts.yaml").document, as_of: ["2024-03-31"],
+  })),
+  {
+    name: "config-nothing-to-stand-in-for", params: {}, protocol: protocolFiles[2],
+    config: study({ protocol: { study_id: "case-1" }, conduct: { n_sites: 2, n_participants: 12, screen_fail_rate: 0.1 } }),
+  },
+  {
+    name: "config-names-a-lost-file", params: {}, protocol: protocolFiles[2],
+    config: study({ protocol: { file: "gone.json", phase: "P9" }, conduct: { n_sites: 2, n_participants: 12 } }),
+  },
   { name: "config-planned-size", params: {}, config: study({ protocol: { file: SMALL, n_planned: 9 }, conduct: { n_sites: 2 } }), write: true },
   ...[
     { findings: { ae_rate: 0.3 } }, { conduct: { arms: [] } }, { conduct: { file: SMALL } }, { conduct: { n_people: 3, 7: 1 } },
@@ -269,6 +291,8 @@ const CASES = [
     { origin: "public" }, { origin: null }, { origin: ["public"] }, { format: null }, { format: "study.portfolio/study/2" },
     { conduct: JSON.parse("[".repeat(150) + "]".repeat(150)) }, { protocol: { file: 5 } }, { protocol: { file: { format: "nonsense" } } },
     { protocol: { file: { study: {}, usdmVersion: "3.0.0" } } }, { protocol: { arms: { a: 1 } } },
+    { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { arm_effects: [] } }, { protocol: { scores: 1 } }, { findings: { arm_effects: null } },
+    { conduct: { "a\u001b[31m\nError: \u202eb\u2028": 1 } }, { "x\r\ny": 1 },
     { conduct: JSON.parse('{"__proto__": 1}') }, { conduct: { toString: 1 } }, JSON.parse('{"__proto__": 1}'),
   ].map((more, i) => ({ name: "bad-config-" + (i + 1), params: {}, config: study(more), error: true })),
   ...[5, [], [1], {}].map((config, i) => ({ name: "no-config-" + (i + 1), params: {}, config, error: true })),
@@ -301,15 +325,16 @@ const CASES = [
     { lab_tests: [lab("No room", { lb_max: 56 })] },
     { lab_tests: [lab("Huge", { lb_max: 1.7e308 })] }, { lab_tests: [lab("Huge", { lb_min: -1.7e308, lb_hi: 1.7e308, lb_max: 1.7e308 })] },
     { lab_tests: [lab("A"), lab("B", { lb_test_n: 2, lb_from: 1, lb_ratio_lo: 1, lb_ratio_hi: 1e300 })] },
-    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 36501, pktpt: "A", pk_time: "B" }] },
-    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 2147483647, pktpt: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 36501, pk_name: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 2147483647, pk_name: "A", pk_time: "B" }] },
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },
     { visit_forms: [{ form_visit: "Screening", form: null }] },
     { visit_forms: [{ form_visit: "Screening", form: "VS" }, { form_visit: "Screening", form: "VS" }] },
-    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 1.5, pktpt: "A", pk_time: "B" }] },
-    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 0, pktpt: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 1.5, pk_name: "A", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 0, pk_name: "A\u001b[31m\nB", pk_time: "B" }] },
+    { pk_samples: [{ pk_visit: "VISIT 1", pk_day: 1, pktpt: "A", pk_time: "B" }] },
     { lab_tests: [lab("A", { lb_lo: "7" })] }, { lab_tests: [lab("A", { lb_lo: 60 })] },
     { lab_tests: [lab("A", { lb_graded: "yes" })] }, { lab_tests: [lab("A"), lab("A", { lb_test_n: 2 })] },
     { lab_tests: [lab("A", { lb_from: 9, lb_ratio_lo: 1, lb_ratio_hi: 2 })] },
@@ -438,7 +463,8 @@ async function jsCase(c) {
   let run;
   let config = c.config;
   const file = config?.protocol?.file;
-  if (typeof file === "string") {
+  // A file that is not there is not read: a protocol in the call stands in for it.
+  if (typeof file === "string" && fs.existsSync(path.join(repo, file))) {
     config = { ...config, protocol: { ...config.protocol, file: JSON.parse(fs.readFileSync(path.join(repo, file), "utf8")) } };
   }
   try {
