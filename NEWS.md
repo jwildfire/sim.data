@@ -1,3 +1,62 @@
+# sim.data 0.9.0
+
+A snapshot can now have the names the workflows of gsm's packages read, so its tables
+go straight into gsm.mapping. It is a choice you make in the call. All data is still
+simulated, and no simulated row changed: the same settings and seed give the same rows
+as in 0.8.0, and a snapshot without the new argument is the same as before.
+
+## Breaking changes
+
+- For anyone who writes workflows: `ds_workflows()` now reads the `gsm` name of a
+  column. It refuses one that is not letters, digits and `_`, one that is `event_id` or
+  `entered_dt`, and two columns of a table that would have one name there, in upper or
+  lower case. 0.8.0 took any.
+- For code that reads the list of columns in `ds_graph()`, `ds_workflows()`,
+  `graph.json` or `engine.json`: four more columns have a `gsm` name. They are
+  `sfreas` of Raw_ENROLL, `edc_site_id` of Raw_BURDEN, and `study_id` and `site_id` of
+  Raw_SDRWORKLOAD. The default snapshot still has them under their own names.
+
+## Tables for gsm's packages
+
+- New argument `names` of `ds_snapshot()` and `ds_snapshots()`. `names = "gsm"` gives
+  the same rows in the same order, with these differences:
+  - Columns have the names gsm.mapping's workflows read, such as `invid` for
+    `pi_number` in Raw_SITE. The help of `ds_snapshot()` lists every one.
+  - Raw_SUBJ also has `arm`, the treatment arm of each enrolled participant. If you
+    hold the treatment codes, hide it as you hide that of Raw_Randomization. It shows
+    from the day of enrollment, which can be before Raw_Randomization has the record.
+  - Raw_LB also has the unit (`lbresu`) and the normal range (`lbnrlo`, `lbnrhi`) of
+    each result, and `lbresn`, the same number as `rptresn`.
+  - Site ids start with `SITE` and not with `0X`, in every table that has one:
+    `SITE001`. A reader of CSV files can take `0X001` for a number. `ds_table()` and
+    the default snapshot keep `0X001`.
+- Leave out the engine's own columns for gsm's workflows, with `engine_columns = FALSE`.
+  gsm.mapping takes every column of the site and study tables for a fact about them.
+- Do not use gsm.mapping's `Ingest()` on these tables: it renames columns itself. Give
+  it the default names.
+- The browser engine gives the same tables: `snapshotColumns()` and `snapshotSql()`
+  take `"gsm"` as a third argument. They always end with the engine's own two columns.
+- For anyone who writes workflows: a column can have `sql_gsm`, an SQL expression for
+  its value in these tables, and a table can have `only_gsm`, columns that only they
+  have. `ds_workflows()` checks both. The guide to the workflow files has the rules.
+- `ds_graph()` has these added columns as `only_gsm`, and the Design page shows each
+  column's name for gsm next to its own.
+
+## Not in this release
+
+- Dates in place of text. `rs_dt` of Raw_OverallResponse stays text, as gsm.datasim
+  writes it, so gsm.mapping's Mapped_Death has the deaths but no progression, with no
+  error. The help of `ds_snapshot()` says what to do.
+- A page that shows the settings of a study file.
+- A protocol's planned age and eligibility criteria. Ages and criteria are the same
+  in every study, whatever its protocol.
+- Effects by arm on vital signs, and effects that differ from person to person.
+
+## Fixed
+
+- The Design page called the unit and the normal range of a lab result left out of
+  snapshots, and gave the name for gsm as the name in every snapshot.
+
 # sim.data 0.8.0
 
 You can now see everything a study file sets in one list, next to what its protocol

@@ -18,8 +18,9 @@ The study is simulated once, on one timeline: sites open, participants are
 screened, enrolled, dosed and visited, adverse events and deviations happen,
 participants finish or leave, and forms are entered, queried and changed. Every
 row records the event that made it and the day it reached the database, so a
-snapshot at any date is the rows entered by that date. Raw column names are the
-ones the 'gsm' mapping workflows read.
+snapshot at any date is the rows entered by that date. The columns have the
+names gsm.datasim writes; a snapshot can have the names the 'gsm' mapping workflows
+read instead.
 
 ## Install
 
@@ -50,7 +51,7 @@ ds_close(run)
 ```
 
 - `ds_params()` lists the study parameters with a plain label, a unit, the default and the limits (see "Parameters" below).
-- `ds_snapshot(run, "2024-12-31", engine_columns = FALSE, names = "gsm")` gives the tables with the names the workflows of gsm.mapping read, each enrolled participant's arm, each lab result's unit and limits, and site ids that start with `SITE`. Its help lists what differs.
+- `ds_snapshot(run, "2024-12-31", engine_columns = FALSE, names = "gsm")` gives the tables with the names the workflows of gsm.mapping read, each lab result's unit and limits, and site ids that start with `SITE`. Raw_SUBJ then also shows each enrolled participant's arm, so hide that column where nobody may see the arms. The help lists what differs. In the browser engine, `snapshotSql(engine, "raw_subj", "gsm")` is the query for such a table once `snapshot(run, "2024-12-31")` has run; its last two columns are the engine's own, to be left out for gsm's workflows.
 - `ds_event_log(run)` lists every event, and `ds_trace(run)` shows which step made what.
 - `ds_graph()` describes every workflow, for drawing.
 - `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
@@ -742,8 +743,7 @@ appends the rows and the event workflow that calls it.
   not on CRAN, so the package does not use it and CI does not install it.
   `tools/gsm-mapping-check.R` is a local check for a machine that has
   gsm.mapping. With 1.3.0.9000, from its dev branch, it compares the kept list
-  with it and runs all its
-  mapping workflows on full snapshots of the default study with seeds 1 and
+  with it and runs all its mapping workflows on full snapshots of the default study with seeds 1 and
   2 and on a mid-study snapshot of a larger study. Of the 27 mappings, 26
   run there; the Consents mapping needs `gsm.endpoints`, and is reported as
   skipped when that is not installed. Mapped_SUBJ holds enrolled
@@ -792,7 +792,7 @@ appends the rows and the event workflow that calls it.
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
 
-## Not in 0.8.0
+## Not in 0.9.0
 
 - A protocol's planned age and eligibility criteria: ages and criteria are the same
   in every study.
@@ -802,7 +802,8 @@ appends the rows and the event workflow that calls it.
   no drug effect but the liver course and `arm_effects` above).
 - Sites made to differ in screen failures, early departures or opening day.
 - Injected runs of identical vital signs.
-- Renaming to mapped names: tables come back with raw names only.
+- Dates in place of text: Raw_OverallResponse `rs_dt`, Raw_VISIT `visit_dt` and
+  Raw_PK `pkdat` are text, as gsm.datasim writes them, also with gsm's names.
 - Data entry rows for records made outside a visit: Raw_DATAENT holds the
   forms of every visit (screening forms included) and of adverse events;
   enrollment, randomization, deviations, medications, new anticancer
@@ -817,12 +818,12 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.8.0 does not make.
+  fate, a change to how every domain is driven that 0.9.0 does not make.
 - Lab, vital sign and response values that hang together over time: each value is
   drawn on its own at each visit, kept within plausible limits. Only the
   results of a liver course follow each other, and only `arm_effects` moves the
   mean of a lab test over time.
-- A TypeScript engine (planned for a later release). The browser engine in 0.8.0 is
+- A TypeScript engine (planned for a later release). The browser engine in 0.9.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim

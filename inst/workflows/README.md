@@ -287,7 +287,8 @@ steps:
   none of the three. A `sql_gsm` is one expression, with one value for a row, over
   `out_<table>`, and may read other tables. One that is only a name has to be a column of
   the table, or the workflows are refused. A column that a longer expression misspells is
-  found when that snapshot is taken, with DuckDB's own words.
+  found when that snapshot is taken, with DuckDB's own words. It may use nothing that
+  "Drawing" above refuses, nor `query()`.
   Every column that holds a site id needs the `sql_gsm` of `invid` in `raw_visit`.
 - Every row must set `event_id` (normally `ev.event_id`) and `entered_dt`, the day
   the row reached the database, on or after the event's `event_dt`. Events carry
