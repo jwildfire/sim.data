@@ -27,6 +27,9 @@ test_that("ds_graph covers every workflow", {
   for (e in json_edges) expect_false(any(grepl("^from\\.", names(e))))
   leaf <- g$nodes[[which(ids == "raw_ae")]]
   expect_equal(leaf$table$gsm, "Raw_AE")
+  flagged <- function(key) ids[vapply(g$nodes, function(n) isTRUE(n$table[[key]]), logical(1))]
+  expect_setequal(flagged("optional"), c("raw_eg", "raw_qs"))
+  expect_setequal(flagged("run_only"), c("arm_profile", "liver_course", "site_profile"))
   expect_true(all(c("geography", "ae_terms") %in% vapply(g$reference, function(r) r$table, "")))
 })
 
@@ -40,12 +43,16 @@ test_that("the graph converts to JSON", {
 })
 
 test_that("workflows are listed in code point order whatever the locale", {
+  # A copy, since the package's own folder is read only once.
+  d <- tempfile("wf")
+  dir.create(d)
+  file.copy(system.file("workflows", package = "sim.data"), d, recursive = TRUE)
   ids_in <- function(collate) {
     old <- Sys.getlocale("LC_COLLATE")
     on.exit(Sys.setlocale("LC_COLLATE", old), add = TRUE)
     ok <- suppressWarnings(Sys.setlocale("LC_COLLATE", collate))
     if (!nzchar(ok)) return(NULL)
-    names(ds_workflows()$workflows)
+    names(ds_workflows(file.path(d, "workflows"))$workflows)
   }
   c_ids <- ids_in("C")
   # In C order "visit.yaml" comes before "visit_schedule.yaml"; a locale that

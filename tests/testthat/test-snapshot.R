@@ -1,8 +1,9 @@
 run <- ds_run()
 
-test_that("a snapshot returns every declared table under its gsm name", {
+test_that("a snapshot returns every declared table under its gsm name, but for optional ones with no row", {
   s <- ds_snapshot(run, "2024-12-31")
-  gsm <- vapply(run$workflows$tables, function(t) t$gsm, character(1))
+  tables <- Filter(function(t) !isTRUE(t$optional), run$workflows$tables)
+  gsm <- vapply(tables, function(t) t$gsm, character(1))
   expect_setequal(names(s), unname(gsm))
   expect_true(all(c("Raw_STUDY", "Raw_SITE", "Raw_SUBJ", "Raw_ENROLL", "Raw_AE", "Raw_DATAENT") %in% names(s)))
   expect_false("end_dt" %in% names(s$Raw_SUBJ))

@@ -16,11 +16,21 @@
 #'   Lab tests are matched by name to the reference table `lab_catalog`,
 #'   whose units and ranges are generic adult values written for simulation:
 #'   one range for every participant, not from a cited source or a
-#'   laboratory, and not for clinical use;
+#'   laboratory, and not for clinical use. ECGs and scores are known by the
+#'   names of their activities: an ECG is taken where one is scheduled
+#'   (`visit_ecgs`), and a score, such as MMSE, is listed with its visits
+#'   (`visit_scores`) and simulated when you give it settings (`scores`) under
+#'   the name it has in the protocol;
 #' * its arms (`arms`), each a name, or a name and a weight; a name alone has
 #'   weight 1;
 #' * its name, phase, indication, title, therapeutic area, product and planned
 #'   number of participants, for the study record.
+#'
+#' What an activity stands for is its `domain`: `VS` for vital signs, `LB` for
+#' lab tests, `AE` for adverse events. Where a file leaves the domain out, the
+#' activity's name says it, and what it collects. An activity with a domain of
+#' `null` is not simulated, but for an ECG or a score: the format has no domain
+#' for them, so they are known by their names.
 #'
 #' `acronym`, `short_title`, `age` and `eligibility` are known and not
 #' simulated. The file's own `notes`, such as those on what a study design holds
@@ -121,9 +131,17 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     }
     if (!nzchar(name)) name <- id
     collects <- Filter(nzchar, clean_texts(items_of(field(a, "collects"), paste("What the activity", brief(name), "collects"))))
-    # A domain of null says that it is not simulated; one left out is worked out.
-    domain <- if ("domain" %in% names(a)) protocol_text(a, "domain") else domain_of(c(name, collects))
-    list(id = id, name = name, domain = domain, collects = collects)
+    # A domain that is left out is worked out: first by what the name says the
+    # activity is, then by the words of its name and of what it collects. One
+    # of null says that it is not simulated, but for an ECG or a score: see
+    # activity_kind().
+    domain <- if ("domain" %in% names(a)) protocol_text(a, "domain") else activity_kind(name, "")
+    said <- c(name, collects)
+    if (!nzchar(domain) && !"domain" %in% names(a)) domain <- domain_of(said)
+    # One activity stands for one thing. What the words of an ECG or a score
+    # also name is not simulated for it: see also_names().
+    also <- if (!"domain" %in% names(a) && domain %in% c("EG", "QS")) also_names(said, domain)
+    list(id = id, name = name, domain = domain, collects = collects, also = also)
   })
   act_id <- vapply(activities, `[[`, "", "id")
   schedule <- p[["schedule"]]
@@ -148,8 +166,9 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
 
   # What each visit collects.
   domain <- vapply(activities, `[[`, "", "domain")
+  kind <- activity_kind(vapply(activities, `[[`, "", "name"), domain)
   used <- unique(unlist(here))
-  unused <- unique(vapply(activities[used[!domain[used] %in% c("VS", "LB", "AE")]], `[[`, "", "name"))
+  unused <- unique(vapply(activities[used[!kind[used] %in% c("VS", "LB", "AE", "EG", "QS")]], `[[`, "", "name"))
   lab <- used[domain[used] == "LB"]
   catalog <- read_labs(activities[lab], workflows)
   drawn <- list()
@@ -158,6 +177,11 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     if (sum(lengths(drawn)) > 20000L) {
       stop("The protocol asks for more than 20,000 lab tests, counted at every visit.", call. = FALSE)
     }
+  }
+  scores <- list()
+  for (i in seq_along(visits)) {
+    scores[[i]] <- unique(vapply(activities[here[[i]][kind[here[[i]]] == "QS"]], `[[`, "", "name"))
+    if (sum(lengths(scores)) > 20000L) stop("The protocol asks for more than 20,000 scores, counted at every visit.", call. = FALSE)
   }
   form <- lapply(seq_along(visits), function(i) {
     c(
@@ -176,6 +200,25 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
     }
     list(name = name, weight = as.numeric(weight %||% 1), weighed = !is.null(weight))
   })
+  ecg <- name[vapply(here, function(k) "EG" %in% kind[k], logical(1))]
+
+  # The ECGs and scores whose words also name vital signs or lab tests, at a
+  # visit that has none from any other activity.
+  by_name <- which(lengths(lapply(activities, `[[`, "also")) > 0L)
+  collected <- lapply(activities[by_name], `[[`, "collects")
+  tests <- unique(as.character(unlist(collected)))
+  tests <- tests[!is.na(lab_finder(workflows)$look_up(tests, "test"))]
+  vitals <- by_name[vapply(activities[by_name], function(a) a$also[["vitals"]], TRUE)]
+  labs <- by_name[vapply(activities[by_name], function(a) a$also[["labs"]] || any(a$collects %in% tests), TRUE)]
+  without <- function(k, has) {
+    at <- unlist(lapply(here[!has], function(x) x[x %in% k]))
+    unique(vapply(activities[at], `[[`, "", "name"))
+  }
+  bare <- list(
+    "vital signs" = without(vitals, vapply(here, function(k) "VS" %in% domain[k], TRUE)),
+    "lab tests" = without(labs, lengths(drawn) > 0L)
+  )
+
   if (!length(arms)) {
     notes <- c(notes, "The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).")
   }
@@ -224,6 +267,20 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
   if (length(unused)) {
     notes <- c(notes, paste0("Activities that are not simulated (", length(unused), "): ", listed(unused), "."))
   }
+  if (length(unlist(scores))) {
+    rated <- unique(vapply(activities[used[kind[used] == "QS"]], `[[`, "", "name"))
+    notes <- c(notes, paste0(
+      "Scores the protocol measures, each simulated only when the reference table scores has a row for it (",
+      length(rated), "): ", listed(rated), "."
+    ))
+  }
+  for (what in names(bare)) if (length(bare[[what]])) {
+    notes <- c(notes, paste0(
+      "Activities read as an ECG or a score by their name, at a visit where no other activity gives the ", what,
+      " that their words also name, so that visit has none unless you give it some (", length(bare[[what]]), "): ",
+      brief(listed(bare[[what]]), 1000L), "."
+    ))
+  }
   if (length(catalog$yes_no)) {
     notes <- c(notes, paste0(
       "Lab tests left out, since their result is not a number (", length(catalog$yes_no), "): ",
@@ -263,9 +320,11 @@ ds_protocol <- function(protocol, workflows = ds_workflows()) {
       ),
       lab_tests = catalog$lab_tests,
       pk_samples = none(c("pk_n", "pk_visit", "pk_day", "pk_name", "pk_time")),
+      visit_ecgs = data.frame(ecg_visit = ecg),
       visit_forms = data.frame(form_visit = rep(name, lengths(form)), form = unlist(form)),
       visit_labs = data.frame(lab_visit = rep(name, lengths(drawn)), lab_name = catalog$lab_tests$lab_name[match(unlist(drawn), catalog$lab_tests$lb_test_n)]),
-      visit_plan = reference_df(ref)
+      visit_plan = reference_df(ref),
+      visit_scores = data.frame(score_visit = rep(name, lengths(scores)), score_name = as.character(unlist(scores)))
     ),
     notes = one_line(notes)
   ), class = "sim_data_protocol")
@@ -310,6 +369,22 @@ domain_of <- function(words) {
   )
   for (domain in names(known)) if (grepl(known[[domain]], said, perl = TRUE)) return(domain)
   ""
+}
+
+# Whether the words of an ECG or a score also name vital signs, or lab tests:
+# whole words that name a measurement, since "Vitality" and "Respiratory
+# Questionnaire" name none. What it collects is looked up in lab_catalog
+# besides. An ECG has a heart rate of its own. domain_of() is looser, and says
+# what an activity is that is neither.
+also_names <- function(words, domain) {
+  said <- gsub("[^a-z0-9|]+", " ", tolower_ascii(paste(words, collapse = " | ")))
+  vitals <- paste0(
+    "vital signs?|vitals|blood pressure|body weight|height|pulse|temperature|respiratory rate|respiration rate",
+    if (domain != "EG") "|heart rate"
+  )
+  labs <- paste0("hematolog|haematolog|chemistry|urinalysis|uninalysis|laborator|(^| )labs?( |$)|a1c|serolog|coagulation|",
+                 "specimen|serum|plasma")
+  c(vitals = grepl(paste0("(^| )(", vitals, ")( |$)"), said), labs = grepl(labs, said))
 }
 
 # The protocol as a list, from a file or as given.
@@ -486,16 +561,32 @@ items_of <- function(x, what) {
 field <- function(x, key) if (is.list(x) && nzchar(key)) x[[key]]
 protocol_text <- function(x, key) clean_text(field(x, key))
 
+# What each activity stands for: its domain, or what its name says when it has
+# none. So an ECG or a score is simulated by its name also where the file gives
+# it a domain of null, as study.builder does: the format has no domain for
+# them. A recording that is worn or goes on, and putting on or taking off its
+# electrodes, is no ECG of a visit. The scales are those named most often; one
+# it does not know is noted as not simulated.
+activity_kind <- function(name, domain) {
+  words <- gsub("[^a-z0-9+]+", " ", tolower_ascii(name))
+  has <- function(x) grepl(paste0("(^| )(", x, ")( |$)"), words)
+  worn <- has("ambulatory|holter|telemetry|continuous|monitor|monitors|monitoring|recorder|recorders|patch|patches|worn|wearable") |
+    has("electrode|electrodes|placed|placement|removed|removal") |
+    (has("(24|48|72) ?(h|hr|hrs|hour|hours)") & !has("after|post|postdose"))
+  ecg <- has("(ecg|ekg|electrocardiogram)s?") & !worn
+  score <- has("adas|cibic[+]?|cibis|dad|npi|mmse|moca|cdr|hachinski|madrs|hamd|panss|updrs|edss|womac|haq|phq|sf 36|eq 5d") |
+    has("(questionnaire|scale|score|survey)s?|inventory|inventories")
+  domain <- rep_len(domain, length(name))
+  ifelse(nzchar(domain), domain, ifelse(ecg, "EG", ifelse(score, "QS", "")))
+}
+
 # Lower case for A to Z only, the same in every locale and in JavaScript.
 # chartr() counts its way to every letter once one is outside ASCII, so its time
 # grows with the square of the text.
 tolower_ascii <- function(x) gsub("([A-Z]+)", "\\L\\1", x, perl = TRUE)
 
-# Looks the lab tests of the given activities up in lab_catalog by name.
-# Gives `tests`, the test numbers of each activity; `lab_tests`, the rows of
-# that table they need; and the names set aside: `yes_no`, `no_range` and
-# `no_tests`. Names are taken in the order they are first met.
-read_labs <- function(activities, workflows) {
+# lab_catalog, and how a name is looked up in it.
+lab_finder <- function(workflows) {
   catalog <- reference_df(workflows$reference$lab_catalog)
   names_of <- strsplit(catalog$lab_names, "|", fixed = TRUE)
   known <- unlist(names_of)
@@ -517,7 +608,18 @@ read_labs <- function(activities, workflows) {
     i[lost] <- row(short)
     i
   }
+  list(catalog = catalog, plain = plain, look_up = look_up)
+}
 
+# Looks the lab tests of the given activities up in lab_catalog by name.
+# Gives `tests`, the test numbers of each activity; `lab_tests`, the rows of
+# that table they need; and the names set aside: `yes_no`, `no_range` and
+# `no_tests`. Names are taken in the order they are first met.
+read_labs <- function(activities, workflows) {
+  finder <- lab_finder(workflows)
+  catalog <- finder$catalog
+  plain <- finder$plain
+  look_up <- finder$look_up
   panel <- vapply(activities, `[[`, "", "name")
   asked <- lapply(activities, `[[`, "collects")
   # No tests listed: the activity is one test, or names one or more panels.

@@ -48,7 +48,7 @@ test_that("a protocol's visits, labs, arms and facts are read", {
   expect_match(notes, "not a number (2): Glucose Presence in Urine; HIV.", fixed = TRUE)
   expect_match(notes, "no range for them (1): Sodium Concentration in Urine.", fixed = TRUE)
   expect_match(notes, "not say which tests they hold (1): Stored serum sample.", fixed = TRUE)
-  expect_match(notes, "not simulated (2): Informed consent; 12-lead ECG.", fixed = TRUE)
+  expect_match(notes, "not simulated (1): Informed consent.", fixed = TRUE)
   expect_output(print(p), "sim_data_protocol")
 })
 
@@ -236,7 +236,104 @@ test_that("an activity with no name goes by its id, and one with no domain by it
   at <- function(v) got$reference$visit_forms$form[got$reference$visit_forms$form_visit == v]
   expect_identical(at("Screening"), c("VISIT", "DM", "IE", "VS", "LB"))
   expect_false("VS" %in% at("Baseline"))
-  expect_match(got$notes, "not simulated (2): Weight; ECG.", fixed = TRUE, all = FALSE)
+  expect_match(got$notes, "not simulated (1): Weight.", fixed = TRUE, all = FALSE)
+  expect_identical(got$reference$visit_ecgs$ecg_visit, "Baseline")
+})
+
+test_that("an ECG or a score is one by its name, whatever it collects and with a domain of null", {
+  read <- function(...) {
+    p <- small_list()
+    p$activities <- list(list(id = "a1", ...))
+    p$schedule <- list(v1 = list("a1"))
+    r <- ds_protocol(p)$reference
+    list(ecg = r$visit_ecgs$ecg_visit, score = r$visit_scores$score_name, form = r$visit_forms$form[r$visit_forms$form_visit == "Screening"])
+  }
+  plain <- c("VISIT", "DM", "IE")
+  for (x in list(
+    read(name = "12-lead ECG", collects = list("Heart rate")),
+    read(name = "12-lead ECG", collects = list("Heart rate"), domain = NULL)
+  )) {
+    expect_identical(x, list(ecg = "Screening", score = character(), form = plain))
+  }
+  weight <- "Impact of Weight questionnaire"
+  for (x in list(read(name = weight), read(name = weight, domain = NULL), read(name = weight, domain = "QS"))) {
+    expect_identical(x, list(ecg = character(), score = weight, form = plain))
+  }
+  # A name that says neither goes by the words, as before, and a domain given counts.
+  vitals <- list(ecg = character(), score = character(), form = c(plain, "VS"))
+  expect_identical(read(name = "Checks", collects = list("Heart rate")), vitals)
+  expect_identical(read(name = "12-lead ECG", domain = "VS"), vitals)
+  expect_identical(read(name = weight, domain = "VS"), vitals)
+})
+
+test_that("an ECG or a score whose words also name vital signs or labs is noted, at a visit that has none", {
+  notes <- function(..., schedule = NULL) {
+    p <- small_list()
+    p$activities <- lapply(seq_along(list(...)), function(i) c(list(id = paste0("a", i)), list(...)[[i]]))
+    p$schedule <- if (is.null(schedule)) list(v1 = lapply(p$activities, `[[`, "id")) else schedule
+    grep("^Activities read as an ECG or a score", ds_protocol(p)$notes, value = TRUE)
+  }
+  says <- function(what, ...) {
+    paste0("Activities read as an ECG or a score by their name, at a visit where no other activity gives the ", what,
+           " that their words also name, so that visit has none unless you give it some (", ...length(), "): ",
+           paste(c(...), collapse = "; "), ".")
+  }
+  a <- function(name, ...) list(name = name, collects = list(...))
+  both <- a("Vital signs, chemistry and ECG")
+  child <- a("Child-Pugh score", "Albumin", "Total Bilirubin")
+  expect_identical(
+    notes(a("Vital signs and 12-lead ECG"), both, child, a("ECG", "Heart rate", "Blood pressure"), a("Body weight (digital scale)")),
+    c(says("vital signs", "Vital signs and 12-lead ECG", both$name, "ECG", "Body weight (digital scale)"),
+      says("lab tests", both$name, child$name))
+  )
+  # Each kind for itself: what another activity gives at the visit is not lost.
+  vitals <- list(name = "Vital signs")
+  labs <- list(name = "Hematology")
+  expect_identical(notes(both, child, vitals), says("lab tests", both$name, child$name))
+  expect_identical(notes(both, child, labs), says("vital signs", both$name))
+  expect_length(notes(both, child, labs, vitals), 0)
+  # A lab activity that says no tests gives none.
+  expect_identical(notes(child, list(name = "Laboratory")), says("lab tests", child$name))
+  # One visit without is enough.
+  expect_length(notes(both, vitals, labs, schedule = list(v1 = list("a1", "a2", "a3"), v2 = list("a2"))), 0)
+  expect_identical(notes(both, vitals, labs, schedule = list(v1 = list("a1", "a2", "a3"), v2 = list("a1", "a3"))), says("vital signs", both$name))
+  # Whole words that name a measurement.
+  for (x in list(
+    a("St. George's Respiratory Questionnaire (SGRQ)"), a("Chronic Respiratory Questionnaire"), a("SF-36", "Physical functioning", "Vitality"),
+    a("Vitality scale"), a("Weighted pain score"), a("Impact of Weight questionnaire"), a("ECG prior to PK blood sample"), a("MMSE"),
+    a("12-lead ECG", "Heart rate"), a("ECG at rest", "Heart-rate", "QTcF"), a("Mood score", "Blood", "Pressure"),
+    # A domain that is given, also null, is the file's own word.
+    list(name = "Vital signs and ECG", domain = NULL), list(name = "Pulse scale", domain = "QS")
+  )) expect_length(notes(x), 0)
+  for (x in list(a("Pulse and pain score"), a("Dyspnea scale", "Respiratory rate"), a("Pain score", "HEART-RATE"), a("ECG and vital sign"))) {
+    expect_identical(notes(x), says("vital signs", x$name))
+  }
+  for (x in list(a("MELD score", "Total Bilirubin", "Creatinine", "INR"), a("Fatigue score", "Hemoglobin (g/dL)"), a("ECG and labs"))) {
+    expect_identical(notes(x), says("lab tests", x$name))
+  }
+  long <- notes(list(name = paste("ECG and body weight", strrep("n", 3000))))
+  expect_lt(nchar(long), 1300)
+  # The rows are as they were: the ECG, and no vital signs.
+  p <- small_list()
+  p$activities <- list(list(id = "a1", name = "Vital signs and ECG"))
+  p$schedule <- list(v1 = list("a1"))
+  r <- ds_protocol(p)$reference
+  expect_identical(list(r$visit_ecgs$ecg_visit, "VS" %in% r$visit_forms$form), list("Screening", FALSE))
+})
+
+test_that("a visit plan of your own needs its own ECG and score visits where the protocol has some", {
+  p <- small_list()
+  p$activities <- list(list(id = "a1", name = "Vital signs", domain = "VS"), list(id = "a2", name = "12-lead ECG"), list(id = "a3", name = "MMSE"))
+  p$schedule <- list(v1 = list("a1"), v2 = list("a1", "a3"), v3 = list("a2"))
+  own <- list(visit_plan = ds_reference("visit_plan"), visit_forms = ds_reference("visit_forms"),
+              pk_samples = ds_reference("pk_samples"), visit_labs = data.frame())
+  run <- function(...) ds_run(list(n_participants = 6, n_sites = 1), protocol = p, reference = c(own, list(...)))
+  expect_error(run(), "^visit_ecgs names the visit Week 2, which visit_plan does not have\\.$")
+  expect_error(run(visit_ecgs = data.frame()), "^visit_scores names the visit Baseline, which visit_plan does not have\\.$")
+  r <- run(visit_ecgs = data.frame(), visit_scores = data.frame())
+  on.exit(ds_close(r))
+  expect_true(all(ds_table(r, "raw_visit")$foldername %in% own$visit_plan$visit_name))
+  expect_equal(nrow(ds_table(r, "raw_eg")), 0)
 })
 
 test_that("an arm is a name, or a name and its weight", {
@@ -285,7 +382,7 @@ test_that("hostile names are stored as written and change nothing else", {
   # The same study under other names: a visit's draws follow its name, and
   # everything that is not of a visit is the same.
   of_visits <- c(
-    "raw_visit", "raw_vs", "raw_lb", "raw_overallresponse", "raw_sdrgcomp", "raw_dataent", "raw_datachg", "raw_query"
+    "raw_visit", "raw_vs", "raw_lb", "raw_eg", "raw_qs", "raw_overallresponse", "raw_sdrgcomp", "raw_dataent", "raw_datachg", "raw_query"
   )
   expect_identical(nrow(ds_table(a, "raw_visit")), nrow(ds_table(b, "raw_visit")))
   for (t in setdiff(names(a$workflows$tables), of_visits)) {
@@ -431,6 +528,14 @@ test_that("lists have a limit, and long ones are read quickly", {
   }))
   p$schedule$v5 <- as.list(paste0("b", 1:5))
   expect_error(ds_protocol(p), "^The protocol asks for more than 20,000 lab tests, counted at every visit\\.$")
+  # Scores too: 5,000 at a visit, at five visits.
+  p <- small_list()
+  n <- 5000 - length(p$activities)
+  p$activities <- c(p$activities, lapply(seq_len(n), function(i) list(id = paste0("s", i), name = paste("Score", i))))
+  for (v in names(p$schedule)[1:4]) p$schedule[[v]] <- as.list(paste0("s", seq_len(n)))
+  expect_equal(nrow(ds_protocol(p)$reference$visit_scores), 4 * n)
+  p$schedule[[5]] <- as.list(paste0("s", seq_len(n)))
+  expect_error(ds_protocol(p), "^The protocol asks for more than 20,000 scores, counted at every visit\\.$")
 })
 
 test_that("a NUL in a YAML file is refused too", {

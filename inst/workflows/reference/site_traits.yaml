@@ -18,7 +18,7 @@ meta:
     an activity to its entry, for all but serious adverse events. Each factor
     is weighed per event and by the event's own draws, so a later table could
     give a site another row from some day on without moving anything before
-    that day.
+    that day. The parameter outliers adds rows for sites that have none here.
 table:
   name: site_traits
   replace: true

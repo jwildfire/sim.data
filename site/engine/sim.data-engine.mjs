@@ -94,6 +94,11 @@ function namedList(x, what) {
   return x;
 }
 
+// R: either(). The texts a parameter may be, in words: "a or b", "a, b or c".
+function either(x) {
+  return x.length < 3 ? x.join(" or ") : x.slice(0, -1).join(", ") + " or " + x.at(-1);
+}
+
 // R: resolve_params(). Returns { name: { type, value } } in declared order.
 // Accepts and rejects the same values as R, with the same messages: numbers
 // must be numbers (not text), finite, and whole for integers; dates must be
@@ -127,7 +132,7 @@ export function resolveParams(params, declared, sums = []) {
     } else if (type === "string") {
       if (typeof v !== "string") throw new Error("Parameter " + nm + " must be a string.");
       if (!storable(v)) throw new Error("Parameter " + nm + " holds a character that cannot be stored.");
-      if (d.values && !d.values.includes(v)) throw new Error("Parameter " + nm + " must be " + d.values.join(" or ") + ".");
+      if (d.values && !d.values.includes(v)) throw new Error("Parameter " + nm + " must be " + either(d.values) + ".");
     } else {
       throw new Error("Parameter " + nm + " has unknown type '" + type + "'.");
     }
@@ -659,8 +664,9 @@ async function sqlStep(frame, st) {
     addTrace(frame, step, "Sql", null, s, n);
     total += n;
   }
-  // The rows of the study: a table kept with the run does not count.
-  if (frame.trace && !(run.engine.run_tables || []).some((t) => t.leaf === frame.workflow)) run.rows += total;
+  // The rows of the study: a table kept with the run does not count, nor do
+  // the rows of site_traits that outliers adds.
+  if (frame.trace && run.engine.tables.some((t) => t.leaf === frame.workflow)) run.rows += total;
   return total;
 }
 
@@ -854,7 +860,8 @@ export function tableNames(engine) {
 // R: ds_snapshot(), the part that builds the views. Makes out_<table> for
 // every table as it stood on asOf (YYYY-MM-DD), then runs the snapshot
 // workflow. The views stay until the next snapshot; read them with
-// snapshotSql().
+// snapshotSql(). Returns the names of the tables the snapshot has: all but an
+// optional table (engine.tables) of which the run has no row.
 export async function snapshot(run, asOf) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(asOf))) throw new Error("as_of must be one date (YYYY-MM-DD).");
   const db = run.db;
@@ -882,6 +889,11 @@ export async function snapshot(run, asOf) {
     // The views may read ev: keep it bound to the snapshot event.
     await bindEv(db, "_ev_snapshot");
   }
+  const has = [];
+  for (const t of run.engine.tables) {
+    if (!t.optional || (await db.query("SELECT 1 AS x FROM " + t.name + " LIMIT 1")).rows.length) has.push(t.name);
+  }
+  return has;
 }
 
 // The columns ds_snapshot() returns for a table: the non-internal columns,

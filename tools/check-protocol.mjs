@@ -50,6 +50,59 @@ function compare(file, js, other, said) {
   for (const d of differs.slice(0, 10)) console.log("  " + d);
 }
 
+// What tests/testthat/test-protocol.R asks of ds_protocol(), asked of the
+// JavaScript reader: which activities are an ECG or a score, by their names,
+// and how many scores a protocol may ask for.
+function small() {
+  const read = (visits, activities) => settings({
+    format: "study.builder/protocol/1", name: "X", arms: ["A"], visits: visits.map((v, i) => ({ id: v, name: v, day: i + 1 })),
+    activities: activities.map((a, i) => ({ id: "a" + i, ...a })), schedule: Object.fromEntries(visits.map((v) => [v, activities.map((a, i) => "a" + i)])),
+  });
+  const pulse = { collects: ["Heart rate"] };
+  const weight = "Impact of Weight questionnaire";
+  const plain = "VISIT, DM, IE";
+  for (const [activity, ecg, score, vitals] of [
+    [{ name: "12-lead ECG", ...pulse }, true], [{ name: "12-lead ECG", ...pulse, domain: null }, true],
+    [{ name: weight }, false, weight], [{ name: weight, domain: null }, false, weight], [{ name: weight, domain: "QS" }, false, weight],
+    [{ name: "Checks", ...pulse }, false, undefined, true], [{ name: "12-lead ECG", domain: "VS" }, false, undefined, true],
+  ]) {
+    const { reference: r } = read(["v"], [activity]);
+    const same = r.visit_ecgs.length === (ecg ? 1 : 0) && r.visit_scores[0]?.score_name === score && r.visit_scores.length === (score ? 1 : 0) &&
+      r.visit_forms.map((f) => f.form).filter((f) => f !== "DS").join(", ") === plain + (vitals ? ", VS" : "");
+    if (!same) bad++;
+    console.log((same ? "equal     " : "DIFFERENT ") + "read by its name: " + JSON.stringify(activity));
+  }
+  // Which of those are noted, since their words also name vital signs or lab
+  // tests that the visit then has none of.
+  const vitals = { name: "Vital signs" };
+  const labs = { name: "Hematology" };
+  const both = { name: "Vital signs, chemistry and ECG" };
+  const meld = { name: "MELD score", collects: ["Total Bilirubin", "Creatinine", "INR"] };
+  for (const [activities, noVitals, noLabs] of [
+    [[both, meld], [both], [both, meld]], [[both, meld, vitals], [], [both, meld]], [[both, meld, labs], [both], []], [[both, meld, labs, vitals], [], []],
+    [[meld, { name: "Laboratory" }], [], [meld]], [[{ name: "ECG", collects: ["Heart rate", "Blood pressure"] }], ["ECG"], []],
+    ...["St. George's Respiratory Questionnaire (SGRQ)", "Chronic Respiratory Questionnaire", "Vitality scale", "Weighted pain score", weight,
+      "ECG prior to PK blood sample", "MMSE"].map((name) => [[{ name }], [], []]),
+    [[{ name: "SF-36", collects: ["Physical functioning", "Vitality"] }], [], []], [[{ name: "12-lead ECG", ...pulse }], [], []],
+    [[{ name: "Mood score", collects: ["Blood", "Pressure"] }], [], []], [[{ name: "Vital signs, ECG", domain: null }], [], []],
+    [[{ name: "Pain score", collects: ["HEART-RATE"] }], ["Pain score"], []],
+  ]) {
+    const { notes } = read(["v"], activities);
+    const want = [["vital signs", noVitals], ["lab tests", noLabs]].filter(([, x]) => x.length).map(([what, x]) =>
+      "Activities read as an ECG or a score by their name, at a visit where no other activity gives the " + what +
+        " that their words also name, so that visit has none unless you give it some (" + x.length + "): " + x.map((a) => a.name ?? a).join("; ") + ".");
+    const same = isDeepStrictEqual(notes.filter((n) => n.startsWith("Activities read as")), want);
+    if (!same) bad++;
+    console.log((same ? "equal     " : "DIFFERENT ") + "noted by their words: " + activities.map((a) => a.name).join("; "));
+  }
+  const scores = Array.from({ length: 5000 }, (_, i) => ({ name: "Score " + i }));
+  const four = read(["v", "w", "x", "y"], scores);
+  const five = read(["v", "w", "x", "y", "z"], scores);
+  const limit = four.reference?.visit_scores.length === 20000 && five.error === "The protocol asks for more than 20,000 scores, counted at every visit.";
+  if (!limit) bad++;
+  console.log((limit ? "equal     " : "DIFFERENT ") + "20,000 scores, and no more");
+}
+
 const given = process.argv.slice(2);
 if (!given.length) {
   const dir = path.join(ROOT, "tests/testthat/fixtures");
@@ -59,6 +112,7 @@ if (!given.length) {
     const file = path.join(dir, f);
     compare(file, settings(read(file)), read(file.replace(/\.json$/, ".settings.json")), "in the kept settings");
   }
+  small();
 } else {
   const files = given.flatMap((f) =>
     fs.statSync(f).isDirectory()

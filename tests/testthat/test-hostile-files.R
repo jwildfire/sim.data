@@ -235,9 +235,12 @@ test_that("names from a file stay on one line in messages, notes and prints", {
   expect_identical(brief(intToUtf8(c(97, 0x202e, 98, 0x2028, 0x85, 99))), "a b c")
   p <- jsonlite::read_json(test_path("fixtures", "protocol_small.json"))
   p$activities[[1]]$name <- "Informed\a\n\033[31mconsent"
+  p$activities <- c(p$activities, list(list(id = "q1", name = "Itch\n\033[31m score")))
+  p$schedule$v1 <- c(p$schedule$v1, "q1")
   p$title <- "Two\nlines\a"
   p <- ds_protocol(p, shared)
-  expect_match(p$notes, "Activities that are not simulated (2): Informed [31mconsent; 12-lead ECG.", fixed = TRUE, all = FALSE)
+  expect_match(p$notes, "Activities that are not simulated (1): Informed [31mconsent.", fixed = TRUE, all = FALSE)
+  expect_match(p$notes, "row for it (1): Itch [31m score.", fixed = TRUE, all = FALSE)
   expect_false(any(grepl(control, p$notes, perl = TRUE)))
   expect_identical(p$params$study_title, "Two\nlines\a")
   expect_false(any(grepl(control, capture.output(print(p)), perl = TRUE)))

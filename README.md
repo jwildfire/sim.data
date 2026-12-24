@@ -90,6 +90,7 @@ largest `n_participants` takes minutes and gigabytes of memory.
 | `pd_rate` | 0.25 | 0 to 1 | Protocol deviations per enrolled participant per 30 days on study |
 | `lab_high_grade_rate` | 0.005 | 0 to 1 | Share of lab results of grade 3 or higher, of tests with a grade and a result of their own |
 | `liver_rate` | 0 | 0 to 1 | Share of dosed participants whose ALT, AST and bilirubin rise together |
+| `outliers` | none | `none`, `few` or `many` | Sites that stand out, picked at random (see "Unusual sites") |
 | `consent_withdrawal_share` | 0.4 | 0 to 1 | Share of those leaving early who withdraw consent; the rest are lost to follow-up |
 | `anticancer_prob` | 0.5 | 0 to 1 | Chance of new anticancer therapy before leaving early or dying |
 | `burden_missing_rate` | 0.08 | 0 to 1 | Share of sites with no Raw_BURDEN row |
@@ -128,6 +129,10 @@ Lists are reference tables, and you can hand over your own rows for them:
 | `visit_labs` | which lab tests are drawn at which visit, by the test's name |
 | `lab_tests` | the lab tests, with unit and normal range |
 | `pk_samples` | the pharmacokinetic samples |
+| `visit_ecgs` | the visits at which an ECG is taken; empty unless you fill it |
+| `scores` | the questionnaire and rating scores, with what they look like; empty unless you fill it |
+| `visit_scores` | which score is measured at which visit; empty means every score at every visit |
+| `arm_effects` | what an arm changes; empty means that every arm is alike |
 | `site_traits` | the sites made to differ from the others; empty unless you fill it |
 
 ```r
@@ -139,7 +144,10 @@ ds_run(reference = list(
 
 Rows you give replace all the rows of their table. An arm's chance is its weight
 over the sum of the weights: any weight above 0, up to 1,000,000. A new `visit_plan`
-needs its own `visit_forms` and `pk_samples` too, since those name the visits.
+needs its own `visit_forms` and `pk_samples` too, since those name the visits,
+and in place of a protocol's plan also `visit_labs`, `visit_ecgs` and
+`visit_scores` where the protocol has labs, ECGs or scores. A table with no rows
+will do: `data.frame()` in R, `[]` in a study file.
 Rows that do not fit together stop the run with one sentence that says what is
 wrong.
 
@@ -167,8 +175,8 @@ const run = await runStudy(db, engine, {
 ```
 
 - Used: the visits with their study days and windows, the arms, the vital signs
-  and lab tests of each visit, and the study's name, title, phase, indication,
-  therapeutic area, product and planned size.
+  and lab tests of each visit, the visits with an ECG or a score, and the
+  study's name, title, phase, indication, therapeutic area, product and planned size.
 - An arm is a name, or a name and a weight: `{"name": "Drug", "weight": 2}`. A
   plain name counts as weight 1, so arms without weights are equal.
 - What wins, from first to last: `params`, `reference` and `seed` in the call; the
@@ -191,10 +199,14 @@ const run = await runStudy(db, engine, {
 - The units and normal ranges in `lab_tests` and `lab_catalog` are generic adult
   values written for simulation: one range for every participant, whatever their
   sex or age, not from a cited source or a laboratory. They are not for clinical use.
-- Not simulated: ECG, questionnaires and other scores, procedures, any
-  difference between arms, and the protocol's planned age and eligibility
+- A score the protocol schedules, such as MMSE, is simulated once you give it
+  settings ("Scores" below).
+- Not simulated: procedures, any difference between arms that you do not give
+  (`arm_effects`), and the protocol's planned age and eligibility
   criteria. `run$notes` lists what the protocol asked for and did not get, and any
-  field of the file that sim.data does not know. It also gives the protocol
+  field of the file that sim.data does not know. One activity stands for one
+  thing: "Vital signs and ECG" with no domain is an ECG only, and a note names
+  it. To have both, list two activities. `run$notes` also gives the protocol
   file's own notes, marked as the file's own words. The notes describe the
   protocol as it was read, before anything you gave in `params` or `reference`
   replaced it.
@@ -204,15 +216,166 @@ const run = await runStudy(db, engine, {
   order.
 - A protocol file is someone else's text. Its names are stored as text and never
   run. A text it uses of more than 10,000 characters is refused, and so are a list
-  of more than 5,000, more than 20,000 lab tests counted at every visit, and any
-  text that holds a NUL or half of a surrogate pair. The limits on the file are
-  those of a study file, below.
+  of more than 5,000, more than 20,000 lab tests or scores counted at every
+  visit, and any text that holds a NUL or half of a surrogate pair. The limits on
+  the file are those of a study file, below.
 - Tumor scans, oncology eligibility criteria and new anticancer therapy stay in
   every study, whatever its indication.
 
+## ECG
+
+A study has ECGs at the visits you name in `visit_ecgs`, or that its protocol
+schedules: an activity whose name says ECG, EKG or electrocardiogram. One that is
+worn or goes on (Holter, telemetry, 24-hour, a patch) or that puts on or takes off
+electrodes is left out, and listed in `run$notes`. But if the file gives it no
+domain, and its words name a vital sign or a lab test, such as a heart rate, it is
+read as vital signs or lab tests, as before, and not listed. A study has no ECG
+otherwise.
+
+```r
+run <- ds_run(reference = list(visit_ecgs = data.frame(ecg_visit = c("Screening", "VISIT 1", "VISIT 3"))))
+ds_snapshot(run, "2024-12-31")$Raw_EG
+```
+
+```js
+await runStudy(db, engine, { reference: { visit_ecgs: [{ ecg_visit: "Screening" }, { ecg_visit: "VISIT 1" }] }, seed: 1 });
+```
+
+- `Raw_EG` has three rows per visit: `QTcF Interval, Aggregate`, `QTcB Interval,
+  Aggregate` (both msec) and `ECG Mean Heart Rate` (beats/min), one ECG a visit
+  even where a protocol says triplicate.
+- A participant has a heart rate and a QTcF of their own, and visits vary around
+  them. QTcB follows from the two. The numbers are written for simulation.
+- An ECG comes from its reader, not through a form: it adds no row to
+  Raw_DATAENT, Raw_DATACHG or Raw_QUERY.
+- A study without ECGs has no `Raw_EG` in its snapshots, not an empty one.
+
+## Scores
+
+A questionnaire or rating score is a row of `scores`. This is ADAS-Cog (11) as
+the CDISC pilot measures it: a mean of 24, 2.5 points worse by week 24, a
+standard deviation of the change of 6.5.
+
+```r
+run <- ds_run(
+  list(n_participants = 120, n_sites = 12), protocol = "cdisc-pilot.protocol.json",
+  reference = list(
+    scores = data.frame(score_name = "ADAS-Cog (11)", score_base = 24, score_sd = 6.5,
+                        score_change = 2.5, score_min = 0, score_max = 70),
+    visit_scores = data.frame(score_visit = c("Baseline", "Week 8", "Week 16", "Week 24"),
+                              score_name = "ADAS-Cog (11)")
+  )
+)
+ds_snapshot(run, "2024-12-31")$Raw_QS
+```
+
+```js
+await runStudy(db, engine, {
+  params: { n_participants: 120, n_sites: 12 }, protocol,
+  reference: {
+    scores: [{ score_name: "CIBIC+", score_base: 4, score_sd: 1, score_change: 0.3, score_min: 1, score_max: 7 },
+             { score_name: "NPI-X", score_base: 12, score_sd: 9, score_min: 0, score_max: 144 }],
+  },
+  seed: 1,
+});
+```
+
+| Column | Left out | Meaning |
+|---|---|---|
+| `score_name` | needed | its name in Raw_QS (`qststnam`) |
+| `score_base`, `score_base_sd` | needed, `score_sd` | mean before treatment, before results are cut at a limit, and its spread between participants |
+| `score_change` | 0 | mean change from there |
+| `score_day` | the last visit it is measured at | study day on which the change is complete: a straight line from first dose, then flat |
+| `score_sd` | needed | standard deviation of a participant's change |
+| `score_own` | 0.5 | how a participant's results hang together: the share of that spread (its variance) that is their own at every visit; 1 is a steady difference, 0 is new at each visit |
+| `score_min`, `score_max` | no limit | least and largest result |
+| `score_dec` | 0 | decimals; 0 is whole numbers |
+
+- A protocol lists the visits of its scores by the names it gives them. Use
+  that name, as the second example does, and you need no `visit_scores`; use
+  another, as the first does, and you give your own. Rows of a score with no
+  settings are not used, and `run$notes` lists the scores a protocol measures.
+- Everyone who has the visit has the score, people who fail screening too.
+- Results are cut at `score_min` and `score_max`, when you give them. So near the
+  least value the mean is pushed up, and near the largest it is pushed down, at
+  every visit: also before first dose, where it is then not `score_base` itself,
+  and when no change is asked for. The spread grows with the first visit after
+  first dose, so more results are cut from then on. NPI-X above rises by a little
+  under a point for that reason.
+- A change, or an effect of an arm, that brings the mean near a limit is cut the
+  same way, so it can come out smaller than asked for. CIBIC+ above does this, by
+  very little. From 20 points down to 2, with a standard deviation of 6 and a
+  least value of 0, about 2.5 of the 18 points are lost.
+- `run$notes` names each score whose mean starts near a limit, and each whose
+  full change, with an arm's effect, would bring it near one, with the arms. It
+  goes by the full change, also when the study ends before that. Near is within 2
+  standard deviations, `score_base_sd` and `score_sd` taken together.
+- Scores come from the rater, not through a form: they add no row to
+  Raw_DATAENT, Raw_DATACHG or Raw_QUERY. A study with none has no `Raw_QS`.
+
+## Differences between arms
+
+Every arm is alike unless `arm_effects` says otherwise, one row per effect.
+
+```r
+run <- ds_run(
+  list(liver_rate = 0.02),
+  reference = list(
+    arms = data.frame(arm_name = c("Placebo", "Drug"), arm_weight = c(1, 1)),
+    scores = data.frame(score_name = "ADAS-Cog (11)", score_base = 24, score_sd = 6.5,
+                        score_change = 2.5, score_min = 0, score_max = 70),
+    arm_effects = data.frame(
+      effect_arm   = "Drug",
+      effect_on    = c("score", "ae", "ae", "dropout", "liver"),
+      effect_of    = c("ADAS-Cog (11)", NA, "Nausea", NA, NA),
+      effect_add   = c(-3, NA, NA, NA, NA),      # 3 points less of a rise
+      effect_times = c(NA, 1.2, 2, 1.5, 5)       # times as often
+    )
+  )
+)
+ds_table(run, "arm_profile")   # each arm's share and rates, and which arms have an effect
+```
+
+```js
+await runStudy(db, engine, {
+  reference: { arm_effects: [
+    { effect_arm: "Arm B", effect_on: "ae", effect_of: "Nausea", effect_times: 2 },
+    { effect_arm: "Arm B", effect_on: "lab", effect_of: "Creatinine", effect_add: 0.2 },
+  ] },
+  seed: 1,
+});
+```
+
+| `effect_on` | `effect_of` | Size | What it changes on the arm |
+|---|---|---|---|
+| `ae` | left out, or one term | `effect_times`, 0 to 10 | adverse events after first dose, all or those of one term (one of the ten terms of `ae_terms` drawn on study); one term's is on top of that of all |
+| `dropout` | | `effect_times`, 0 to 100 | the share who leave early (`dropout_rate`) |
+| `liver` | | `effect_times`, 0 to 100 | the share with a liver course (`liver_rate`) |
+| `score` | a score | `effect_add` | the mean change, in points, reached as the score's own change is |
+| `lab` | a lab test with a result of its own | `effect_add` | the mean result, in its unit, reached in a straight line over 28 days from first dose |
+| `ecg` | `QTcF Interval, Aggregate` or `ECG Mean Heart Rate` | `effect_add` | the same |
+
+- An effect on one arm changes no row of a participant on another. What is
+  counted over people follows: the visits waiting for review at a site
+  (Raw_SDRWORKLOAD).
+- On its own arm, more events are added to the ones there and fewer are taken
+  away from them; the same people leave early, and more, or some of them stay.
+- Someone never dosed has no effect but that on `dropout`.
+- An effect on `ae` does not change the fatal adverse event of a death
+  (`death_rate`) or the event of a liver course (`liver_rate`), so `effect_times`
+  of 0 leaves those.
+- `arm_profile` has each arm's stretch of the randomization weights and what
+  `arm_effects` makes of its rates: all adverse events (`ae_times`), leaving early
+  (`dropout_rate`) and the liver signal (`liver_rate`). `made_to_differ` marks the
+  arms with any effect. An effect on a score, a lab test, an ECG measure or one
+  event term is not in it: read those in `arm_effects`, with
+  `ds_table(run, "arm_effects")`.
+- An effect is the same for everyone on the arm. Vital signs have none.
+- An effect on a rate that is 0 is refused: there is nothing to multiply.
+
 ## Unusual sites and planted signals
 
-By default every site has the same rates and no participant has a drug effect,
+By default every site has the same rates and no arm has a drug effect,
 so any site or person that stands out does so by chance. These settings plant
 something to find. All are off by default.
 
@@ -282,6 +445,33 @@ const run = await runStudy(db, engine, {
   entering data after database lock, when Raw_STUDY already says Closed. A high
   `entry_lag_mean` does the same.
 
+### Sites that stand out, picked for you
+
+`outliers = "few"` makes one site in ten stand out and `"many"` three in ten,
+rounded up; `"none"` is the default. It is a short way to fill `site_traits`.
+
+```r
+run <- ds_run(list(n_sites = 20, outliers = "many"))
+subset(ds_table(run, "site_profile"), made_to_differ)
+```
+
+```js
+await runStudy(db, engine, { params: { n_sites: 20, outliers: "many" }, seed: 1 });
+```
+
+- Each site picked gets one trait, in turn from a random one on: 20 to 40% of its
+  adverse events written down, 3 to 4.5 times the deviations, 2.5 to 4 times the
+  days to data entry, 2.5 to 3.5 times the adverse events, 5 to 9 times the
+  high-grade labs, or 5 to 25% of its deviations written down.
+- The sites of `few` are among those of `many`, with the same trait and size.
+- A row of your own in `site_traits` wins: that site is not picked, even if the
+  row leaves everything as usual.
+- `site_profile` has what each site got.
+- A study file holds the setting, not the sites it picks. `ds_write_config()`
+  and `configOf()` write it so, and the same seed picks the same sites again.
+- A trait shows only as far as the study has events to count: with few
+  participants a site, a metric may miss a site picked, or flag another.
+
 ### Events before first dose
 
 `ae_screen_rate` is the expected number of adverse events per screened
@@ -321,8 +511,9 @@ of them grade 4, among tests that have a grade and a result of their own.
 - A test of your own that `lab_tests` works out from one of the three (`lb_from`)
   follows the course too.
 - The run-only table `liver_course` says who has one, with days and peaks.
-- The course is made for simulation, not taken from a source, and it does not
-  depend on the arm or change whether a participant stays on treatment.
+- The course is made for simulation, not taken from a source. It does not depend
+  on the arm, unless `arm_effects` says so, or change whether a participant
+  stays on treatment.
 
 It needs the three tests under the names of `lab_tests`. When no visit a week or
 more after first dose draws one of them, as in a protocol that lists no bilirubin,
@@ -400,9 +591,10 @@ const file = configOf(run);                              // an object to save as
   protocol file it names, and every setting and table there. The file's `id`,
   `seed`, `conduct` and `findings` stay, and `run$notes` says so. It also says
   when the file still sets how many are screened or how long the study runs.
-- This version does not simulate scores or effects by arm yet. A file with
-  `conduct.scores` or `conduct.arm_effects` is refused with a sentence that says
-  so.
+- `scores` and `arm_effects` stand under `conduct`, `visit_ecgs` and
+  `visit_scores` under `protocol`. An effect names an arm. So a file with
+  `arm_effects` does not go with a protocol in the call that has other arms: the
+  run stops with a sentence that names the arm it does not find.
 - `format`, `id`, `origin` and a `seed` must be there. The seed is a whole number
   or a text. A study whose `origin` is `public` uses real public data, so sim.data
   has nothing to make and says so.
@@ -473,6 +665,8 @@ appends the rows and the event workflow that calls it.
 | Raw_LB | `raw_lb`, from `lab_panel` | 16140 |
 | Raw_PK | `raw_pk`, from `visit` | 448 |
 | Raw_OverallResponse | `raw_overallresponse`, from `visit` | 189 |
+| Raw_EG | `raw_eg`, from `visit` | only with ECGs |
+| Raw_QS | `raw_qs`, from `visit` | only with scores |
 | Raw_AE | `raw_ae`, from `adverse_event` | 204 |
 | Raw_ConMeds | `raw_conmeds`, from `conmed` | 122 |
 | Raw_PD | `raw_pd`, from `deviations` | 113 |
@@ -571,21 +765,20 @@ appends the rows and the event workflow that calls it.
   `pi_last_name`, `city` and `state`, Raw_SUBJ `rbqm_flags`, and Raw_STUDY
   `nickname`, `protocol_title`, `status`, `therapeutic_area`,
   `protocol_indication`, `phase` and `product`.
-  Raw_ConMeds is a sim.data table the reference does not make, and four columns
+  Raw_ConMeds is a sim.data table the reference does not make (as are Raw_EG
+  and Raw_QS, in a study that has them), and four columns
   are sim.data's own: Raw_AE `aeterm`, Raw_Randomization `arm`,
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
 
-## Not in 0.6.0
+## Not in 0.7.0
 
-- Scores, and effects by arm: every arm has the same rates.
 - A protocol's planned age and eligibility criteria: ages and criteria are the same
   in every study.
-- Study results, such as outcomes by arm.
+- Analysis results, such as a table of outcomes by arm: sim.data makes raw data.
 - Lab result modeling beyond simple draws (each result is one draw with a
   grade share, and the related results of a sample follow it; no trends, and
-  no drug effect but the liver course above).
-- ECG and questionnaires.
+  no drug effect but the liver course and `arm_effects` above).
 - Sites made to differ in screen failures, early departures or opening day.
 - Injected runs of identical vital signs.
 - Renaming to mapped names: tables come back with raw names only.
@@ -603,11 +796,12 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.6.0 does not make.
-- Lab, vital sign and response values that change over time: each value is
+  fate, a change to how every domain is driven that 0.7.0 does not make.
+- Lab, vital sign and response values that hang together over time: each value is
   drawn on its own at each visit, kept within plausible limits. Only the
-  results of a liver course follow each other.
-- A TypeScript engine (planned for a later release). The browser engine in 0.6.0 is
+  results of a liver course follow each other, and only `arm_effects` moves the
+  mean of a lab test over time.
+- A TypeScript engine (planned for a later release). The browser engine in 0.7.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim

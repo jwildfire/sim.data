@@ -101,20 +101,39 @@ if (!given.length) {
   refused("a row with a long name 120,000 times", () => readConfig(study({ protocol: { visit_labs: Array(1.2e5).fill({ ["n".repeat(100)]: 1 }) } }), engine), much);
   refused("a Map for params", () => resolveParams(map, engine.params), /^`params` must be a named list\.$/);
   refused("a Map for reference", () => setReference(engine, map), /^`reference` must be a named list\.$/);
-  // The sites made to differ stand under conduct, and are written there with
-  // only the columns that hold something.
-  const group = engine.reference.find((r) => r.id === "site_traits").group;
-  if (group !== "conduct") bad++;
-  console.log((group === "conduct" ? "equal     " : "DIFFERENT ") + "site_traits belongs under " + group);
-  const site_traits = [{ trait_site: 2, ae_factor: 0.3 }, { trait_site: 3, ae_factor: null }];
+  // Which part of a study file each table and setting stands in.
+  const parts = {
+    conduct: ["arm_effects", "scores", "site_traits"],
+    protocol: ["arms", "lab_tests", "pk_samples", "visit_ecgs", "visit_forms", "visit_labs", "visit_plan", "visit_scores"],
+  };
+  for (const [part, names] of Object.entries(parts)) {
+    const has = engine.reference.filter((r) => r.replace && r.group === part).map((r) => r.id).sort();
+    if (!isDeepStrictEqual(has, names)) bad++;
+    console.log((isDeepStrictEqual(has, names) ? "equal     " : "DIFFERENT ") + "tables under " + part + ": " + has.join(", "));
+  }
+  // Rows are written there with only the columns that hold something. The
+  // sites that outliers picks are in the run's tables, never in a file.
+  const given = {
+    site_traits: [{ trait_site: 2, ae_factor: 0.3 }, { trait_site: 3, ae_factor: null }],
+    scores: [{ score_name: "A", score_base: 4, score_sd: 1 }],
+    arm_effects: [{ effect_arm: "Arm A", effect_on: "score", effect_of: "A", effect_add: -1.5 }],
+    visit_ecgs: [{ ecg_visit: "VISIT 1" }],
+    visit_scores: [{ score_visit: "VISIT 1", score_name: "A" }],
+  };
   const written = configOf({
-    engine: setReference(engine, { site_traits }), seed: "1",
-    params: { ...Object.fromEntries(Object.entries(engine.params).map(([name, d]) => [name, d.default])), study_id: "a", liver_rate: 0.1 },
+    engine: setReference(engine, given), seed: "1",
+    params: { ...Object.fromEntries(Object.entries(engine.params).map(([name, d]) => [name, d.default])), study_id: "a", liver_rate: 0.1, outliers: "many" },
   });
-  const kept = isDeepStrictEqual(written.conduct.site_traits, site_traits) && written.conduct.liver_rate === 0.1 &&
-    isDeepStrictEqual(readConfig(written, engine).reference.site_traits, site_traits);
-  if (!kept) bad++;
-  console.log((kept ? "equal     " : "DIFFERENT ") + "site_traits written under conduct and read again");
+  const read = readConfig(written, engine);
+  for (const [name, rows] of Object.entries(given)) {
+    const part = name.startsWith("visit_") ? "protocol" : "conduct";
+    const kept = isDeepStrictEqual(written[part][name], rows) && isDeepStrictEqual(read.reference[name], rows);
+    if (!kept) bad++;
+    console.log((kept ? "equal     " : "DIFFERENT ") + name + " written under " + part + " and read again");
+  }
+  const set = written.conduct.liver_rate === 0.1 && written.conduct.outliers === "many" && read.params.outliers === "many";
+  if (!set) bad++;
+  console.log((set ? "equal     " : "DIFFERENT ") + "outliers written as the setting");
   // A seed that some readers would not have exactly is written as a text.
   const params = Object.fromEntries(Object.entries(engine.params).map(([name, d]) => [name, d.default]));
   for (const [seed, want] of [["2147483647", 2147483647], ["2147483648", "2147483648"], ["-3000000000", "-3000000000"], ["007", "007"]]) {

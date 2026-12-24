@@ -277,6 +277,134 @@ const CASES = [
     ] },
     as_of: ["2024-03-31", "2024-08-31"],
   },
+  // ECGs at some visits; without them no snapshot has the table.
+  {
+    name: "ecg", seed: 26, params: { n_participants: 60, n_sites: 4 }, as_of: ["2024-01-05", "2024-09-30"],
+    reference: { visit_ecgs: ["Screening", "VISIT 2", "Follow-up"].map((ecg_visit) => ({ ecg_visit })) },
+  },
+  // Scores at every visit; at some, with limits, decimals and halves that a
+  // rounding must take the same way; and those a protocol schedules.
+  {
+    name: "scores", seed: 27, params: { n_participants: 50, n_sites: 3, dropout_rate: 0.4 }, as_of: ["2024-07-31"],
+    reference: { scores: [
+      { score_name: "Total; DROP TABLE raw_qs; --", score_base: 24, score_sd: 6.5, score_change: 2.5, score_min: 0, score_max: 70 },
+      { score_name: "It's \"mean\"", score_base: 1.5, score_base_sd: 0.4, score_sd: 0, score_change: -0.35, score_day: 40, score_dec: 2 },
+    ] },
+  },
+  {
+    name: "scores-at-visits", seed: 28, params: { n_participants: 50, n_sites: 3 }, as_of: ["2024-07-31"],
+    reference: {
+      scores: [
+        { score_name: "Still", score_base: 24.5, score_sd: 0 }, { score_name: "Moves", score_base: 0.5, score_sd: 0, score_change: 1, score_day: 2 },
+        { score_name: "Own", score_base: -3, score_sd: 1e6, score_own: 1, score_min: -1e6, score_max: 1e6, score_dec: 6 },
+        { score_name: "New", score_base: 4, score_sd: 1, score_own: 0, score_min: 1, score_max: 7 },
+      ],
+      visit_scores: ["Still", "Moves", "Own", "New", "Not used"].flatMap((score_name) =>
+        ["Screening", "VISIT 1", "VISIT 4", "Follow-up"].map((score_visit) => ({ score_visit, score_name }))),
+    },
+  },
+  {
+    name: "protocol-with-scores", seed: 29, params: { n_participants: 30, n_sites: 3 }, as_of: ["2024-07-31"],
+    protocol: (
+      made("scores", '"schedule": {', '"schedule": { "v9": ["q1", "q2", "q3", "q4"],'),
+      madeAgain("scores", '"activities": [', '"activities": [ { "id": "q1", "name": "CIBIC+" }, { "id": "q2", "name": "Itch survey, by phone" }, { "id": "q3", "name": "Diary", "domain": "QS" }, { "id": "q4", "name": "", "domain": "QS" },'),
+      madeAgain("scores", '"visits": [', '"visits": [ { "id": "v9", "name": "Week 4", "epoch": "Treatment", "day": 29 },')),
+    reference: { scores: [{ score_name: "CIBIC+", score_base: 4, score_sd: 1, score_min: 1, score_max: 7 }] },
+  },
+  // The notes on scores: a mean that starts near a limit, and one that its
+  // change or an arm brings there, with names too long to repeat.
+  {
+    name: "scores-near-a-limit", seed: 37, params: { n_participants: 30, n_sites: 2 }, as_of: ["2024-07-31"],
+    reference: {
+      arms: ["Placebo", "It's \"high\"; --", "a".repeat(3000), "D", "E", "F", "G"].map((arm_name) => ({ arm_name, arm_weight: 1 })),
+      scores: [
+        { score_name: "PASI", score_base: 20, score_sd: 6, score_change: -3, score_min: 0, score_max: 72, score_dec: 1 },
+        { score_name: "Up", score_base: 50, score_sd: 10, score_min: 0, score_max: 100 },
+        { score_name: "Down", score_base: 20, score_sd: 5, score_change: -20, score_min: 0 },
+        { score_name: "\u{1F600}n\n".repeat(20000), score_base: 12, score_sd: 9, score_min: 0, score_max: 25 },
+      ],
+      arm_effects: [
+        { effect_arm: "It's \"high\"; --", effect_on: "score", effect_of: "PASI", effect_add: -15 },
+        { effect_arm: "a".repeat(3000), effect_on: "score", effect_of: "PASI", effect_add: -12 },
+        ...["Placebo", "a".repeat(3000), "D", "E", "F", "G"].map((effect_arm) => ({ effect_arm, effect_on: "score", effect_of: "Up", effect_add: 45 })),
+      ],
+    },
+  },
+  // Arms that differ, each effect at once, alone and on a protocol.
+  {
+    name: "arm-effects", seed: 30, params: { n_participants: 90, n_sites: 4, liver_rate: 0.2, ae_rate: 1.1 }, as_of: ["2024-08-31"],
+    reference: {
+      arms: [{ arm_name: "Pla'cebo", arm_weight: 2 }, { arm_name: "Low", arm_weight: 1 }, { arm_name: "High; --", arm_weight: 3 }],
+      visit_ecgs: [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 3" }],
+      scores: [{ score_name: "It's", score_base: 24.5, score_sd: 0, score_change: 1 }],
+      arm_effects: [
+        { effect_arm: "High; --", effect_on: "ae", effect_times: 1.7 }, { effect_arm: "High; --", effect_on: "ae", effect_of: "Rash", effect_times: 3.3 },
+        { effect_arm: "High; --", effect_on: "dropout", effect_times: 2.5 }, { effect_arm: "Pla'cebo", effect_on: "liver", effect_times: 0 },
+        { effect_arm: "Pla'cebo", effect_on: "ae", effect_times: 0.3 }, { effect_arm: "Low", effect_on: "score", effect_of: "It's", effect_add: -0.5 },
+        { effect_arm: "Low", effect_on: "lab", effect_of: "Leukocytes", effect_add: -2.25 }, { effect_arm: "High; --", effect_on: "lab", effect_of: "Creatinine", effect_add: 0.125 },
+        { effect_arm: "Low", effect_on: "ecg", effect_of: "QTcF Interval, Aggregate", effect_add: 12.5 },
+        { effect_arm: "High; --", effect_on: "ecg", effect_of: "ECG Mean Heart Rate", effect_add: 7 },
+      ],
+    },
+  },
+  {
+    name: "arm-effects-on-a-protocol", seed: 31, params: { n_participants: 60, n_sites: 4 }, protocol: protocolFiles[0], as_of: ["2024-06-30"],
+    reference: { site_traits: [{ trait_site: 2, ae_factor: 2.2 }, { trait_site: 3, ae_factor: 0.4 }], arm_effects: [
+      { effect_arm: "High dose", effect_on: "ae", effect_times: 1.4 }, { effect_arm: "Low dose", effect_on: "ae", effect_of: "Nausea", effect_times: 0 },
+      { effect_arm: "Placebo", effect_on: "dropout", effect_times: 0 },
+    ] },
+  },
+  ...[["few", 1, []], ["many", 13, [{ trait_site: 2 }, { trait_site: 5, size: 3 }]], ["many", 2, [{ trait_site: 1 }, { trait_site: 2 }]]].map(
+    ([outliers, n_sites, site_traits], i) => ({
+      name: "outliers-" + (i + 1), seed: 32 + i, params: { n_participants: 60, n_sites, outliers }, reference: { site_traits }, as_of: ["2024-08-31"],
+    })),
+  { name: "outliers-other", seed: 1, params: { outliers: "Many" }, error: true },
+  { name: "outliers-number", seed: 1, params: { outliers: 1 }, error: true },
+  // Results an arm effect moves to and from a plausible limit near the range,
+  // and activities whose names say an ECG, a score, or neither.
+  {
+    name: "arm-effects-on-labs", seed: 35, params: { n_participants: 90, n_sites: 3, lab_high_grade_rate: 0.2, liver_rate: 0.3 }, as_of: ["2024-09-30"],
+    reference: { arm_effects: [["Arm A", "Platelets", -150], ["Arm B", "Platelets", 1], ["Arm A", "Leukocytes", 0.1], ["Arm B", "Leukocytes", -3],
+      ["Arm A", "Total Bilirubin", 0.4], ["Arm B", "Alanine Aminotransferase", -10]]
+      .map(([effect_arm, effect_of, effect_add]) => ({ effect_arm, effect_on: "lab", effect_of, effect_add })) },
+  },
+  ...["12-lead ECGs", "24-hour ECG recorder worn at home", "ECG electrodes removed", "Telemetry ECG", "ECG 24 hours after dose", "48h EKG", "Pain scores",
+    "Rating scales", "Questionnaires"].map((name, i) => ({
+    name: "protocol-names-" + (i + 1), seed: 36, params: { n_participants: 4, n_sites: 1 }, protocol: made("name" + i, '"12-lead ECG"', JSON.stringify(name)),
+  })),
+  // The same on tests worked out from others, with a liver course.
+  {
+    name: "arm-effects-on-derived-labs", seed: 38, params: { n_participants: 60, n_sites: 2, liver_rate: 0.6, lab_high_grade_rate: 0.1 }, as_of: ["2024-09-30"],
+    reference: {
+      lab_tests: [
+        lab("Total Bilirubin", { lb_unit: "mg/dL", lb_lo: 0.1, lb_hi: 1.2, lb_dec: 1, lb_min: 0.1, lb_max: 30 }),
+        lab("Direct Bilirubin", { lb_test_n: 2, lb_unit: "mg/dL", lb_lo: 0.05, lb_hi: 0.4, lb_dec: 1, lb_min: 0, lb_max: 20, lb_from: 1, lb_ratio_lo: 0.3, lb_ratio_hi: 0.4 }),
+        lab("Aspartate Aminotransferase", { lb_test_n: 3 }),
+      ],
+      arm_effects: [["Arm A", "Total Bilirubin", 0.6], ["Arm B", "Total Bilirubin", -0.2], ["Arm B", "Aspartate Aminotransferase", 30]]
+        .map(([effect_arm, effect_of, effect_add]) => ({ effect_arm, effect_on: "lab", effect_of, effect_add })),
+    },
+  },
+  // An activity with no domain that names an ECG or a score and more than that.
+  ...['"name": "Vital signs and ECG"', '"name": "12-lead ECG", "collects": ["Heart Rate"]', '"name": "ECG", "collects": ["Heart rate", "Blood pressure"]',
+    '"name": "Child-Pugh score", "collects": ["Albumin", "Total Bilirubin"]', '"name": "Body weight (digital scale)"',
+    '"name": "Vital signs and ECG", "domain": null', '"name": "' + "ECG and body weight ".repeat(300) + '"',
+    '"name": "MELD score", "collects": ["Total Bilirubin", "Creatinine", "INR"]', '"name": "SF-36", "collects": ["Physical functioning", "Vitality"]',
+    '"name": "St. George\'s Respiratory Questionnaire (SGRQ)"', '"name": "Weighted pain score"', '"name": "Impact of Weight questionnaire"',
+    '"name": "Vital signs, chemistry and ECG"'].map((words, i) => ({
+    name: "protocol-two-things-" + (i + 1), seed: 36, params: { n_participants: 6, n_sites: 1 },
+    // At a visit with vital signs and no lab test, and at one the other way round, besides its own two.
+    protocol: (made("things" + i, '"id": "a9", "name": "12-lead ECG", "domain": null, "collects": []', '"id": "a9", ' + words),
+      madeAgain("things" + i, '"v2": ["a2", "a7", "a8"]', '"v2": ["a2", "a7", "a8", "a9"]'),
+      madeAgain("things" + i, '"v2b": ["a10"]', '"v2b": ["a10", "a9"]')),
+  })),
+  // A visit plan of one's own over a protocol with ECGs and scores: refused
+  // until the visits of those are given too, also as no rows.
+  ...[{}, { visit_ecgs: [] }, { visit_ecgs: [], visit_scores: [] }].map((more, i) => ({
+    name: "own-plan-on-a-protocol-" + (i + 1), seed: 39, params: { n_participants: 12, n_sites: 1 }, error: i < 2,
+    protocol: made("own" + i, '"id": "a8", "name": "Adverse events", "domain": "AE", "collects": []', '"id": "a8", "name": "MMSE"'),
+    reference: { ...byDay([{ visit_name: "First", visit_day: 1 }, { visit_name: "Last", visit_day: 29, ends_treatment: true }]), visit_labs: [], ...more },
+  })),
   // A file whose own keys look like settings already read, and names twice.
   ...[
     ['"visits": [', '"params": { "n_participants": 7 }, "reference": {}, "visits": ['],
@@ -346,8 +474,28 @@ const CASES = [
   ].map((conduct, i) => ({
     name: "config-unusual-" + (i + 1), params: {}, config: study({ conduct: { n_sites: 3, n_participants: 40, ...conduct } }), as_of: ["2024-06-30"], write: true,
   })),
-  // They stay when a protocol in the call stands in for the file's. This one
-  // is without a bilirubin after first dose, and the note says so.
+  // The settings of results by arm, each as alone as it can be; the study file
+  // study_results-by-arm.yaml, above, has them together.
+  ...[
+    { protocol: { visit_ecgs: [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 3" }] } },
+    { conduct: { scores: [{ score_name: "It's", score_base: 1 / 3, score_sd: 0.1 + 0.2, score_dec: 6, score_change: null }] } },
+    { protocol: { visit_scores: [{ score_visit: "VISIT 2", score_name: "A" }, { score_visit: "VISIT 2", score_name: "Not used" }] },
+      conduct: { scores: [{ score_name: "A", score_base: 4, score_sd: 1, score_min: 1 }] } },
+    { conduct: { arm_effects: [{ effect_arm: "Arm B", effect_on: "dropout", effect_times: 1 / 3 }, { effect_arm: "Arm A", effect_on: "lab", effect_of: "Platelets", effect_add: -20 }] } },
+    { protocol: { arms: [0.1, 0.2, 0.3, 0.7, 1.1].map((arm_weight, i) => ({ arm_name: "A" + i, arm_weight })) },
+      conduct: { arm_effects: [0, 1, 2, 3, 4].map((i) => ({ effect_arm: "A" + i, effect_on: "dropout", effect_times: i })) } },
+    { conduct: { outliers: "many" } }, { conduct: { outliers: "few", site_traits: [{ trait_site: 2, size: 2 }] } },
+    { conduct: { outliers: "none", scores: [], arm_effects: [] } },
+  ].map(({ protocol = {}, conduct = {} }, i) => ({
+    name: "config-by-arm-" + (i + 1), params: {}, config: study({ protocol, conduct: { n_sites: 4, n_participants: 40, ...conduct } }), as_of: ["2024-06-30"], write: true,
+  })),
+  // Effects of arms that the protocol in the call does not have.
+  {
+    name: "config-arms-of-another-protocol", params: {}, protocol: protocolFiles[0], error: true,
+    config: study({ conduct: { n_sites: 2, n_participants: 10, arm_effects: [{ effect_arm: "Arm B", effect_on: "dropout", effect_times: 2 }] } }),
+  },
+  // Unusual sites stay when a protocol in the call stands in for the file's.
+  // This one is without a bilirubin after first dose, and the note says so.
   {
     name: "config-unusual-beside-a-protocol", params: {}, protocol: protocolFiles[0], write: true, as_of: ["2024-03-31"],
     reference: { visit_labs: [{ lab_visit: "Screening", lab_name: "Total Bilirubin" }] },
@@ -377,7 +525,12 @@ const CASES = [
     { origin: "public" }, { origin: null }, { origin: ["public"] }, { format: null }, { format: "study.portfolio/study/2" },
     { conduct: JSON.parse("[".repeat(150) + "]".repeat(150)) }, { protocol: { file: 5 } }, { protocol: { file: { format: "nonsense" } } },
     { protocol: { file: { study: {}, usdmVersion: "3.0.0" } } }, { protocol: { arms: { a: 1 } } },
-    { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { arm_effects: [] } }, { protocol: { scores: 1 } }, { findings: { arm_effects: null } },
+    { conduct: { scores: [{ score_name: "A" }] } }, { conduct: { scores: null } }, { protocol: { scores: [] } }, { findings: { arm_effects: null } },
+    { protocol: { arm_effects: [] } }, { protocol: { outliers: "few" } }, { conduct: { visit_ecgs: [] } }, { conduct: { visit_scores: [] } },
+    { conduct: { outliers: "some" } }, { conduct: { outliers: null } }, { conduct: { outliers: ["few"] } },
+    { conduct: { arm_effects: [{ effect_arm: "Gone", effect_on: "ae", effect_times: 2 }] } },
+    { conduct: { arm_effects: [{ effect_arm: "Arm A", effect_on: "score", effect_of: "A", effect_add: 2 }] } },
+    { protocol: { visit_ecgs: [{ ecg_visit: "Gone" }] } }, { protocol: { visit_scores: [{ score_visit: "Gone", score_name: "A" }] } },
     { protocol: { site_traits: [] } }, { findings: { site_traits: [] } }, { findings: { liver_rate: 0.1 } }, { protocol: { ae_screen_rate: 1 } },
     { conduct: { liver_rate: 1.01 } }, { conduct: { lab_high_grade_rate: "0.1" } }, { conduct: { ae_screen_rate: null } }, { conduct: { site_traits: null } },
     { conduct: { site_traits: { a: 1 } } }, { conduct: { site_traits: [{ trait_site: 11 }] } }, { conduct: { site_traits: [{ trait_site: 1, size: "2" }] } },
@@ -424,6 +577,24 @@ const CASES = [
       [{ trait_site: 3, pd_factor: 2, pd_last_day: 36501 }], [{ trait_site: 3, pd_factor: 2, pd_last_day: 2147483647 }],
       [{ trait_site: 3, size: "2" }], [{ trait_site: 3, zz: 1 }], Array.from({ length: 10 }, (_, i) => ({ trait_site: i + 1, size: 0 })),
     ].map((site_traits) => ({ site_traits })),
+    ...[[{ ecg_visit: "Week 1" }], [{ ecg_visit: null }], [{ ecg_visit: 1 }], [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 1" }]]
+      .map((visit_ecgs) => ({ visit_ecgs })),
+    ...[[{ score_name: "" }], [{}], [{ score_name: 4 }], [{ score_name: null, score_base: 1, score_sd: 1 }], [{ score_name: "A", score_base: 1 }],
+      [{ score_name: "A", score_base: null, score_sd: 1 }], [{ score_name: "A", score_base: 1, score_sd: 1 }, { score_name: "A", score_base: 1, score_sd: 1 }],
+      ...[{ score_sd: -1 }, { score_base_sd: -0.5 }, { score_sd: 1000001 }, { score_base: "4" }, { score_own: 1.01 }, { score_own: -0.1 }, { score_day: 1 },
+        { score_day: 40000 }, { score_day: 2.5 }, { score_dec: 7 }, { score_dec: -1 }, { score_min: 5 }, { score_max: 3 }, { score_min: 4, score_max: 4 },
+        { score_min: 0.5 }, { score_max: 7.25, score_dec: 1 }, { score_change: -2e6 }, { zz: 1 }].map((x) => [{ score_name: "A", score_base: 4, score_sd: 1, ...x }]),
+    ].map((scores) => ({ scores })),
+    ...[[{ score_visit: "Week 1", score_name: "A" }], [{ score_visit: "Screening", score_name: "B" }], [{ score_visit: null, score_name: "A" }],
+      [{ score_visit: "Screening", score_name: null }], [{ score_visit: "Screening", score_name: "A" }, { score_visit: "Screening", score_name: "A" }],
+    ].map((visit_scores) => ({ scores: [{ score_name: "A", score_base: 4, score_sd: 1 }], visit_scores })),
+    ...[{ effect_arm: "Arm C" }, { effect_arm: null }, { effect_on: "visits" }, { effect_on: null }, { effect_times: null }, { effect_times: 10.5 },
+      { effect_times: -1 }, { effect_add: 1 }, { effect_on: "score", effect_add: 1 }, { effect_on: "lab", effect_times: null, effect_add: 1 },
+      { effect_on: "lab", effect_of: "Hematocrit", effect_times: null, effect_add: 1 }, { effect_on: "dropout", effect_of: "x" }, { effect_of: "Sepsis" },
+      { effect_on: "score", effect_of: "A", effect_times: null, effect_add: 1 }, { effect_on: "ecg", effect_of: "QTcB Interval, Aggregate", effect_times: null, effect_add: 1 },
+      { effect_on: "score", effect_of: "A", effect_times: null, effect_add: 2e6 }, { effect_on: "dropout", effect_times: 6.5 }, { effect_on: "liver" }, { effect_times: "2" }, { zz: 1 },
+    ].map((x) => ({ arm_effects: [{ effect_arm: "Arm B", effect_on: "ae", effect_times: 2, ...x }] })),
+    { arm_effects: ["ae", "ae"].map((effect_on) => ({ effect_arm: "Arm B", effect_on, effect_times: 2 })) },
     { nowhere: [] }, { geography: [] }, { visit_forms: 5 }, { visit_forms: [5] }, { visit_forms: [{}] },
     { visit_forms: [{ form_visit: "Screening", form: "VS", extra: 1 }] }, { visit_forms: [{ form_visit: "Screening" }] },
     { visit_forms: [{ form_visit: "Screening", form: 7 }] }, { visit_forms: [{ form_visit: "Nowhere's", form: "VS" }] },
@@ -554,6 +725,8 @@ const siteEngine = JSON.parse(fs.readFileSync(path.join(repo, "site", "data", "e
 const fixtureDir = path.join("tools", "parity", "fixture");
 const fixtureEngine = JSON.parse(rScript("fixture-engine.R", ""));
 
+const gsmOf = (engine, names) => engine.tables.filter((t) => names.includes(t.name)).map((t) => t.gsm).join(",");
+
 async function jsCase(c) {
   const engine = c.fixture ? fixtureEngine : siteEngine;
   const { conn, api } = await openDb();
@@ -579,8 +752,10 @@ async function jsCase(c) {
     items.push({ name: t + " (columns)", sql: schemaSql(t) });
   }
   for (const d of c.as_of || []) {
-    await snapshot(run, d);
+    const has = await snapshot(run, d);
+    items.push({ name: "snapshot " + d + " tables", snapshot: { as_of: d }, js: { n: has.length, d: gsmOf(engine, has) } });
     for (const tb of engine.tables) {
+      if (!has.includes(tb.name)) continue;
       const cols = [
         ...tb.columns.filter((x) => !x.internal).map((x) => ({ name: x.name, type: x.type })),
         { name: "event_id", type: "VARCHAR" },

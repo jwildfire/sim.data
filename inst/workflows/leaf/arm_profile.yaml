@@ -1,0 +1,57 @@
+meta:
+  Type: leaf
+  ID: arm_profile
+  Description: >-
+    What each treatment arm is: its stretch of the randomization weights,
+    what arm_effects makes of the study's rates on it (dropout_rate,
+    liver_rate, and ae_times for all adverse events), and made_to_differ,
+    true when it has any row in arm_effects. An effect on a score, a lab
+    test, an ECG measure or one event term shows only there: its size is in
+    arm_effects itself. A table of the run and not of
+    the study: no snapshot has it. A participant is on the arm whose stretch,
+    from weight_from up to weight_to, holds the draw times weight_all. A
+    stretch starts where the one before it ends, and the last one ends at
+    weight_all, so no draw falls between two arms, also with weights such as
+    0.1 whose sums are not exact.
+  Reads: [arm_effects, arms, ev]
+  Appends: [arm_profile]
+  Calls: []
+table:
+  name: arm_profile
+  run_only: true
+  columns:
+    - {name: arm_n, type: INTEGER}
+    - {name: arm, type: VARCHAR}
+    - {name: made_to_differ, type: BOOLEAN}
+    - {name: weight_from, type: DOUBLE}
+    - {name: weight_to, type: DOUBLE}
+    - {name: weight_all, type: DOUBLE}
+    - {name: ae_times, type: DOUBLE}
+    - {name: dropout_rate, type: DOUBLE}
+    - {name: liver_rate, type: DOUBLE}
+steps:
+  - name: sim.data::Sql
+    output: rows
+    params:
+      sql: |
+        INSERT INTO arm_profile BY NAME
+        SELECT
+          a.arm_n, a.arm_name AS arm,
+          EXISTS (SELECT 1 FROM arm_effects e WHERE e.effect_arm = a.arm_name) AS made_to_differ,
+          a.weight_from,
+          a.weight_to,
+          (SELECT sum(c.arm_weight) FROM arms c) AS weight_all,
+          coalesce((SELECT e.effect_times FROM arm_effects e
+                    WHERE e.effect_arm = a.arm_name AND e.effect_on = 'ae' AND e.effect_of IS NULL), 1) AS ae_times,
+          ev.dropout_rate * coalesce((SELECT e.effect_times FROM arm_effects e
+                                      WHERE e.effect_arm = a.arm_name AND e.effect_on = 'dropout'), 1) AS dropout_rate,
+          ev.liver_rate * coalesce((SELECT e.effect_times FROM arm_effects e
+                                    WHERE e.effect_arm = a.arm_name AND e.effect_on = 'liver'), 1) AS liver_rate,
+          ev.event_id
+        FROM ev
+        CROSS JOIN (SELECT c.arm_n, c.arm_name,
+                           coalesce(lag(c.upto) OVER (ORDER BY c.arm_n), 0) AS weight_from,
+                           CASE WHEN c.arm_n = max(c.arm_n) OVER () THEN (SELECT sum(d.arm_weight) FROM arms d)
+                                ELSE c.upto END AS weight_to
+                    FROM (SELECT b.arm_n, b.arm_name, b.arm_weight, sum(b.arm_weight) OVER (ORDER BY b.arm_n) AS upto
+                          FROM arms b) c) a

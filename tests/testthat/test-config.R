@@ -31,7 +31,7 @@ expect_same_study <- function(a, b) {
 
 test_that("each study file of the tests is read as kept", {
   files <- study_fixtures(test_path("fixtures"))
-  expect_length(files, 14)
+  expect_length(files, 15)
   kept <- jsonlite::read_json(fixture("study_files.json"))
   expect_equal(jsonlite::parse_json(study_files_json(files)), kept)
 })
@@ -178,11 +178,8 @@ test_that("a file that is not a study for sim.data stops with one sentence", {
   stops("The setting ae_rate belongs under conduct in a study file, not under findings.", "findings: {ae_rate: 0.3}")
   stops("The setting arms belongs under protocol in a study file, not under conduct.", "conduct: {arms: []}")
   stops("The setting file belongs under protocol in a study file, not under conduct.", "conduct: {file: a.json}")
-  # study.builder writes these two, and this version cannot follow them.
-  for (nm in c("scores", "arm_effects")) {
-    stops(paste0("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with conduct.", nm, "."),
-      paste0("conduct: {n_sites: 3, ", nm, ": [{a: 1}]}"))
-  }
+  stops("Reference table scores has no column named a.", "conduct: {scores: [{a: 1}]}")
+  stops("Reference table arm_effects has no column named a.", "conduct: {arm_effects: [{a: 1}]}")
   stops("sim.data has no setting called n_people, which the study file gives under conduct.", "conduct: {n_people: 3}")
   stops("Parameter n_sites must be a whole number", "conduct: {n_sites: two}")
   stops("Parameter n_sites must be a whole number", "conduct: {n_sites: '2'}")
@@ -425,6 +422,70 @@ test_that("the settings of unusual sites and planted signals stand under conduct
   # What the numbers of a table may be is checked with the rest of the study.
   expect_error(ds_run(config = study_file("conduct: {n_sites: 2, site_traits: [{trait_site: 3}]}")),
     "site_traits has a row for site 3, but the sites are numbered 1 to 2.", fixed = TRUE)
+})
+
+# Scores, effects by arm and sites picked at random, in a study file and in a call.
+by_arm <- list(
+  scores = data.frame(score_name = "Symptom score", score_base = 10.5, score_sd = 4, score_change = 1, score_min = 0, score_max = 30, score_dec = 1),
+  arm_effects = data.frame(
+    effect_arm = rep(c("Samplumab", "Placebo"), c(4, 1)), effect_on = c("score", "ae", "liver", "lab", "ecg"),
+    effect_of = c("Symptom score", "Nausea", NA, "Creatinine", "QTcF Interval, Aggregate"),
+    effect_times = c(NA, 2.5, 3, NA, NA), effect_add = c(-3, NA, NA, 1 / 3, 12)
+  ),
+  visit_ecgs = data.frame(ecg_visit = c("Baseline", "Week 4"))
+)
+
+test_that("scores, effects by arm and outliers in a study file are those of a call", {
+  f <- fixture("study_results-by-arm.yaml")
+  r <- ds_run(config = f)
+  by_hand <- ds_run(list(study_id = "results-by-arm", n_participants = 80, n_sites = 12, liver_rate = 0.1, outliers = "few"),
+    seed = "0410", protocol = fixture("protocol_full.json"), reference = by_arm)
+  on.exit(lapply(list(r, by_hand), ds_close))
+  expect_same_study(r, by_hand)
+  # Each is seen: the score at the protocol's visits, the ECGs at the file's own.
+  expect_setequal(ds_table(r, "raw_qs")$visnam, c("Baseline", "Week 4"))
+  expect_setequal(ds_table(r, "raw_eg")$visnam, c("Baseline", "Week 4"))
+  expect_true(all(ds_table(r, "arm_profile")$made_to_differ))
+  expect_equal(sum(ds_table(r, "site_profile")$made_to_differ), 2)
+
+  stops <- function(sentence, ...) expect_error(ds_config(study_file(...)), sentence, fixed = TRUE)
+  for (nm in c("scores", "arm_effects", "outliers")) {
+    stops(paste("The setting", nm, "belongs under conduct in a study file, not under protocol."), paste0("protocol: {", nm, ": []}"))
+  }
+  for (nm in c("visit_ecgs", "visit_scores")) {
+    stops(paste("The setting", nm, "belongs under protocol in a study file, not under conduct."), paste0("conduct: {", nm, ": []}"))
+  }
+  stops("Parameter outliers must be none, few or many.", "conduct: {outliers: some}")
+})
+
+test_that("scores, effects by arm and outliers are written in full, and are the same again", {
+  dir <- withr_dir()
+  r <- ds_run(config = fixture("study_results-by-arm.yaml"), workflows = shared)
+  on.exit(ds_close(r))
+  for (name in c("a.yaml", "a.json")) {
+    f <- file.path(dir, name)
+    ds_write_config(r, f)
+    x <- if (name == "a.json") jsonlite::read_json(f) else yaml::read_yaml(f)
+    expect_length(x$conduct$scores, 1)
+    expect_length(x$conduct$arm_effects, 5)
+    expect_length(x$protocol$visit_ecgs, 2)
+    expect_length(x$protocol$visit_scores, 2)
+    # The setting, and not the sites it picked.
+    expect_identical(x$conduct$outliers, "few")
+    expect_length(x$conduct$site_traits, 0)
+    again <- ds_run(config = f, workflows = shared)
+    expect_same_study(r, again)
+    expect_identical(ds_table(again, "site_profile"), ds_table(r, "site_profile"))
+    ds_close(again)
+  }
+})
+
+test_that("effects of arms that the protocol in the call does not have stop the run with a sentence", {
+  # The protocol of the call has Placebo and two arms of other names.
+  expect_error(
+    ds_run(config = fixture("study_results-by-arm.yaml"), protocol = fixture("protocol_small.json")),
+    "^arm_effects names the arm Samplumab, but the study has no arm of that name\\. Its arms are in the table arms, or in its protocol\\.$"
+  )
 })
 
 test_that("a protocol given in the call leaves the unusual sites of the file", {

@@ -59,9 +59,6 @@
 #' The browser engine takes the file already read, so it cannot see how it was
 #' written.
 #'
-#' `scores` and `arm_effects`, which study.builder can write under `conduct`, are
-#' refused: this version simulates no scores and no effects by arm.
-#'
 #' @param config A path to a YAML or JSON file, or the file already read into a
 #'   list. In a list `protocol$file` may hold the protocol itself.
 #' @param workflows A `sim_data_workflows` object from [ds_workflows()].
@@ -109,12 +106,6 @@ read_config <- function(config, workflows, with_protocol = TRUE, folder = ".") {
       stop("The study file's ", part, " must be a list of names and values.", call. = FALSE)
     }
     for (nm in sort_c(names(x))) {
-      if (nm %in% not_yet) {
-        stop("This version of sim.data does not simulate scores or effects by arm yet, so it cannot run a study file with ",
-          part, ".", nm, ".",
-          call. = FALSE
-        )
-      }
       if (!nm %in% names(group)) {
         stop("sim.data has no setting called ", called(nm), ", which the study file gives under ", part, ".", call. = FALSE)
       }
@@ -150,9 +141,6 @@ read_config <- function(config, workflows, with_protocol = TRUE, folder = ".") {
   if (!with_protocol) attr(out, "left_out") <- length(left_out) > 0L
   out
 }
-
-# Settings that study.builder writes and this version cannot follow.
-not_yet <- c("scores", "arm_effects")
 
 # A study without its protocol part, and whether it `said` anything there. The
 # study's id stays.

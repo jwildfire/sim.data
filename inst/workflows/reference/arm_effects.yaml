@@ -1,0 +1,98 @@
+meta:
+  Type: reference
+  ID: arm_effects
+  Description: >-
+    What a treatment arm changes, one row per effect. Empty, as here, every
+    arm is alike. effect_on says what: ae (how often adverse events happen
+    after first dose; one term when effect_of names it), dropout (the share
+    who leave early), liver (the share with a liver course, liver_rate),
+    score, lab or ecg (the results of the score, lab test or ECG measure
+    effect_of names). The first three take effect_times, how many times as
+    often as the study's own rate, below 1 for fewer. An effect on ae leaves
+    the fatal adverse event of a death (death_rate) and the event of a liver
+    course (liver_rate) as they are. The others take
+    effect_add, what is added to the mean, in the unit of the result: for a
+    score, the difference in its mean change, reached as that change is; for
+    a lab test or an ECG measure, reached in a straight line over the first
+    28 days after first dose, and then kept.
+table:
+  name: arm_effects
+  replace: true
+  group: conduct
+  columns:
+    - {name: effect_arm, type: VARCHAR}
+    - {name: effect_on, type: VARCHAR}
+    - {name: effect_of, type: VARCHAR, optional: true}
+    - {name: effect_times, type: DOUBLE, optional: true}
+    - {name: effect_add, type: DOUBLE, optional: true}
+rows: []
+checks:
+  - >-
+    SELECT 'arm_effects names the arm ' || coalesce(e.effect_arm, '(none)') ||
+           ', but the study has no arm of that name. Its arms are in the table arms, or in its protocol.' AS problem
+    FROM arm_effects e WHERE NOT EXISTS (SELECT 1 FROM arms a WHERE a.arm_name = e.effect_arm) ORDER BY 1
+  - >-
+    SELECT 'In arm_effects, effect_on must be ae, dropout, liver, score, lab or ecg, not '
+           || coalesce(e.effect_on, 'empty') || '.' AS problem
+    FROM arm_effects e
+    WHERE NOT coalesce(e.effect_on IN ('ae', 'dropout', 'liver', 'score', 'lab', 'ecg'), false) ORDER BY 1
+  - >-
+    SELECT 'In arm_effects, the effect on ' || e.effect_on || ' of the arm ' || e.effect_arm
+           || ' needs effect_times from 0 to ' || CASE e.effect_on WHEN 'ae' THEN '10' ELSE '100' END
+           || ', and no effect_add.' AS problem
+    FROM arm_effects e
+    WHERE e.effect_on IN ('ae', 'dropout', 'liver')
+      AND NOT (coalesce(e.effect_times BETWEEN 0 AND CASE e.effect_on WHEN 'ae' THEN 10 ELSE 100 END, false)
+               AND e.effect_add IS NULL)
+    ORDER BY 1
+  - >-
+    SELECT 'In arm_effects, the effect on ' || e.effect_on || ' of the arm ' || e.effect_arm
+           || ' needs effect_add from -1,000,000 to 1,000,000, and no effect_times.' AS problem
+    FROM arm_effects e
+    WHERE e.effect_on IN ('score', 'lab', 'ecg')
+      AND NOT (coalesce(e.effect_add BETWEEN -1000000 AND 1000000, false) AND e.effect_times IS NULL)
+    ORDER BY 1
+  - >-
+    SELECT 'In arm_effects, the effect on ' || e.effect_on || ' of the arm ' || e.effect_arm || ' takes no effect_of.'
+           AS problem
+    FROM arm_effects e WHERE e.effect_on IN ('dropout', 'liver') AND e.effect_of IS NOT NULL ORDER BY 1
+  - >-
+    SELECT 'arm_effects names ' || x.what || ' ' || coalesce(x.effect_of, '(none)') || ', which ' || x.lost || '.' AS problem
+    FROM (
+      SELECT e.effect_of, 'the score' AS what, 'scores does not have' AS lost FROM arm_effects e
+      WHERE e.effect_on = 'score' AND NOT EXISTS (SELECT 1 FROM scores s WHERE s.score_name = e.effect_of)
+      UNION ALL
+      SELECT e.effect_of, 'the adverse event', 'is not one of the study terms of ae_terms' FROM arm_effects e
+      WHERE e.effect_on = 'ae' AND e.effect_of IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM ae_terms t WHERE t.term = e.effect_of AND t.study_n IS NOT NULL)
+      UNION ALL
+      SELECT e.effect_of, 'the lab test', 'lab_tests does not have with a normal range and a result of its own (no lb_from)'
+      FROM arm_effects e
+      WHERE e.effect_on = 'lab'
+        AND NOT EXISTS (SELECT 1 FROM lab_tests l WHERE l.lab_name = e.effect_of AND l.lb_lo IS NOT NULL AND l.lb_from IS NULL)
+      UNION ALL
+      SELECT e.effect_of, 'the ECG measure', 'is not QTcF Interval, Aggregate or ECG Mean Heart Rate' FROM arm_effects e
+      WHERE e.effect_on = 'ecg'
+        AND NOT EXISTS (SELECT 1 FROM ecg_measures m WHERE m.ecg_name = e.effect_of AND m.ecg_n IN (1, 3))
+    ) x ORDER BY 1
+  - >-
+    SELECT 'arm_effects has more than one effect on ' || e.effect_on
+           || CASE WHEN e.effect_of IS NULL THEN '' ELSE ' (' || e.effect_of || ')' END
+           || ' for the arm ' || e.effect_arm || '.' AS problem
+    FROM arm_effects e GROUP BY e.effect_arm, e.effect_on, e.effect_of HAVING count(*) > 1 ORDER BY 1
+  - >-
+    SELECT 'arm_effects multiplies ' || r.rate || ' for the arm ' || e.effect_arm || ', but it is 0.' AS problem
+    FROM arm_effects e CROSS JOIN params q
+    JOIN (SELECT 'ae' AS what, 'ae_rate' AS rate UNION ALL SELECT 'dropout', 'dropout_rate'
+          UNION ALL SELECT 'liver', 'liver_rate') r ON r.what = e.effect_on
+    WHERE CASE e.effect_on WHEN 'ae' THEN q.ae_rate WHEN 'dropout' THEN q.dropout_rate ELSE q.liver_rate END = 0
+    ORDER BY 1
+  # The margin keeps shares such as 0.7 and 0.3 from failing on rounding.
+  - >-
+    SELECT CASE e.effect_on WHEN 'dropout' THEN 'On the arm ' || e.effect_arm
+                || ', death_rate and effect_times times dropout_rate add up to more than 1.'
+                ELSE 'On the arm ' || e.effect_arm || ', effect_times times liver_rate is more than 1.' END AS problem
+    FROM arm_effects e CROSS JOIN params q
+    WHERE (e.effect_on = 'dropout' AND q.death_rate + q.dropout_rate * e.effect_times > 1 + 0.000000001)
+       OR (e.effect_on = 'liver' AND q.liver_rate * e.effect_times > 1 + 0.000000001)
+    ORDER BY 1

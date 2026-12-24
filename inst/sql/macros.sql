@@ -45,6 +45,11 @@ CREATE OR REPLACE MACRO u_date(ds_id, ds_draw, ds_d0, ds_d1) AS
        + u_int(ds_id, ds_draw, 0, CAST(datediff('day', CAST(ds_d0 AS DATE), CAST(ds_d1 AS DATE)) AS INTEGER))
        AS DATE);
 
+-- arm_draw: the draw that picks a participant's arm, by the participant's event
+-- id. It is named by the randomization event, which a participant who is never
+-- enrolled does not have.
+CREATE OR REPLACE MACRO arm_draw(ds_id) AS u(CAST(ds_id AS VARCHAR) || '/enrollment:1/randomization:1', 'arm');
+
 -- plan_offset: the days from first dose at which a visit is planned. A visit
 -- with a study day has day 1 on the day of first dose and day -1 the day
 -- before it; there is no day 0. A visit without one is a whole number of
@@ -71,3 +76,18 @@ CREATE OR REPLACE MACRO liver_level(ds_day, ds_start, ds_peak_day, ds_peak, ds_h
   CASE WHEN ds_day < ds_start THEN 0
        WHEN ds_day <= ds_peak_day THEN pow(ds_peak, (ds_day - ds_start) / (ds_peak_day - ds_start))
        ELSE ds_peak * pow(0.5, (ds_day - ds_peak_day) / ds_half) END;
+
+-- ramp: how far along a change is, from 0 on the first day to 1 after ds_full
+-- days, in a straight line, and 1 from then on. 0 for no days.
+CREATE OR REPLACE MACRO ramp(ds_days, ds_full) AS
+  CASE WHEN ds_days > 0 THEN least(1.0, CAST(ds_days AS DOUBLE) / ds_full) ELSE 0 END;
+
+-- lab_grade: the toxicity grade of a lab result by how far it lies beyond the
+-- normal range on the test's abnormal side, in units of ds_unit: 0 inside the
+-- range, 1 up to 0.4 units, 2 up to 0.7, 3 up to 1, and 4 from there.
+CREATE OR REPLACE MACRO lab_grade(ds_value, ds_side, ds_lo, ds_hi, ds_unit) AS
+  CASE WHEN ds_side = 'L' AND ds_value < ds_lo
+         THEN 1 + CAST(least(3, floor(greatest(0, (ds_lo - ds_value) / ds_unit - 0.1) / 0.3)) AS INTEGER)
+       WHEN ds_side = 'H' AND ds_value > ds_hi
+         THEN 1 + CAST(least(3, floor(greatest(0, (ds_value - ds_hi) / ds_unit - 0.1) / 0.3)) AS INTEGER)
+       ELSE 0 END;

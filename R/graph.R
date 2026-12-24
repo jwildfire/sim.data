@@ -8,7 +8,8 @@
 #'   * `nodes`: one entry per workflow: `id`, `level`, `description`,
 #'     `reads`, `appends`, `creates`, `calls` (the ids), `table` (for a leaf:
 #'     its name, gsm name, whether it is kept with the run and in no snapshot
-#'     (`run_only`), and columns), `steps` (each step's `name` (its
+#'     (`run_only`), whether only a study that has rows of it has it in its
+#'     snapshots (`optional`), and columns), `steps` (each step's `name` (its
 #'     output), `kind` (`Sql` or `Call`), `when`, and for an Sql step its
 #'     `sql`, for a Call step its parameters) and `yaml` (the file text);
 #'   * `edges`: one entry per Call step: `from`, `to`, `step` and the Call
@@ -46,6 +47,7 @@ ds_graph <- function(workflows = ds_workflows()) {
         name = w$table$name,
         gsm = w$table$gsm %||% NA_character_,
         run_only = isTRUE(w$table$run_only),
+        optional = isTRUE(w$table$optional),
         columns = lapply(w$table$columns, function(c) {
           list(
             name = c$name, type = c$type, gsm = c$gsm %||% NA_character_,

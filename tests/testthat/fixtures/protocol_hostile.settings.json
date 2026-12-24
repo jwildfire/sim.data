@@ -701,6 +701,14 @@
       }
     ],
     "pk_samples": [],
+    "visit_ecgs": [
+      {
+        "ecg_visit": "<img src=x onerror=alert(1)>"
+      },
+      {
+        "ecg_visit": "{{seed}}"
+      }
+    ],
     "visit_forms": [
       {
         "form_visit": "<img src=x onerror=alert(1)>",
@@ -1046,7 +1054,8 @@
         "ends_treatment": false,
         "if_left_early": null
       }
-    ]
+    ],
+    "visit_scores": []
   },
-  "notes": ["The protocol gives no randomization ratio, so every arm has the same weight.", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: product.", "The protocol plans 90 participants. Unless it is given n_participants, a run screens enough to enroll about the number planned: a few more or fewer, by chance.", "Activities that are not simulated (2): Consent <\/textarea><script>; 12-lead ECG.", "Lab tests left out, since their result is not a number (2): Glucose Presence in Urine; HIV.", "Lab tests recorded without a result, since the lab catalog has no range for them (3): Sodium Concentration in Urine; ALT'; DROP TABLE lab_tests; --; <svg/onload=alert(1)>.", "Lab activities left out, since the protocol does not say which tests they hold (1): Stored serum sample.", "The protocol file's own words: \"Made up: every name here is hostile text.\""]
+  "notes": ["The protocol gives no randomization ratio, so every arm has the same weight.", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: product.", "The protocol plans 90 participants. Unless it is given n_participants, a run screens enough to enroll about the number planned: a few more or fewer, by chance.", "Activities that are not simulated (1): Consent <\/textarea><script>.", "Lab tests left out, since their result is not a number (2): Glucose Presence in Urine; HIV.", "Lab tests recorded without a result, since the lab catalog has no range for them (3): Sodium Concentration in Urine; ALT'; DROP TABLE lab_tests; --; <svg/onload=alert(1)>.", "Lab activities left out, since the protocol does not say which tests they hold (1): Stored serum sample.", "The protocol file's own words: \"Made up: every name here is hostile text.\""]
 }

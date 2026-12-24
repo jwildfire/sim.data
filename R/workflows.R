@@ -17,6 +17,8 @@
 #'   drift from the code, and every table read is a known one;
 #' * a table marked `run_only: true` has no gsm name: it is kept with the run
 #'   and is in no snapshot;
+#' * a table marked `optional: true` is left out of the snapshots of a run that
+#'   has no row of it, at any date;
 #' * only a leaf appends to its own table, always with
 #'   `INSERT INTO <table> BY NAME`;
 #' * a Call's `from` does not use a name the Call itself uses (`ev`, `rep`,
@@ -36,7 +38,8 @@
 #'   `expr(`.
 #'
 #' @param path Folder holding the workflow files. Defaults to the workflows
-#'   shipped with the package.
+#'   shipped with the package, which are read once a session and again when a
+#'   file changes. Any other folder is read at every call.
 #'
 #' @return A `sim_data_workflows` object: a list with `workflows` (named list
 #'   of workflows), `tables` (declared leaf tables), `reference` (reference
@@ -54,6 +57,11 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   if (length(files) == 0L) {
     stop("No workflow files found in ", path, call. = FALSE)
   }
+  # The package's own folder is read once a session, and again when one of its
+  # files changes. A folder of the caller's is read every time.
+  own <- identical(normalizePath(path), normalizePath(system.file("workflows", package = "sim.data"), mustWork = FALSE))
+  now <- if (own) contents(files)
+  if (own && identical(shipped$files, now)) return(shipped$workflows)
 
   problems <- character()
   workflows <- list()
@@ -132,6 +140,9 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
       problems <- c(problems, tb$problems)
       if (!is.null(tb$table$name)) {
         tb$table$leaf <- id
+        if (!is.null(tb$table$optional) && (!isTRUE(tb$table$optional) || !is.null(tb$table$run_only))) {
+          problems <- c(problems, sprintf("%s: optional can only be true, for a table that snapshots have", id))
+        }
         if (is.null(tb$table$run_only)) {
           tables[[tb$table$name]] <- tb$table
         } else {
@@ -215,11 +226,23 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
     )
   }
 
-  structure(
+  out <- structure(
     list(workflows = workflows, tables = tables, run_tables = run_tables, reference = reference, path = path),
     class = "sim_data_workflows"
   )
+  if (own) {
+    shipped$workflows <- out
+    shipped$files <- now
+  }
+  out
 }
+
+# The package's own workflows as last read, with what their files held
+# (ds_workflows()).
+shipped <- new.env(parent = emptyenv())
+# Not the sizes and times of the files: some file systems count whole seconds,
+# and an edit may keep both.
+contents <- function(files) sapply(files, function(f) readBin(f, "raw", file.size(f)), simplify = FALSE)
 
 #' @export
 print.sim_data_workflows <- function(x, ...) {

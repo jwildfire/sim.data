@@ -1,0 +1,19 @@
+meta:
+  Type: reference
+  ID: visit_ecgs
+  Description: >-
+    The visits at which an ECG is taken, one row per visit. Empty, as here, a
+    study has no ECG.
+table:
+  name: visit_ecgs
+  replace: true
+  columns:
+    - {name: ecg_visit, type: VARCHAR}
+rows: []
+checks:
+  - >-
+    SELECT 'visit_ecgs names the visit ' || coalesce(e.ecg_visit, '(none)') || ', which visit_plan does not have.' AS problem
+    FROM visit_ecgs e WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = e.ecg_visit) ORDER BY 1
+  - >-
+    SELECT 'visit_ecgs lists the visit ' || e.ecg_visit || ' more than once.' AS problem
+    FROM visit_ecgs e GROUP BY e.ecg_visit HAVING count(*) > 1 ORDER BY 1

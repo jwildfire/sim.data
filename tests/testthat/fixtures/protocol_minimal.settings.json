@@ -7,6 +7,7 @@
     "arms": [],
     "lab_tests": [],
     "pk_samples": [],
+    "visit_ecgs": [],
     "visit_forms": [
       {
         "form_visit": "v1",
@@ -51,7 +52,8 @@
         "ends_treatment": true,
         "if_left_early": null
       }
-    ]
+    ],
+    "visit_scores": []
   },
   "notes": ["The protocol does not say which visits are treatment, so treatment ends at the last visit.", "The protocol has no arms, so the study cannot run until it is given arms (the reference table arms).", "The protocol names no therapeutic area, so the study record leaves it empty.", "Not in the protocol, so made up on the study record: phase, indication, title, product."]
 }

@@ -1,0 +1,83 @@
+meta:
+  Type: reference
+  ID: scores
+  Description: >-
+    The questionnaire and rating scores a study follows, one row per score.
+    Empty, as here, there are none. score_base is the mean before treatment
+    and score_base_sd its spread between participants (score_sd when empty).
+    score_change is the mean change from there, reached in a straight line
+    from first dose to study day score_day (empty, the last visit the score
+    is measured at) and kept after; score_sd is the standard deviation of a
+    participant's change around it. score_own, from 0 to 1, is the share of
+    that spread (of its variance) that is the participant's own and the same
+    at every visit; the rest is new at each visit. Results have score_dec
+    decimals (0, whole numbers, when empty) and stay from score_min to
+    score_max; near score_min that pushes the mean up, near score_max down,
+    at every visit, also before first dose and with no change asked for. So
+    the mean before treatment is then not score_base itself. A change, or an
+    arm's effect, that brings the mean near a limit can come out smaller than
+    asked for. Notes of the run name both, within 2 standard deviations of a
+    limit, going by the full change. arm_effects can give an arm another mean change.
+table:
+  name: scores
+  replace: true
+  group: conduct
+  columns:
+    - {name: score_name, type: VARCHAR}
+    - {name: score_base, type: DOUBLE}
+    - {name: score_sd, type: DOUBLE}
+    - {name: score_base_sd, type: DOUBLE, optional: true}
+    - {name: score_change, type: DOUBLE, optional: true}
+    - {name: score_day, type: INTEGER, optional: true}
+    - {name: score_own, type: DOUBLE, optional: true}
+    - {name: score_min, type: DOUBLE, optional: true}
+    - {name: score_max, type: DOUBLE, optional: true}
+    - {name: score_dec, type: INTEGER, optional: true}
+rows: []
+checks:
+  - >-
+    SELECT 'Every score needs a name (score_name).' AS problem FROM scores s WHERE trim(coalesce(s.score_name, '')) = ''
+  - >-
+    SELECT 'There is more than one score called ' || s.score_name || '.' AS problem
+    FROM scores s GROUP BY s.score_name HAVING count(*) > 1 ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs a mean before treatment (score_base) and a standard deviation of the '
+           || 'change (score_sd).' AS problem
+    FROM scores s WHERE s.score_base IS NULL OR s.score_sd IS NULL ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' has numbers too large to work with: they go from -1,000,000 to 1,000,000.'
+           AS problem
+    FROM scores s
+    WHERE greatest(abs(s.score_base), abs(s.score_sd), abs(s.score_base_sd), abs(s.score_change), abs(s.score_min),
+                   abs(s.score_max)) > 1000000
+    ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs standard deviations (score_sd, score_base_sd) of 0 or more.' AS problem
+    FROM scores s WHERE least(s.score_sd, s.score_base_sd) < 0 ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs score_own from 0 to 1.' AS problem
+    FROM scores s WHERE s.score_own NOT BETWEEN 0 AND 1 ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs a study day (score_day) from 2 to 36500 for its full change.' AS problem
+    FROM scores s WHERE s.score_day NOT BETWEEN 2 AND 36500 ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs decimals (score_dec) from 0 to 6.' AS problem
+    FROM scores s WHERE s.score_dec NOT BETWEEN 0 AND 6 ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs score_min below score_max, and score_base between them.' AS problem
+    FROM scores s
+    WHERE s.score_min >= s.score_max OR s.score_base < s.score_min OR s.score_base > s.score_max ORDER BY 1
+  - >-
+    SELECT 'The score ' || s.score_name || ' needs score_min and score_max with no more decimals than its results '
+           || '(score_dec).' AS problem
+    FROM scores s
+    WHERE abs(s.score_min * pow(10, coalesce(s.score_dec, 0)) - floor(s.score_min * pow(10, coalesce(s.score_dec, 0)) + 0.5)) > 0.000001
+       OR abs(s.score_max * pow(10, coalesce(s.score_dec, 0)) - floor(s.score_max * pow(10, coalesce(s.score_dec, 0)) + 0.5)) > 0.000001
+    ORDER BY 1
+  - >-
+    SELECT 'visit_scores has rows but no visit for the score ' || s.score_name || '. List its visits, or leave '
+           || 'visit_scores empty to measure every score at every visit.' AS problem
+    FROM scores s
+    WHERE EXISTS (SELECT 1 FROM visit_scores v)
+      AND NOT EXISTS (SELECT 1 FROM visit_scores w WHERE w.score_name = s.score_name)
+    ORDER BY 1

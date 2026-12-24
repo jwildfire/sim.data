@@ -91,7 +91,9 @@ if (with_prebuilt) {
   }
 
   trimmed <- character()
-  snap_tables <- lapply(names(wfs$tables), function(t) {
+  # The tables the snapshot has: not an optional one the study has no row of.
+  gsm_of <- vapply(names(wfs$tables), function(t) wfs$tables[[t]]$gsm %||% t, "")
+  snap_tables <- lapply(names(wfs$tables)[gsm_of %in% names(snap)], function(t) {
     tb <- wfs$tables[[t]]
     gsm <- tb$gsm %||% t
     df <- snap[[gsm]]

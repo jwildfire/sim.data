@@ -35,12 +35,22 @@ activities stand for them (\code{visit_forms}, \code{visit_labs}, \code{lab_test
 Lab tests are matched by name to the reference table \code{lab_catalog},
 whose units and ranges are generic adult values written for simulation:
 one range for every participant, not from a cited source or a
-laboratory, and not for clinical use;
+laboratory, and not for clinical use. ECGs and scores are known by the
+names of their activities: an ECG is taken where one is scheduled
+(\code{visit_ecgs}), and a score, such as MMSE, is listed with its visits
+(\code{visit_scores}) and simulated when you give it settings (\code{scores}) under
+the name it has in the protocol;
 \item its arms (\code{arms}), each a name, or a name and a weight; a name alone has
 weight 1;
 \item its name, phase, indication, title, therapeutic area, product and planned
 number of participants, for the study record.
 }
+
+What an activity stands for is its \code{domain}: \code{VS} for vital signs, \code{LB} for
+lab tests, \code{AE} for adverse events. Where a file leaves the domain out, the
+activity's name says it, and what it collects. An activity with a domain of
+\code{null} is not simulated, but for an ECG or a score: the format has no domain
+for them, so they are known by their names.
 
 \code{acronym}, \code{short_title}, \code{age} and \code{eligibility} are known and not
 simulated. The file's own \code{notes}, such as those on what a study design holds

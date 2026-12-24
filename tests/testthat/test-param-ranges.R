@@ -107,8 +107,8 @@ test_that("every parameter and every table a caller may fill has its part of a s
   expect_identical(limits$values[limits$name == "study_end"], "months, last_visit")
   tables <- ds_params(wfs, tables = TRUE)
   expect_setequal(tables$name, names(ds_reference(workflows = wfs)))
-  # What the protocol says, but for the sites made to differ.
-  expect_identical(tables$group, ifelse(tables$name == "site_traits", "conduct", "protocol"))
+  # What the protocol says, but for how the trial is assumed to go.
+  expect_identical(tables$group, ifelse(tables$name %in% c("arm_effects", "scores", "site_traits"), "conduct", "protocol"))
   expect_true(all(nzchar(tables$description)))
   expect_match(tables$columns[tables$name == "visit_labs"], "lab_visit, lab_name")
 })
@@ -206,6 +206,8 @@ test_that("enrollment is no longer than the study", {
 
 test_that("study_end takes two values, and months goes with one of them", {
   expect_error(ds_run(list(study_end = "never")), "^Parameter study_end must be months or last_visit\\.$")
+  expect_error(ds_run(list(outliers = "typical")), "^Parameter outliers must be none, few or many\\.$")
+  expect_identical(vapply(list("a", c("a", "b"), c("a", "b", "c"), letters[1:4]), either, ""), c("a", "a or b", "a, b or c", "a, b, c or d"))
   expect_error(ds_run(list(months = 0)), "^Parameter months must be from 1 to 240\\.$")
   expect_error(ds_run(list(study_end = "last_visit", months = 9)),
                "^Parameter months is worked out when study_end is last_visit, so give one of the two, not both\\.$")

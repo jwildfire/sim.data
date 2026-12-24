@@ -66,6 +66,11 @@ one_case <- function(c) {
     if (!is.null(d$snapshot)) {
       as_of <- d$snapshot$as_of
       if (is.null(snaps[[as_of]])) snaps[[as_of]] <- ds_snapshot(r, as_of)
+      if (is.null(d$snapshot$gsm)) {
+        # The tables the snapshot has.
+        out[[d$name]] <- list(n = length(snaps[[as_of]]), d = paste(names(snaps[[as_of]]), collapse = ","))
+        next
+      }
       df <- snaps[[as_of]][[d$snapshot$gsm]]
       DBI::dbWriteTable(con, "_parity_snap", df, temporary = TRUE, overwrite = TRUE)
     }

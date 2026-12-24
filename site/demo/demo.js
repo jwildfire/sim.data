@@ -427,9 +427,10 @@ async function studyEnd(api) {
 
 async function readSnapshot(asOf) {
   const api = state.db.api;
-  await engineApi.snapshot(state.run, asOf);
+  const has = await engineApi.snapshot(state.run, asOf);
   const out = [];
   for (const m of tableMeta()) {
+    if (!has.includes(m.name)) continue;
     const rows = (await api.query(engineApi.snapshotSql(state.engine, m.name))).rows;
     out.push({ ...m, records: rows });
   }

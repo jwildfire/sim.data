@@ -1,3 +1,90 @@
+# sim.data 0.7.0
+
+A study can now have ECGs and questionnaire scores, arms that differ, and sites
+that are picked to stand out. All data is still simulated. The same settings and
+seed give the same rows as in 0.6.0, but for some studies with a protocol: the
+first three points below say which.
+
+## Breaking changes
+
+- A study with a protocol that schedules ECGs is not the same study as in 0.6.0. It
+  has the new table Raw_EG, and the event log has one more row for each ECG result.
+  So `seq`, the running number of the event log, moves on for the rows after them.
+  Those rows are otherwise the same and in the same order, and no other table
+  changes. If you stored `seq`, do not match it with 0.6.0.
+- An activity of a protocol with no domain is first looked at for an ECG or a
+  score, by its name. Before, "12-lead ECG" that collects "Heart rate" was read as
+  vital signs. An activity can lose vital signs or lab tests this way: if nothing
+  else asks for them at that visit, the visit has none now, and the rows that
+  follow from them change too. One activity stands for one thing, so "Vital signs
+  and ECG" is now an ECG only. `run$notes` names each ECG or score with no domain
+  whose words also name vital signs or lab tests, at a visit where no other
+  activity gives any. It goes by a list of words, such as "blood pressure" or
+  "serum", and by the lab tests of `lab_catalog`. It does not name an ECG that
+  names only a heart rate, since Raw_EG has one: such a visit then has no vital
+  signs at all if nothing else asks for them. List two activities to have both. A
+  domain that is given still counts.
+- A study that gives its own `visit_plan` in place of a protocol's now needs its
+  own `visit_ecgs` when the protocol has an ECG at a visit that this plan does not
+  have, and its own `visit_scores` when it has a score at one. Tables with no rows
+  will do (`data.frame()` in R, `[]` in a study file). Without them the run stops
+  and names the visit, as it already did for `visit_labs`. A study file that 0.6.0
+  wrote with `ds_write_config()` still runs.
+- Some workflows run on their own with `ds_run_workflow()` need more event
+  columns: `visit_schedule`, `visit`, `lab_panel` and `raw_lb` need `arm`, and
+  the last two `first_dose_dt`; `adverse_events` needs `arm`, `arm_ae_times` and
+  `arm_term_times`.
+
+## Results by arm
+
+README shows each of these, in R and in the browser.
+
+- New raw table Raw_EG: QTcF, QTcB and heart rate at the visits named in the new
+  reference table `visit_ecgs`, which stands under `protocol` in a study file. A
+  protocol that schedules ECGs now gets them, and `run$notes` no longer lists an
+  ECG as not simulated.
+- New raw table Raw_QS: questionnaire and rating scores from the new reference
+  tables `scores` (mean, change over time, spread, limits, decimals), under
+  `conduct` in a study file, and `visit_scores` (which visits), under `protocol`.
+  A protocol's scores are listed in a note of their own, and are simulated once
+  `scores` has settings for them. A protocol may ask for up to 20,000 scores,
+  counted at every visit, as for lab tests. Raw_EG and Raw_QS are sim.data's own:
+  the gsm.datasim schema it follows has neither.
+- New reference table `arm_effects`, under `conduct` in a study file: what one arm
+  changes in the adverse events after first dose (all, or one term), in who
+  leaves early, in the liver courses of `liver_rate`, and in the mean of a score,
+  a lab test, QTcF or heart rate. No row of a participant on another arm changes.
+  The fatal event of a death and the event of a liver course are not among those
+  that an effect on adverse events changes. The run-only table `arm_profile` has
+  each arm's share of the randomization and what the effects make of its rates
+  (all adverse events, leaving early, liver signal), and marks the arms that have
+  any effect. The other effects are the rows of `arm_effects` themselves.
+- `run$notes` names each score whose mean starts within 2 standard deviations of
+  its least or largest value, or would come there by its full change or an arm's
+  effect. A mean there is pushed away from the limit at every visit, also before
+  first dose, so a change can come out smaller than asked for.
+- New parameter `outliers` (`none`, `few` or `many`; default `none`), under
+  `conduct` in a study file: picks sites at random and fills `site_traits` for
+  them. A row of your own there wins. A study file holds the setting and not the
+  sites picked.
+- The sentence for a setting with a list of values reads "must be none, few or
+  many" when there are three or more.
+- A study file with `conduct.scores` or `conduct.arm_effects`, which study.builder
+  can write, is no longer refused.
+- An ECG or a score of a protocol is known by the name of its activity, also
+  where the file gives it a domain of `null`.
+- `ds_workflows()` reads the package's own workflow files once a session, and again
+  when one changes. A folder of your own is read every time, as before.
+- For anyone who writes workflows: a leaf's table can be `optional: true`, which
+  leaves it out of the snapshots of a study that has no row of it. In the browser
+  `snapshot()` returns the names of the tables a snapshot has.
+
+## Not in this release
+
+- A protocol's planned age and eligibility criteria. Ages and criteria are the same
+  in every study, whatever its protocol.
+- Effects by arm on vital signs, and effects that differ from person to person.
+
 # sim.data 0.6.0
 
 You can make single sites stand out and plant a few known signals, to see whether

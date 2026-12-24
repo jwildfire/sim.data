@@ -154,6 +154,19 @@ function domainOf(words) {
   return DOMAIN_WORDS.find(([, pattern]) => pattern.test(said))?.[0] ?? "";
 }
 
+// R: also_names(). Whether the words of an ECG or a score also name vital
+// signs, or lab tests: whole words that name a measurement, since "Vitality"
+// and "Respiratory Questionnaire" name none. What it collects is looked up in
+// lab_catalog besides. An ECG has a heart rate of its own.
+const VITALS = "vital signs?|vitals|blood pressure|body weight|height|pulse|temperature|respiratory rate|respiration rate";
+const NAMES_VITALS = new RegExp("(^| )(" + VITALS + "|heart rate)( |$)");
+const NAMES_VITALS_ECG = new RegExp("(^| )(" + VITALS + ")( |$)");
+const NAMES_LABS = /hematolog|haematolog|chemistry|urinalysis|uninalysis|laborator|(^| )labs?( |$)|a1c|serolog|coagulation|specimen|serum|plasma/;
+function alsoNames(words, domain) {
+  const said = lower(words.join(" | ")).replace(/[^a-z0-9|]+/g, " ");
+  return { vitals: (domain === "EG" ? NAMES_VITALS_ECG : NAMES_VITALS).test(said), labs: NAMES_LABS.test(said) };
+}
+
 export function readProtocol(protocol, engine) {
   if ((own(protocol, "format") ?? null) === null && typeof own(protocol, "study") === "object" && protocol.study !== null &&
       (Object.hasOwn(protocol, "usdmVersion") || Object.hasOwn(protocol, "systemName"))) {
@@ -198,15 +211,25 @@ export function readProtocol(protocol, engine) {
   }
 
   // The activities, and the lab tests each stands for.
+  const labs = labReader(engine);
   const activities = items("activities").map((a) => {
     const id = text(a, "id");
     const said = text(a, "name");
     const name = said || id;
     if (!id) throw new Error((said ? "The activity " + brief(said) : "An activity of the protocol") + " has no id.");
     const collects = itemsOf(own(a, "collects"), "What the activity " + brief(name) + " collects").map(clean).filter((x) => x !== "");
-    // A domain of null says that it is not simulated; one left out is worked out.
-    const domain = Object.hasOwn(a, "domain") ? text(a, "domain") : domainOf([name, ...collects]);
-    return { id, name, domain, collects };
+    // A domain that is left out is worked out: first by what the name says the
+    // activity is, then by the words of its name and of what it collects. One
+    // of null says that it is not simulated, but for an ECG or a score: see
+    // kindOf().
+    const words = [name, ...collects];
+    const open = !Object.hasOwn(a, "domain");
+    const domain = open ? kindOf(name) || domainOf(words) : text(a, "domain");
+    // One activity stands for one thing. What the words of an ECG or a score
+    // also name is not simulated for it.
+    const also = open && ["EG", "QS"].includes(domain) ? alsoNames(words, domain) : {};
+    if (open && ["EG", "QS"].includes(domain)) also.labs ||= collects.some(labs.isTest);
+    return { id, name, domain, kind: domain || kindOf(name), collects, also };
   });
   const schedule = own(protocol, "schedule") ?? null;
   if (schedule !== null && !isRecord(schedule)) throw new Error("The protocol's schedule must list activities by visit id.");
@@ -228,12 +251,19 @@ export function readProtocol(protocol, engine) {
   if (lost !== undefined) throw new Error("The schedule names the visit id " + brief(lost) + ", which the protocol does not have.");
 
   // What each visit collects.
-  const labs = labReader(engine);
   const unused = new Set();
+  const rated = new Set();
+  // The ECGs and scores whose words also name vital signs or lab tests, at a
+  // visit that has none from any other activity.
+  const noVitals = new Set();
+  const noLabs = new Set();
+  const visitEcgs = [];
+  const visitScores = [];
   const visitForms = [];
   const visitLabs = [];
   visits.forEach((v, i) => {
-    for (const a of here[i]) if (!["VS", "LB", "AE"].includes(a.domain)) unused.add(a.name);
+    for (const a of here[i]) if (!["VS", "LB", "AE", "EG", "QS"].includes(a.kind)) unused.add(a.name);
+    if (here[i].some((a) => a.kind === "EG")) visitEcgs.push({ ecg_visit: v.name });
     const drawn = new Set();
     for (const a of here[i]) if (a.domain === "LB") for (const n of labs.testsOf(a)) drawn.add(n);
     const tests = [...drawn].sort(byNumber);
@@ -243,10 +273,22 @@ export function readProtocol(protocol, engine) {
     const forms = ["VISIT"];
     if (i === 0) forms.push("DM", "IE");
     if (here[i].some((a) => a.domain === "VS")) forms.push("VS");
+    else for (const a of here[i]) if (a.also.vitals) noVitals.add(a.name);
     if (tests.length) forms.push("LB");
+    else for (const a of here[i]) if (a.also.labs) noLabs.add(a.name);
     if (i === ends || i === visits.length - 1) forms.push("DS");
     for (const form of forms) visitForms.push({ form_visit: v.name, form });
     for (const n of tests) visitLabs.push({ lab_visit: v.name, lab_name: labs.nameOf(n) });
+  });
+  visits.forEach((v, i) => {
+    const scores = new Set(here[i].filter((a) => a.kind === "QS").map((a) => a.name));
+    if (visitScores.length + scores.size > 20000) {
+      throw new Error("The protocol asks for more than 20,000 scores, counted at every visit.");
+    }
+    for (const score_name of scores) {
+      rated.add(score_name);
+      visitScores.push({ score_visit: v.name, score_name });
+    }
   });
 
   // An arm is a name, or a name and its weight.
@@ -303,6 +345,15 @@ export function readProtocol(protocol, engine) {
   };
   const catalog = labs.tables();
   say("Activities that are not simulated", unused);
+  say("Scores the protocol measures, each simulated only when the reference table scores has a row for it", rated);
+  for (const [what, names] of [["vital signs", noVitals], ["lab tests", noLabs]]) {
+    if (!names.size) continue;
+    notes.push(
+      "Activities read as an ECG or a score by their name, at a visit where no other activity gives the " + what +
+        " that their words also name, so that visit has none unless you give it some (" + names.size + "): " +
+        brief([...names].join("; "), 1000) + "."
+    );
+  }
   say("Lab tests left out, since their result is not a number", catalog.yesNo);
   say("Lab tests recorded without a result, since the lab catalog has no range for them", catalog.noRange);
   say("Lab activities left out, since the protocol does not say which tests they hold", catalog.noTests);
@@ -328,14 +379,36 @@ export function readProtocol(protocol, engine) {
       arms: arms.map((a, i) => ({ arm_n: i + 1, arm_name: a.name, arm_weight: a.weight })),
       lab_tests: catalog.labTests,
       pk_samples: [],
+      visit_ecgs: visitEcgs,
       visit_forms: visitForms,
       visit_labs: visitLabs,
       visit_plan: visitPlan,
+      visit_scores: visitScores,
     },
     notes: notes.map(oneLine),
   };
   readHere.add(settings);
   return settings;
+}
+
+// R: activity_kind(). What an activity with no domain stands for, by its
+// name. So an ECG or a score is simulated by its name also where the file gives
+// it a domain of null, as study.builder does: the format has no domain for
+// them. A recording that is worn or goes on, and putting on or taking off its
+// electrodes, is no ECG of a visit. The scales are those named most often; one
+// it does not know is noted as not simulated.
+function kindOf(name) {
+  const words = lower(name).replace(/[^a-z0-9+]+/g, " ");
+  const has = (x) => new RegExp("(^| )(" + x + ")( |$)").test(words);
+  const worn =
+    has("ambulatory|holter|telemetry|continuous|monitor|monitors|monitoring|recorder|recorders|patch|patches|worn|wearable") ||
+    has("electrode|electrodes|placed|placement|removed|removal") ||
+    (has("(24|48|72) ?(h|hr|hrs|hour|hours)") && !has("after|post|postdose"));
+  if (has("(ecg|ekg|electrocardiogram)s?") && !worn) return "EG";
+  const score =
+    has("adas|cibic[+]?|cibis|dad|npi|mmse|moca|cdr|hachinski|madrs|hamd|panss|updrs|edss|womac|haq|phq|sf 36|eq 5d") ||
+    has("(questionnaire|scale|score|survey)s?|inventory|inventories");
+  return score ? "QS" : "";
 }
 
 // Words that do not change which test a lab name means, when it ends in them.
@@ -379,6 +452,7 @@ function labReader(engine) {
     }
     return -1;
   };
+  const isTest = (x) => lookUp(x, ["test"]) >= 0;
   const testNumber = (test, panel) => {
     const i = lookUp(test, ["test", "yes_no"]);
     if (i < 0 && !/(^| )presence( |$)/.test(plain(test))) {
@@ -441,5 +515,5 @@ function labReader(engine) {
     return { labTests, yesNo, noRange: extra.keys(), noTests };
   };
   const nameOf = (n) => catalog.find((r) => r.cat_n === n)?.lab_name ?? extraNames[n - 1001];
-  return { testsOf, nameOf, tables };
+  return { testsOf, isTest, nameOf, tables };
 }

@@ -8,7 +8,8 @@ ds_workflows(path = system.file("workflows", package = "sim.data"))
 }
 \arguments{
 \item{path}{Folder holding the workflow files. Defaults to the workflows
-shipped with the package.}
+shipped with the package, which are read once a session and again when a
+file changes. Any other folder is read at every call.}
 }
 \value{
 A \code{sim_data_workflows} object: a list with \code{workflows} (named list
@@ -35,6 +36,8 @@ what the SQL and the steps actually do, so the declared graph cannot
 drift from the code, and every table read is a known one;
 \item a table marked \code{run_only: true} has no gsm name: it is kept with the run
 and is in no snapshot;
+\item a table marked \code{optional: true} is left out of the snapshots of a run that
+has no row of it, at any date;
 \item only a leaf appends to its own table, always with
 \verb{INSERT INTO <table> BY NAME};
 \item a Call's \code{from} does not use a name the Call itself uses (\code{ev}, \code{rep},

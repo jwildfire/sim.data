@@ -25,9 +25,10 @@ meta:
     With liver_rate, which is 0 unless set, that share of dosed participants
     has a liver course, drawn first (liver_course): the labs show it, and an
     adverse event related to study drug starts when ALT passes 3 times its
-    limit, if the participant is still on study.
+    limit, if the participant is still on study. arm_effects can give an arm
+    another liver_rate, and more or fewer adverse events after first dose.
     Later domains add a Call here.
-  Reads: [ae_terms, ev, ie_criteria, liver_course, visit_plan]
+  Reads: [ae_terms, arm_effects, arm_profile, ev, ie_criteria, liver_course, visit_plan]
   Appends: []
   Calls: [liver_course, raw_subj, screening, enrollment, visit_schedule, adverse_event, adverse_events, deviations, anticancer, treatment_end, study_end]
 steps:
@@ -36,7 +37,9 @@ steps:
     params:
       workflow: liver_course
       when: liver_rate > 0
-      where: "ev.first_dose_dt IS NOT NULL AND u(ev.event_id, 'liver_course') < ev.liver_rate"
+      where: >-
+        ev.first_dose_dt IS NOT NULL
+        AND u(ev.event_id, 'liver_course') < coalesce((SELECT a.liver_rate FROM arm_profile a WHERE a.arm = ev.arm), ev.liver_rate)
   # ie_failed_n is the eligibility criterion this participant fails: one for
   # every screen failure with no other reason (sfreas blank), and for the
   # share ie_violation_rate of enrolled participants; NULL otherwise. The
@@ -81,6 +84,16 @@ steps:
     params:
       workflow: adverse_events
       where: ev.enrolled
+      with:
+        # What the arm does to a dosed participant's events: how many times as
+        # many of all of them, and the most times as many of any one term.
+        arm_ae_times: >-
+          CASE WHEN ev.first_dose_dt IS NULL THEN 1
+               ELSE coalesce((SELECT a.ae_times FROM arm_profile a WHERE a.arm = ev.arm), 1) END
+        arm_term_times: >-
+          CASE WHEN ev.first_dose_dt IS NULL THEN 1
+               ELSE greatest(1, coalesce((SELECT max(e.effect_times) FROM arm_effects e
+                                          WHERE e.effect_arm = ev.arm AND e.effect_on = 'ae' AND e.effect_of IS NOT NULL), 1)) END
   - name: sim.data::Call
     output: liver_adverse_event
     params:

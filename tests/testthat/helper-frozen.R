@@ -63,10 +63,12 @@ frozen_digests <- function(fixtures, cases = frozen_cases) {
     r <- ds_run(case$params, seed = case$seed,
                 protocol = if (!is.null(case$protocol)) file.path(fixtures, case$protocol))
     on.exit(ds_close(r))
-    out <- lapply(c(names(r$workflows$tables), "event_log"), function(t) {
+    snap <- ds_snapshot(r, case$as_of)
+    # An optional table (Raw_EG) counts only for a study that has rows of it.
+    has <- vapply(r$workflows$tables, function(t) t$gsm %in% names(snap), logical(1))
+    out <- lapply(c(names(has)[has], "event_log"), function(t) {
       data.frame(case = name, as_of = "", table = t, frozen_digest(r$con, t))
     })
-    snap <- ds_snapshot(r, case$as_of)
     c(out, lapply(names(snap), function(t) {
       DBI::dbWriteTable(r$con, "_frozen", snap[[t]], temporary = TRUE, overwrite = TRUE)
       data.frame(case = name, as_of = case$as_of, table = t, frozen_digest(r$con, "_frozen"))

@@ -378,7 +378,7 @@ resolve_params <- function(params, declared, sums = list()) {
         if (!is.character(v)) stop("Parameter ", nm, " must be a string.", call. = FALSE)
         if (!storable(v)) stop("Parameter ", nm, " holds a character that cannot be stored.", call. = FALSE)
         if (length(d$values) && !v %in% d$values) {
-          stop("Parameter ", nm, " must be ", paste(d$values, collapse = " or "), ".", call. = FALSE)
+          stop("Parameter ", nm, " must be ", either(d$values), ".", call. = FALSE)
         }
         v
       },
@@ -421,6 +421,12 @@ resolve_params <- function(params, declared, sums = list()) {
 is_worked_out <- function(d, values) {
   when <- d$work_out$when
   !is.null(when) && identical(values[[names(when)]], when[[1]])
+}
+
+# The texts a parameter may be, in words: "a or b", "a, b or c".
+either <- function(x) {
+  last <- length(x)
+  if (last < 3L) paste(x, collapse = " or ") else paste(paste(x[-last], collapse = ", "), "or", x[[last]])
 }
 
 # What is wrong with a value outside its declared limits (either may be
@@ -563,9 +569,13 @@ ds_close <- function(run) {
 #' `event_id` and `entered_dt` and any internal columns. Use [ds_snapshot()]
 #' for the raw tables as they stood on a date. A row with no `entered_dt` was
 #' never entered: it happened at a site that does not write everything down
-#' (see `site_traits` in [ds_reference()]), and no snapshot has it. Two tables
-#' belong to the run and are in no snapshot either: `site_profile`, how each
-#' site was made, and `liver_course`, the participants given a liver signal.
+#' (see `site_traits` in [ds_reference()]), and no snapshot has it. Three
+#' tables belong to the run and are in no snapshot either: `site_profile`, how
+#' each site was made; `arm_profile`, each arm's share of the randomization,
+#' what `arm_effects` makes of its rates (all adverse events, leaving early,
+#' liver signal), and which arms have any effect; and `liver_course`, the participants
+#' given a liver signal. Effects on a score, a lab test, an ECG measure or one
+#' event term are the rows of `arm_effects` themselves.
 #'
 #' @param run A `sim_data_run` from [ds_run()].
 #' @param table Table name, for example `"raw_ae"`, `"event_log"`,

@@ -42,7 +42,7 @@
 </header>
 <main id="main" class="home-main">
 <section class="hero" aria-labelledby="hero-title">
-<p class="kicker"><span class="kicker-more">R package &middot; </span>v0.6 &middot; all data simulated</p>
+<p class="kicker"><span class="kicker-more">R package &middot; </span>v0.7 &middot; all data simulated</p>
 <h1 id="hero-title">sim.data: a composable pipeline for simulating raw clinical trial data</h1>
 <p class="lede">Each step of a trial is a small YAML workflow of SQL. Run them in R or in your browser to get the raw tables a real study collects.</p>
 <div class="actions">
@@ -84,19 +84,19 @@ library(sim.data)
 run  &lt;- ds_run(seed = 1)
 head(ds_table(run, "raw_ae"))
 snap &lt;- ds_snapshot(run, as.Date("2024-12-31"))</code></pre>
-<p class="soft">Install from GitHub, run one study with a seed, look at one table, then take every table as it stood on a date. A run holds all 25 raw tables: subjects, visits, adverse events, labs, deviations, queries, study completion and more.</p>
+<p class="soft">Install from GitHub, run one study with a seed, look at one table, then take every table as it stood on a date. A run holds 25 raw tables: subjects, visits, adverse events, labs, deviations, queries, study completion and more; ECGs and questionnaire scores are two more, when you ask for them.</p>
 </section>
 
 <section class="card plain now" aria-labelledby="status-title">
 <h2 id="status-title">Status</h2>
-<p>v0.6: the workflow format, the R engine, and a browser demo that runs the same SQL on DuckDB&#8209;Wasm. Next: a TypeScript engine. Formerly datasim (0.1.0).</p>
+<p>v0.7: the workflow format, the R engine, and a browser demo that runs the same SQL on DuckDB&#8209;Wasm. Next: a TypeScript engine. Formerly datasim (0.1.0).</p>
 <p class="soft">The <a href="demo/">Demo</a> runs the workflows in your browser. The <a href="design/">Design</a> page shows how the pieces fit. The <a href="https://github.com/jwildfire/sim.data">GitHub repository</a> has the source.</p>
 </section>
 </div>
 </main>
 <script type="module" src="home/workflow-tree.mjs"></script>
 <footer class="site-footer">
-<div class="inner">sim.data v0.6. All data shown is simulated. <a href="https://github.com/jwildfire/sim.data">Source on GitHub</a>.</div>
+<div class="inner">sim.data v0.7. All data shown is simulated. <a href="https://github.com/jwildfire/sim.data">Source on GitHub</a>.</div>
 </footer>
 </body>
 </html>
