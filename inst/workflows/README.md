@@ -286,6 +286,12 @@ steps:
 - Write `INSERT INTO <table> BY NAME`: it matches columns by name, and columns left
   out are NULL. `ds_workflows()` refuses a positional insert into a declared table,
   and an insert into a leaf's table from any other workflow.
+- A raw table that follows gsm.datasim's may have extra columns of sim.data's own,
+  such as `aeterm` in `raw_ae` or `study_end_dt` in `raw_studcomp`. Put them after
+  gsm.datasim's columns, say so in the column's description, and add them to
+  `gsm_schema_own_columns` in `tests/testthat/helper-gsm-schema.R`: the schema test
+  fails on an extra column that is not listed there. Give a new draw its own name
+  (`u(ev.event_id, 'aeterm')`), so that no other value changes.
 
 ## Reference tables
 
@@ -303,6 +309,10 @@ rows:
 
 Loaded before the run. Pick a row with a draw (`WHERE t.test_n = u_int(...)`) or
 join all rows with `from`.
+
+A reference table can hang off another one: `ae_reported_terms` lists six wordings
+(`word_n`) for each term (`term_n`) of `ae_terms`. A new term there needs its six rows
+here. Without them its events are reported under the coded term alone, and a test fails.
 
 ## YAML pitfalls
 

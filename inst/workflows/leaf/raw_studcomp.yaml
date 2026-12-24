@@ -7,9 +7,14 @@ meta:
     the reason (Death, Withdrew Consent, Lost to Follow-Up, or Study
     Terminated by Sponsor for a participant still on study when the study
     ends) otherwise. It is entered no earlier than the participant's end of
-    treatment record. Columns in gsm.datasim's order; the last day on study
-    (compdt) is an internal column (in ds_table(), not in snapshots), since
-    gsm.datasim's table has none.
+    treatment record. A snapshot has the row only once it is entered, on or
+    after the last day on study: a participant still on study then has no
+    row, and study_end_dt is never after the snapshot date. Every enrolled
+    participant ends with exactly one row, deaths included. The columns are
+    in gsm.datasim's order, then study_end_dt, the participant's last day on
+    study: sim.data's own extra column, which gsm.datasim's table does not
+    have. It is not the event column ev.study_end_dt that other workflows
+    read, which is the last day of the study itself.
   Reads: [ev, raw_sdrgcomp]
   Appends: [raw_studcomp]
   Calls: []
@@ -23,7 +28,7 @@ table:
     - {name: mincreated_dts, type: TIMESTAMP}
     - {name: subjid, type: VARCHAR}
     - {name: invid, type: VARCHAR}
-    - {name: compdt, type: DATE, internal: true, description: "Last day on study (not a gsm.datasim column)."}
+    - {name: study_end_dt, type: DATE, description: "The participant's last day on study: the day they completed, withdrew, was lost to follow-up or died, or the study's last day for one still on study then. sim.data's own extra column; gsm.datasim's table does not have it."}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -40,7 +45,7 @@ steps:
             ev.subjid,
             CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS compyn,
             ev.end_detail AS compreas,
-            ev.event_dt AS compdt,
+            ev.event_dt AS study_end_dt,
             ev.event_id,
             greatest(ev.event_dt + ev.entry_lag,
                      (SELECT max(d.entered_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid)) AS entered_dt

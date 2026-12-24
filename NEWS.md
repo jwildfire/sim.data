@@ -1,3 +1,42 @@
+# sim.data 0.4.0
+
+## Breaking changes
+
+Only for anyone who reads the internal columns with `ds_table()`, or keeps
+workflows of their own that name them. Snapshots lose nothing.
+
+- Raw_STUDCOMP `compdt` is now `study_end_dt`.
+- Raw_SDRGCOMP `sdrgend_dt` is now `treatment_end_dt`.
+
+## End dates and reported terms
+
+Three more columns in snapshots, all sim.data's own. Each comes after
+gsm.datasim's columns. No other column, row or table changes: the same seed gives
+the same values as 0.3.0 everywhere else.
+
+- Raw_STUDCOMP `study_end_dt`: the participant's last day on study.
+- Raw_SDRGCOMP `treatment_end_dt`: the last day of treatment. `phase` holds the
+  same day, because gsm.datasim's table has a date there.
+- A snapshot has these records only once they are entered. So neither date is
+  after the snapshot date, and a participant still on study or on treatment has
+  none. The dates agree with Raw_Death, Raw_Consents, Raw_VISIT and the day
+  counts of Raw_SUBJ.
+- By the end of the data every enrolled participant has one row in Raw_STUDCOMP,
+  and every dosed participant one in Raw_SDRGCOMP, deaths included. An enrolled
+  participant who was never dosed has no row in Raw_SDRGCOMP.
+- Raw_AE `aeterm`: the event in the site's own words, beside the coded term
+  `mdrpt_nsv`. For example, 'joint pain' for Arthralgia.
+- The new reference table `ae_reported_terms` lists six wordings for each of the
+  13 coded terms: the coded term itself (about 3 events in 10), four others, and
+  a misspelling (about 1 in 20). The other five were written for sim.data,
+  without a coding dictionary or any real record. The coded term stays the true
+  event, and each wording belongs to one coded term.
+
+## Checks
+
+- The schema check lists the three columns as sim.data's own. The 9 known
+  differences from gsm.datasim are the same as in 0.3.0.
+
 # sim.data 0.3.0
 
 ## Breaking changes

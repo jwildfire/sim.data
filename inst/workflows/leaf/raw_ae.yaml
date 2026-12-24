@@ -20,8 +20,14 @@ meta:
     entered sae_entry_lag days after onset, any other event entry_lag days
     (both drawn by the caller). A serious event is late (drv_sae_late_flag
     Y) when it was entered more than one day after onset, else N; blank for
-    an event that is not serious.
-  Reads: [ae_terms, ev]
+    an event that is not serious. The event is also kept in the site's own
+    words (aeterm), drawn from the wordings ae_reported_terms lists for its
+    term: the coded term itself with chance 0.3, a misspelling with chance
+    0.05, one of four others otherwise. The wording changes
+    nothing else: mdrpt_nsv holds the coded term, the true event. aeterm is
+    sim.data's own extra column, which gsm.datasim's table does not have, so
+    it comes after gsm.datasim's columns.
+  Reads: [ae_reported_terms, ae_terms, ev]
   Appends: [raw_ae]
   Calls: []
 table:
@@ -43,6 +49,7 @@ table:
     - {name: drv_sae_late_flag, type: VARCHAR, description: "Serious event entered more than one day after onset (Y, N); blank when not serious."}
     - {name: aest_dt, type: DATE}
     - {name: aeen_dt, type: DATE, description: "End date; for an event still ongoing, the last day it was observed (the participant's last day, or the snapshot date)."}
+    - {name: aeterm, type: VARCHAR, description: "The event in the site's own words: the coded term mdrpt_nsv itself or another way to say it, never blank. sim.data's own extra column; gsm.datasim's table does not have it."}
     - {name: ended_dt, type: DATE, internal: true, description: The day the event ended (resolved or the day of death); blank when still ongoing on the participant's last day.}
     - {name: aeout_ongoing, type: VARCHAR, internal: true, description: The outcome shown while the event is ongoing.}
 steps:
@@ -64,6 +71,7 @@ steps:
                WHEN a.aeser = 'Y' THEN 'N' END AS drv_sae_late_flag,
           a.aest_dt,
           coalesce(a.ended_dt, a.last_dt) AS aeen_dt,
+          a.aeterm,
           a.ended_dt, a.aeout_ongoing, a.event_id,
           a.aest_dt + a.lag AS entered_dt
         FROM (
@@ -98,6 +106,7 @@ steps:
                 ev.subjid,
                 t.term AS mdrpt_nsv,
                 t.soc AS mdrsoc_nsv,
+                coalesce(w.reported_term, t.term) AS aeterm,
                 t.fatal_n IS NOT NULL AS fatal,
                 CASE WHEN t.fatal_n IS NOT NULL THEN 5
                      WHEN u(ev.event_id, 'grade') < 0.45 THEN 1
@@ -115,6 +124,14 @@ steps:
                 ev.sae_entry_lag AS sae_lag
               FROM ev
               JOIN ae_terms t ON t.term_n = ev.ae_term_n
+              LEFT JOIN ae_reported_terms w
+                ON w.term_n = t.term_n
+                AND w.word_n = CASE WHEN u(ev.event_id, 'aeterm') < 0.30 THEN 1
+                                    WHEN u(ev.event_id, 'aeterm') < 0.55 THEN 2
+                                    WHEN u(ev.event_id, 'aeterm') < 0.75 THEN 3
+                                    WHEN u(ev.event_id, 'aeterm') < 0.87 THEN 4
+                                    WHEN u(ev.event_id, 'aeterm') < 0.95 THEN 5
+                                    ELSE 6 END
             ) s
           ) o
         ) a

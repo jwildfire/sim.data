@@ -263,7 +263,7 @@ test_that("ds_run_workflow: visit_schedule keeps the visits before the participa
   # an end of treatment record, dated that visit.
   d <- ds_table(r, "raw_sdrgcomp")
   expect_equal(d$subjid, "S0001")
-  expect_equal(d$sdrgend_dt, v$visit_dt[v$subjid == "S0001" & v$foldername == "End of Treatment"])
+  expect_equal(d$treatment_end_dt, v$visit_dt[v$subjid == "S0001" & v$foldername == "End of Treatment"])
   expect_equal(d$sdrgyn, "Y")
 })
 

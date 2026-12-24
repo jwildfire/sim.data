@@ -83,7 +83,7 @@ test_that("rows belong to the right participants and stay inside their time on s
     rz <- r$raw_randomization
     expect_equal(rz$rgmn_dt, s$enrolldt[match(rz$subjid, s$subjid)])
     expect_true(all(rz$rgmn_dt <= end_of(rz$subjid)))
-    expect_equal(r$raw_studcomp$compdt, end_of(r$raw_studcomp$subjid))
+    expect_equal(r$raw_studcomp$study_end_dt, end_of(r$raw_studcomp$subjid))
     # Treatment that ran its course ends on the End of Treatment visit;
     # treatment stopped early ends on the participant's last day.
     v <- list(visit, visit9)[[k]]
@@ -92,9 +92,9 @@ test_that("rows belong to the right participants and stay inside their time on s
     y <- dr$sdrgyn == "Y"
     expect_gt(sum(y), 0)
     expect_true(all(dr$subjid[y] %in% eot$subjid))
-    expect_equal(dr$sdrgend_dt[y], eot$visit_dt[match(dr$subjid[y], eot$subjid)])
-    expect_equal(dr$sdrgend_dt[!y], end_of(dr$subjid[!y]))
-    expect_true(all(dr$sdrgend_dt <= end_of(dr$subjid)))
+    expect_equal(dr$treatment_end_dt[y], eot$visit_dt[match(dr$subjid[y], eot$subjid)])
+    expect_equal(dr$treatment_end_dt[!y], end_of(dr$subjid[!y]))
+    expect_true(all(dr$treatment_end_dt <= end_of(dr$subjid)))
     expect_equal(r$raw_consents$cons_dt, end_of(r$raw_consents$subjid))
     expect_equal(r$raw_death$death_dt, end_of(r$raw_death$subjid))
     ac <- r$raw_anticancer
@@ -117,7 +117,7 @@ test_that("end of treatment, end of study, consent and death agree", {
     # Treatment stopped early: same reason and day as the end of study.
     n <- dr$sdrgyn == "N"
     expect_equal(dr$sdrgreas[n], sc$compreas[i][n])
-    expect_equal(dr$sdrgend_dt[n], sc$compdt[i][n])
+    expect_equal(dr$treatment_end_dt[n], sc$study_end_dt[i][n])
     # A participant who completed the study completed treatment.
     expect_true(all(dr$sdrgyn[sc$compyn[i] == "Y"] == "Y"))
     expect_setequal(r$raw_consents$subjid, sc$subjid[sc$compreas == "Withdrew Consent"])
@@ -144,7 +144,7 @@ test_that("participants still on study when it ends are closed out on its last d
   expect_setequal(rows9$raw_sdrgcomp$subjid, yes$subjid[!is.na(yes$firstdosedate)])
   open <- sc[sc$compreas == "Study Terminated by Sponsor", ]
   expect_gt(nrow(open), 0)
-  expect_true(all(open$compdt == study_end))
+  expect_true(all(open$study_end_dt == study_end))
   expect_true(all(open$compyn == "N"))
   expect_true(all(yes$end_dt[match(open$subjid, yes$subjid)] == study_end))
   expect_false(any(rows9$raw_consents$subjid %in% open$subjid))
@@ -176,15 +176,12 @@ test_that("an end after the snapshot date is not in the snapshot", {
   a <- ds_snapshot(run9, "2024-06-30")
   b <- ds_snapshot(run9, "2024-09-30")
   pairs <- c(
-    Raw_STUDCOMP = "compdt", Raw_SDRGCOMP = "sdrgend_dt", Raw_Consents = "cons_dt",
+    Raw_STUDCOMP = "study_end_dt", Raw_SDRGCOMP = "treatment_end_dt", Raw_Consents = "cons_dt",
     Raw_Death = "death_dt", Raw_AntiCancer = "cmst_dt", Raw_Randomization = "rgmn_dt"
   )
   for (nm in names(pairs)) {
     col <- pairs[[nm]]
-    # The end dates of Raw_STUDCOMP and Raw_SDRGCOMP are internal columns
-    # (not in snapshots): read them from the whole table by event.
-    whole <- rows9[[tolower(nm)]]
-    dt <- whole[[col]][match(a[[nm]]$event_id, whole$event_id)]
+    dt <- a[[nm]][[col]]
     expect_gt(length(dt), 0, label = nm)
     expect_false(anyNA(dt), info = nm)
     expect_true(all(dt <= as.Date("2024-06-30")), info = nm)
@@ -194,7 +191,7 @@ test_that("an end after the snapshot date is not in the snapshot", {
     expect_equal(a[[nm]], b[[nm]][b[[nm]]$event_id %in% a[[nm]]$event_id, ], ignore_attr = TRUE, info = nm)
   }
   late <- rows9$raw_studcomp
-  late <- late[late$compdt > as.Date("2024-06-30"), ]
+  late <- late[late$study_end_dt > as.Date("2024-06-30"), ]
   expect_gt(nrow(late), 0)
   expect_lt(nrow(a$Raw_STUDCOMP), nrow(b$Raw_STUDCOMP))
   expect_false(any(late$event_id %in% a$Raw_STUDCOMP$event_id))
@@ -221,7 +218,7 @@ test_that("treatment_end writes one end of treatment row per event", {
   expect_equal(x$subjid, ev$subjid)
   expect_equal(x$sdrgyn, c("Y", "N", "N"))
   expect_equal(x$sdrgreas, ev$end_detail)
-  expect_equal(x$sdrgend_dt, ev$event_dt)
+  expect_equal(x$treatment_end_dt, ev$event_dt)
   # phase is a Date, as in gsm.datasim: the day treatment ended.
   expect_equal(x$phase, ev$event_dt)
   expect_equal(x$entered_dt, ev$event_dt + ev$entry_lag)

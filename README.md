@@ -40,7 +40,7 @@ library(sim.data)
 run <- ds_run(list(n_participants = 100, n_sites = 10), seed = 1)
 snap <- ds_snapshot(run, "2024-12-31")
 sapply(snap, nrow)
-head(snap$Raw_AE[, c("subjid", "mdrpt_nsv", "aetoxgr", "aest_dt", "aeongo")], 3)
+head(snap$Raw_AE[, c("subjid", "mdrpt_nsv", "aeterm", "aetoxgr", "aest_dt", "aeongo")], 3)
 
 # Monthly snapshots, as a list of raw data by date
 snaps <- ds_snapshots(run, seq(as.Date("2024-02-01"), by = "month", length.out = 11) - 1)
@@ -101,6 +101,20 @@ appends the rows and the event workflow that calls it.
   (drawn once per site) enter some late, 2 to 5 days after onset, each with
   its own chance from 0.2 to 0.7, so about 15 to 20% of serious events are
   late (`drv_sae_late_flag` Y) and most sites have none.
+- Raw_AE also has the event as the site reported it, `aeterm`, beside the
+  coded term `mdrpt_nsv`: 'joint pain' or 'athralgia' for Arthralgia. The
+  wordings come from the reference table `ae_reported_terms`, six per term,
+  the coded term itself among them. The other five were written for sim.data,
+  without a coding dictionary or any real record. The coded term is the true event,
+  and every wording belongs to one coded term, so the coding can be checked.
+- Two columns say when a participant finished: `study_end_dt` in Raw_STUDCOMP,
+  the last day on study, and `treatment_end_dt` in Raw_SDRGCOMP, the last day
+  of treatment. A snapshot has the row, and so the date, once the participant
+  has finished and the record is entered; until then there is none, so neither
+  date is ever after the snapshot date. By the end of the data every enrolled
+  participant has one row in Raw_STUDCOMP, and every dosed participant one in
+  Raw_SDRGCOMP, deaths included. An enrolled participant who was never dosed
+  has no row in Raw_SDRGCOMP.
 - The medications given for one adverse event are different ones, one or two
   of them. Repeats within one event are there on purpose, and two settings of
   `ds_run()` say how many:
@@ -160,11 +174,12 @@ appends the rows and the event workflow that calls it.
   `pi_last_name`, `city` and `state`, Raw_SUBJ `rbqm_flags`, and Raw_STUDY
   `nickname`, `protocol_title`, `status`, `therapeutic_area`,
   `protocol_indication`, `phase` and `product`.
-  Raw_ConMeds is a sim.data table the reference does not make, and
-  Raw_Randomization `arm` a sim.data column it does not have; the check lists
-  both apart, and fails on any other extra table or column.
+  Raw_ConMeds is a sim.data table the reference does not make, and four columns
+  are sim.data's own: Raw_AE `aeterm`, Raw_Randomization `arm`,
+  Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
+  them apart, and fails on any other extra table or column.
 
-## Not in 0.3.0
+## Not in 0.4.0
 
 - Optional study design and study results, such as outcomes by arm.
 - Lab result modeling beyond simple draws (each result is one draw with a
@@ -188,12 +203,12 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.3.0 does not make.
+  fate, a change to how every domain is driven that 0.4.0 does not make.
 - Lab, vital sign and response values that change over time: each value is
   drawn on its own at each visit, kept within plausible limits.
 - Visit, form, lab and pharmacokinetic sample lists as parameters: they are
   fixed reference tables.
-- A TypeScript engine (planned for a later release). The browser engine in 0.3.0 is
+- A TypeScript engine (planned for a later release). The browser engine in 0.4.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim
@@ -235,15 +250,15 @@ appends the rows and the event workflow that calls it.
 - Raw_OverallResponse has gsm.datasim's columns in its order (studyid, foldername, ovrlresp, subjid, rs_dt), with `rs_dt` as text YYYY-MM-DD, as gsm.datasim writes it. It has one row per response visit, dated the visit's day, with a different response mix, and progression is final; gsm.datasim draws each response and its visit date apart from the others. `foldername` is the response visit (VISIT 3, VISIT 5, End of Treatment); gsm.datasim writes 'final response' in every row, so this value set is a known difference.
 - Raw_PK has gsm.datasim's columns in its order and its cycle 1 schedule: three samples on Cycle 1 Day 1 and one each on Days 2, 4, 8 and 15, filed under VISIT 1, each dated its own day (`pkdat` as text YYYY-MM-DD, as gsm.datasim writes it) and taken only while the participant is on study. gsm.datasim files each sample under a visit and date drawn at random from the participant's visits, so its `foldername` holds all eight visits (Screening and Follow-up included) while sim.data's holds VISIT 1 only; this value set is a known difference. The nominal time of a sample (Pre-dose, 1 Hour Post-dose, ...) is the internal column `pk_time`, in `ds_table()` but not in snapshots.
 - Raw_Randomization has gsm.datasim's columns in its order, with status 'Active' as gsm.datasim writes it; there is one record per enrolled participant, dated the day of enrollment (gsm.datasim dates every record the study's start date). The last column, `arm`, is the treatment arm (Arm A or Arm B, half each): sim.data's own extra column, which gsm.datasim's table does not have.
-- Raw_SDRGCOMP has gsm.datasim's columns in its order (studyid, subjid, sdrgyn, phase, mincreated_dts), with one record per dosed participant whose time on study has ended. `phase` is a Date, as gsm.datasim writes it: here the day treatment ended (gsm.datasim writes there the start date of the snapshot that first holds the record). The reason treatment ended early and the last day of treatment are the internal columns `sdrgreas` and `sdrgend_dt`, in `ds_table()` but not in snapshots.
-- Raw_STUDCOMP has gsm.datasim's columns in its order (studyid, compyn, compreas, mincreated_dts, subjid, invid), with one record per enrolled participant whose time on study has ended, dated by the participant's own last day; gsm.datasim samples participants from Raw_SUBJ apart from any record. The reason follows the participant's fate: Death, Withdrew Consent, Lost to Follow-Up, or 'Study Terminated by Sponsor' for a participant still on study at the study's end (see above); gsm.datasim draws Lost to Follow-Up, Death, Withdrew Consent or Physician Decision. The last day on study is the internal column `compdt`, in `ds_table()` but not in snapshots.
+- Raw_SDRGCOMP has gsm.datasim's columns in its order (studyid, subjid, sdrgyn, phase, mincreated_dts), with one record per dosed participant once treatment has ended. `phase` is a Date, as gsm.datasim writes it: here the day treatment ended (gsm.datasim writes there the start date of the snapshot that first holds the record). The last column, `treatment_end_dt`, is the same day under a clear name, the last day of treatment: sim.data's own extra column, which gsm.datasim's table does not have. The reason treatment ended early is the internal column `sdrgreas`, in `ds_table()` but not in snapshots.
+- Raw_STUDCOMP has gsm.datasim's columns in its order (studyid, compyn, compreas, mincreated_dts, subjid, invid), with one record per enrolled participant whose time on study has ended, dated by the participant's own last day; gsm.datasim samples participants from Raw_SUBJ apart from any record. The reason follows the participant's fate: Death, Withdrew Consent, Lost to Follow-Up, or 'Study Terminated by Sponsor' for a participant still on study at the study's end (see above); gsm.datasim draws Lost to Follow-Up, Death, Withdrew Consent or Physician Decision. The last column, `study_end_dt`, is the last day on study: sim.data's own extra column, which gsm.datasim's table does not have.
 - Raw_VS has gsm.datasim's columns in its order (project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername), with one row per visit on the one timeline. Height is drawn once per participant, weight as a baseline plus small variation, and body surface area computed.
 - Raw_DATAENT also holds visit forms, each entered the day its table is. It has gsm.datasim's columns in its order (studyid, data_entry_lag, visit_date, form, subjectname, visnam); `form` carries the same codes from `form_codes` as Raw_DATACHG (form1 to form8), and the form itself (AE, DM, ... VS) is the internal column `form_domain`, in `ds_table()` but not in snapshots. gsm.datasim writes the eight placeholder forms for every visit of a sample of participants.
 - Raw_SUBJ time on treatment runs from first dose to the end of treatment date in Raw_SDRGCOMP; age (18 to 85, mean about 62) and race (by the site's country) fit an oncology study.
 - Raw_SUBJ's `drv_study_disposition` is 'Screen Failure' once Raw_ENROLL says the participant was not enrolled, and 'In Screening' while no decision is in.
 - Records of one death arrive on their own days, as at a real site: the fatal adverse event can be entered before the death record. Until the death record is in, `drv_ae_death_dt` is filled while `drv_death_dt` is blank and `drv_study_disposition` can still be 'Ongoing'.
 - Raw_SUBJ's derived columns (`drv_study_disposition`, the nonstarter, treatment discontinuation and premature death columns, last contact, exposure days, `rbqm_flags`) are worked out by the snapshot from the records in it, so they agree with Raw_STUDCOMP, Raw_SDRGCOMP, Raw_Consents, Raw_Death and Raw_AE of the same date; gsm.datasim draws most of them from the subject id. Treatment ends only at the end of treatment record, so the discontinuation reason is one of the reasons sim.data has (withdrawal, lost to follow-up, a death from an adverse event or progressive disease); a nonstarter is confirmed by the site (40% of them) with the end of study record; a kit is assigned to everyone dosed and to half of the nonstarters.
-- Raw_AE has gsm.datasim's columns in its order. Outcome (`aeout`), death (`aesdth`), relatedness in words (`aereldrv`) and the late flag of a serious event (`drv_sae_late_flag`) follow each event: Fatal only for the fatal adverse event of a death, Recovering/Resolving or Not Recovered/Not Resolved while the event is ongoing, Recovered/Resolved (sometimes with sequelae) once it ends, Not Recovered/Not Resolved when the participant died with it ongoing; `aereldrv` says what `aerel` says; a serious event is late when entered more than one day after onset. gsm.datasim draws relatedness and outcome apart from each other and from the dates. An ongoing event has `aeongo` Y and, as in gsm.datasim, an end date: the last day it was observed (the snapshot date, or the participant's last day if earlier). The day it really ended is the internal column `ended_dt` (in `ds_table()`, not in snapshots).
+- Raw_AE has gsm.datasim's columns in its order. Outcome (`aeout`), death (`aesdth`), relatedness in words (`aereldrv`) and the late flag of a serious event (`drv_sae_late_flag`) follow each event: Fatal only for the fatal adverse event of a death, Recovering/Resolving or Not Recovered/Not Resolved while the event is ongoing, Recovered/Resolved (sometimes with sequelae) once it ends, Not Recovered/Not Resolved when the participant died with it ongoing; `aereldrv` says what `aerel` says; a serious event is late when entered more than one day after onset. gsm.datasim draws relatedness and outcome apart from each other and from the dates. An ongoing event has `aeongo` Y and, as in gsm.datasim, an end date: the last day it was observed (the snapshot date, or the participant's last day if earlier). The day it really ended is the internal column `ended_dt` (in `ds_table()`, not in snapshots). The last column, `aeterm`, is the event in the site's own words: sim.data's own extra column, which gsm.datasim's table does not have.
 - Raw_ConMeds draws the medications of an adverse event from the two listed for its term, each at most once apart from a repeat course and the copies described above, and a snapshot blanks end dates after its date.
 - Raw_DATACHG has gsm.datasim's columns in its order (studyid, n_changes, visit_date, form, field, subjectname, visnam), with one row per field of each entered form; its changes stop at the study end, and a snapshot counts only the changes made by its date. gsm.datasim writes 32 fields in eight placeholder forms (form1 to form8) for every visit of a sample of participants. `form` carries gsm.datasim's codes from the reference table `form_codes`: the ten forms share the eight codes, and two forms share one only when no visit collects both (EX and DS, PK and RS). The form itself (AE, DM, ... VS) is the internal column `form_domain`, in `ds_table()` but not in snapshots.
 - Raw_QUERY has one row per query, with re-queries up to three per form; status and age are worked out from the open, answer and close dates as of the snapshot (the answer and close dates, the form and the query count are internal columns, in `ds_table()` but not in snapshots). gsm.datasim draws status and age apart from any dates.

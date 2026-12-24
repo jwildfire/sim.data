@@ -29,7 +29,7 @@ activity_col <- list(
   raw_conmeds = "cmst_dt", raw_consents = "cons_dt", raw_death = "death_dt",
   raw_enroll = "enroll_dt", raw_lb = "lb_dt", raw_overallresponse = "rs_dt",
   raw_pd = "deviationdate", raw_pk = "pkdat", raw_randomization = "rgmn_dt",
-  raw_sdrgcomp = "sdrgend_dt", raw_studcomp = "compdt", raw_visit = "visit_dt",
+  raw_sdrgcomp = "treatment_end_dt", raw_studcomp = "study_end_dt", raw_visit = "visit_dt",
   raw_vs = "vs_dt", raw_dataent = "visit_date", raw_datachg = "visit_date"
 )
 
@@ -219,7 +219,7 @@ test_that("a death is recorded the same way in every table", {
     expect_equal(anyDuplicated(d$subjid), 0)
     i <- match(d$subjid, sc$subjid)
     expect_true(all(sc$compyn[i] == "N"), info = nm)
-    expect_equal(d$death_dt, sc$compdt[i], info = nm)
+    expect_equal(d$death_dt, sc$study_end_dt[i], info = nm)
     expect_equal(d$death_dt, w$raw_subj$end_dt[match(d$subjid, w$raw_subj$subjid)], info = nm)
     # A participant who died on treatment ended treatment for the same
     # reason that day; one who died in follow-up had completed treatment
@@ -228,9 +228,9 @@ test_that("a death is recorded the same way in every table", {
     j <- match(d$subjid, sd$subjid)
     on_tx <- !is.na(j) & sd$sdrgyn[j] == "N"
     expect_true(all(sd$sdrgreas[j][on_tx] == "Death"), info = nm)
-    expect_equal(sd$sdrgend_dt[j][on_tx], d$death_dt[on_tx], info = nm)
+    expect_equal(sd$treatment_end_dt[j][on_tx], d$death_dt[on_tx], info = nm)
     done <- !is.na(j) & sd$sdrgyn[j] == "Y"
-    expect_true(all(sd$sdrgend_dt[j][done] < d$death_dt[done]), info = nm)
+    expect_true(all(sd$treatment_end_dt[j][done] < d$death_dt[done]), info = nm)
     expect_true(all(sd$subjid[sd$sdrgreas %in% "Death"] %in% d$subjid))
     # No one withdraws consent after dying, and consent rows match the reason.
     expect_setequal(w$raw_consents$subjid, sc$subjid[sc$compreas == "Withdrew Consent"])
