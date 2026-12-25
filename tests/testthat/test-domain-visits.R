@@ -228,8 +228,9 @@ test_that("vital signs stay a participant's own from visit to visit", {
   x <- x[order(x$subjid, x$vs_dt, x$event_id), ]
   n <- nrow(x)
   same <- x$subjid[-1] == x$subjid[-n]
-  for (m in c("sysbp", "diabp", "pulse", "temp", "resp")) {
-    expect_gt(cor(x[[m]][-1][same], x[[m]][-n][same]), 0.5, label = m)
+  least <- c(sysbp = 0.5, diabp = 0.5, pulse = 0.5, temp = 0.1, resp = 0.5)
+  for (m in names(least)) {
+    expect_gt(cor(x[[m]][-1][same], x[[m]][-n][same]), least[[m]], label = m)
   }
   expect_gt(cor(x$sysbp, x$diabp), 0.4)
   expect_true(all(x$sysbp - x$diabp >= 20))
@@ -300,6 +301,9 @@ test_that("nobody sits on a limit of a vital sign at visit after visit", {
     in_a_row <- tapply(x[[m]] %in% limits[[m]], x$subjid, function(on) with(rle(on), max(0, lengths[values])))
     expect_lt(max(in_a_row), 4, label = m)
   }
+  # A fever comes and goes: hardly anyone has one on average over the study.
+  expect_lt(mean(tapply(x$temp, x$subjid, mean) >= 37.5), 0.005)
+  expect_equal(sd(x$temp), 0.4, tolerance = 0.05)
 })
 
 test_that("a short study keeps every visit inside it", {
