@@ -7,14 +7,17 @@
   change in every study. `height`, the visits, their dates and which vital signs
   were not done stay the same, and so does every other table.
 - `raw_vs` run on its own with `ds_run_workflow()` needs one more event column,
-  `first_dose_dt`.
+  `first_dose_dt`. Give it `parent_id` too, the event id of the participant: every
+  measure is drawn from it now, where only weight and height were. Without it the
+  run does not stop, and the values are not usable.
 
 ## Vital signs that stay a person's own
 
 - Each participant now has a blood pressure, pulse, temperature and breathing rate
   of their own, and each visit varies a little around them. Before, every visit was
   drawn as if it were another person's. Across participants the mean and spread
-  stay about as they were.
+  stay about as they were, and nobody sits on the lowest value a measure can have
+  at visit after visit.
 - Systolic and diastolic pressure now go up and down together.
 - Weight varies by a few tenths of a kilogram from one day to the next, where it
   could jump by several. From first dose on it also gains or loses slowly, by a
