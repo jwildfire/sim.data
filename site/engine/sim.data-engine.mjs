@@ -975,20 +975,36 @@ export async function snapshot(run, asOf) {
   return has;
 }
 
-// The columns ds_snapshot() returns for a table: the non-internal columns,
-// then event_id and entered_dt.
-export function snapshotColumns(engine, table) {
+// R: snapshot_columns(). The columns of a table in a snapshot: the name and the
+// SQL that gives each.
+function snapshotCols(engine, table, names) {
   const tb = engine.tables.find((t) => t.name === table);
   if (!tb) throw new Error("Unknown table: " + table);
-  return [...tb.columns.filter((c) => !c.internal).map((c) => c.name), "event_id", "entered_dt"];
+  if (names !== "sim.data" && names !== "gsm") throw new Error('`names` must be "sim.data" or "gsm".');
+  const cols = tb.columns.filter((c) => !c.internal);
+  if (names === "sim.data") return cols.map((c) => ({ name: c.name, sql: c.name }));
+  return [...cols, ...(tb.only_gsm ?? [])].map((c) => ({ name: c.gsm ?? c.name, type: c.type, sql: c.sql_gsm ?? c.name }));
+}
+
+// The columns ds_snapshot() returns for a table: the non-internal columns,
+// then event_id and entered_dt. With names "gsm", under the names gsm's
+// packages read; Raw_SUBJ then shows the treatment arm (see ds_snapshot()).
+// gsm's workflows are to be given the tables without the last two.
+export function snapshotColumns(engine, table, names = "sim.data") {
+  return [...snapshotCols(engine, table, names).map((c) => c.name), "event_id", "entered_dt"];
 }
 
 // R: the read in ds_snapshot(): same columns, same order.
-export function snapshotSql(engine, table) {
-  const tb = engine.tables.find((t) => t.name === table);
-  const nm = tb.columns.filter((c) => !c.internal).map((c) => c.name);
+export function snapshotSql(engine, table, names = "sim.data") {
+  const cols = snapshotCols(engine, table, names);
+  // DuckDB turns a value into the type the column says, as in R.
+  const typed = (c) => (names === "gsm" ? "CAST(" + c.sql + " AS " + c.type + ")" : c.sql);
+  const own = snapshotCols(engine, table, "sim.data").map((c) => c.name);
+  // By the table's own columns, whatever they are called here, then by what
+  // only this output shows (by its place): rows that tie before may differ there.
+  const more = cols.flatMap((c, i) => (own.includes(c.sql) ? [] : [i + 1]));
   return (
-    "SELECT " + [...nm, "event_id", "entered_dt"].join(", ") + " FROM out_" + table +
-    " ORDER BY event_id, " + [...nm, "entered_dt"].join(", ")
+    "SELECT " + [...cols.map((c) => typed(c) + " AS " + c.name), "event_id", "entered_dt"].join(", ") + " FROM out_" + table +
+    " ORDER BY " + [...["event_id", ...own, "entered_dt"].map((c) => "out_" + table + "." + c), ...more].join(", ")
   );
 }

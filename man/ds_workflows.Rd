@@ -36,6 +36,11 @@ what the SQL and the steps actually do, so the declared graph cannot
 drift from the code, and every table read is a known one;
 \item a table marked \code{run_only: true} has no gsm name: it is kept with the run
 and is in no snapshot;
+\item the names and SQL a table declares for snapshots with gsm's names (\code{gsm},
+\code{sql_gsm} and \code{only_gsm}, see \code{\link[=ds_snapshot]{ds_snapshot()}}) are names, each once in the
+table, and SQL that is one expression over known tables. One that is only a
+name is a column of the table; a column that a longer one misspells is found
+when the snapshot is taken, and so is a value that is not of the column's type;
 \item a table marked \code{optional: true} is left out of the snapshots of a run that
 has no row of it, at any date;
 \item only a leaf appends to its own table, always with
@@ -51,7 +56,9 @@ samples, approximate aggregates, window functions or list and string
 aggregates without \verb{ORDER BY}, named windows, \code{LIMIT} or \verb{DISTINCT ON}
 without \verb{ORDER BY}, file reads, session statements (\code{COPY}, \code{ATTACH},
 \code{SET}, ...) and functions called by a quoted name. The check reads the
-text, so it is not a proof;
+text, so it is not a proof: of the tables after \code{FROM} or \code{JOIN} it sees
+the first only, not one after a comma. What reads a file past it stops in
+the database \code{\link[=ds_run]{ds_run()}} opens, which cannot reach files;
 \item workr would not rewrite a parameter: no parameter text equals a meta
 key, a step output, \code{lMeta}, \code{lData} or \code{lSpec}, or starts with
 \verb{expr(}.

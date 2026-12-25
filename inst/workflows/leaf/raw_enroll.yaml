@@ -17,9 +17,9 @@ table:
   columns:
     - {name: studyid, type: VARCHAR}
     - {name: enroll_dt, type: DATE}
-    - {name: sfreas, type: VARCHAR, description: "Screen failure reason other than a failed eligibility criterion; blank otherwise."}
+    - {name: sfreas, type: VARCHAR, gsm: sf_reason, description: "Screen failure reason other than a failed eligibility criterion; blank otherwise."}
     - {name: subjid, type: VARCHAR}
-    - {name: invid, type: VARCHAR}
+    - {name: invid, type: VARCHAR, sql_gsm: "replace(invid, '0X', 'SITE')"}
     - {name: country, type: VARCHAR}
     - {name: enrollyn, type: VARCHAR}
     - {name: subjectid, type: VARCHAR}

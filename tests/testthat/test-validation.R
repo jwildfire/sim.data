@@ -260,3 +260,58 @@ test_that("a group that is no part of a study file is refused", {
   f[["study/study.yaml"]] <- sub("default: 3}", "default: 3, group: other}", f[["study/study.yaml"]], fixed = TRUE)
   expect_invalid(f, "study: parameter n_kids has the group 'other' \\(use one of protocol, conduct, findings\\)")
 })
+
+test_that("what a table declares for gsm's names is checked", {
+  with <- function(from, to) {
+    f <- ok_files()
+    f[["leaf/rec.yaml"]] <- sub(from, to, rec_leaf, fixed = TRUE)
+    f
+  }
+  note <- function(more) with("{name: note, type: VARCHAR}", paste0("{name: note, type: VARCHAR, ", more, "}"))
+  expect_invalid(note("gsm: a b"), "rec: a gsm name is letters, digits and _")
+  expect_invalid(note("gsm: 5"), "rec: a gsm name is letters, digits and _")
+  expect_invalid(note("gsm: Parent"), "rec: two columns of a snapshot with gsm's names have one name")
+  expect_invalid(note("gsm: Event_ID"), "rec: two columns of a snapshot with gsm's names have one name")
+  expect_invalid(note("sql_gsm: 'note || random()'"), "rec: a sql_gsm uses random\\(\\)")
+  expect_invalid(note("sql_gsm: (SELECT max(x) FROM gone)"), "rec: a sql_gsm uses gone")
+  expect_invalid(note("sql_gsm: 'note; DROP TABLE rec'"), "rec: a sql_gsm uses something other than one expression")
+  for (sql in c("rep, note", "*", "out_rec.*", "unnest([1, 2])", "note -- hi", "note AS y", "note;")) {
+    expect_invalid(note(paste0("sql_gsm: '", sql, "'")), "rec: a sql_gsm uses something other than one expression")
+  }
+  expect_invalid(note("sql_gsm: 5"), "rec: a sql_gsm uses something other than one expression")
+  only <- function(col) with("steps:\n", paste0("  only_gsm:\n    - ", col, "\nsteps:\n"))
+  expect_invalid(only("{name: note, type: VARCHAR}"), "rec: two columns of a snapshot with gsm's names have one name")
+  expect_invalid(only("{name: more, type: TEXT}"), "rec: column more has type 'TEXT'")
+  gone <- function(x) paste0("rec: gsm's names take the column ", x, ", which the table does not have")
+  expect_invalid(note("sql_gsm: ' Nota '"), gone("nota"))
+  expect_invalid(only("{name: more, type: INTEGER}"), gone("more"))
+  expect_invalid(only("{name: current_date, type: DATE}"), gone("current_date"))
+  expect_invalid(only("{name: more, type: INTEGER, sql_gsm: rep, internal: true}"), "rec: a column of only_gsm is there to be shown, so it takes no internal")
+  no_list <- "rec: the columns of table rec are not a list of \\{name, type\\}"
+  expect_invalid(with("steps:\n", "  only_gsm: {name: more, type: INTEGER, sql_gsm: rep}\nsteps:\n"), no_list)
+  expect_invalid(with("  columns:\n", "  columns: {name: more, type: INTEGER}\n  other:\n"), no_list)
+  for (sql in c("REP", " rep ", "event_id", "'NULL'")) {
+    expect_s3_class(ds_workflows(write_workflows(only(paste0("{name: more, type: VARCHAR, sql_gsm: ", sql, "}")))), "sim_data_workflows")
+  }
+  # A column without sql_gsm may have the name of the clock, and stays a column.
+  f <- with("{name: note, type: VARCHAR}", "{name: note, type: VARCHAR}\n    - {name: current_date, type: VARCHAR}")
+  dated <- ds_run(workflows = ds_workflows(write_workflows(f)))
+  on.exit(ds_close(dated))
+  for (names in c("sim.data", "gsm")) expect_identical(ds_snapshot(dated, "2030-01-01", names = names)$rec$current_date, NA_character_)
+  # A name and a column that are fine; the default names do not show them.
+  f <- only("{name: more, type: INTEGER, sql_gsm: rep + 1}")
+  f[["leaf/rec.yaml"]] <- sub("{name: etype,", "{name: etype, gsm: Kind,", f[["leaf/rec.yaml"]], fixed = TRUE)
+  r <- ds_run(workflows = ds_workflows(write_workflows(f)))
+  on.exit(ds_close(r), add = TRUE)
+  s <- ds_snapshot(r, "2030-01-01", engine_columns = FALSE)$rec
+  g <- ds_snapshot(r, "2030-01-01", engine_columns = FALSE, names = "gsm")$rec
+  expect_identical(names(s), c("parent", "etype", "rep", "note"))
+  expect_identical(names(g), c("parent", "Kind", "rep", "note", "more"))
+  expect_identical(g$more, s$rep + 1L)
+  expect_gt(nrow(g), 0)
+  # A key that only starts like only_gsm is not it.
+  f <- with("steps:\n", "  only_gsm_x:\n    - {name: more, type: INTEGER, sql_gsm: rep}\nsteps:\n")
+  x <- ds_run(workflows = ds_workflows(write_workflows(f)))
+  on.exit(ds_close(x), add = TRUE)
+  expect_identical(names(ds_snapshot(x, "2030-01-01", engine_columns = FALSE, names = "gsm")$rec), names(s))
+})

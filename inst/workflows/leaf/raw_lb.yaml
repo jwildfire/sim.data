@@ -50,6 +50,11 @@ table:
     - {name: lbresu, type: VARCHAR, internal: true, description: Unit of the result (kept for checks; not a gsm.datasim column).}
     - {name: lbnrlo, type: DOUBLE, internal: true, description: Low end of the normal range (kept for checks; not a gsm.datasim column).}
     - {name: lbnrhi, type: DOUBLE, internal: true, description: High end of the normal range (kept for checks; not a gsm.datasim column).}
+  only_gsm:
+    - {name: lbresn, type: DOUBLE, sql_gsm: rptresn, description: "The same number as rptresn, under the name study.builder's workflows read."}
+    - {name: lbresu, type: VARCHAR, description: Unit of the result.}
+    - {name: lbnrlo, type: DOUBLE, description: Low end of the normal range.}
+    - {name: lbnrhi, type: DOUBLE, description: High end of the normal range.}
 steps:
   - name: sim.data::Sql
     output: rows

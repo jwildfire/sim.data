@@ -947,7 +947,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1057,7 +1058,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1191,7 +1193,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1241,7 +1244,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1285,7 +1289,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1314,7 +1319,7 @@
           {
             "name": "edc_site_id",
             "type": "VARCHAR",
-            "gsm": null,
+            "gsm": "invid",
             "internal": false
           },
           {
@@ -1323,7 +1328,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1333,7 +1339,7 @@
           "sql": "INSERT INTO raw_burden BY NAME\nSELECT\n  ev.invid AS edc_site_id,\n  (SELECT min(c.protocol_count) FROM protocol_counts c\n   WHERE c.cum_p > u(ev.event_id, 'protocol_count')) AS active_protocol_count,\n  ev.event_id,\n  ev.event_dt AS entered_dt\nFROM ev"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_burden\n  Description: >-\n    The active-protocol count of a site's investigator (Raw_BURDEN), on file\n    from the day the site is activated. Its edc_site_id is the site's\n    pi_number in Raw_SITE.\n  Reads: [ev, protocol_counts]\n  Appends: [raw_burden]\n  Calls: []\ntable:\n  name: raw_burden\n  gsm: Raw_BURDEN\n  columns:\n    - {name: edc_site_id, type: VARCHAR}\n    - {name: active_protocol_count, type: INTEGER}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_burden BY NAME\n        SELECT\n          ev.invid AS edc_site_id,\n          (SELECT min(c.protocol_count) FROM protocol_counts c\n           WHERE c.cum_p > u(ev.event_id, 'protocol_count')) AS active_protocol_count,\n          ev.event_id,\n          ev.event_dt AS entered_dt\n        FROM ev"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_burden\n  Description: >-\n    The active-protocol count of a site's investigator (Raw_BURDEN), on file\n    from the day the site is activated. Its edc_site_id is the site's\n    pi_number in Raw_SITE.\n  Reads: [ev, protocol_counts]\n  Appends: [raw_burden]\n  Calls: []\ntable:\n  name: raw_burden\n  gsm: Raw_BURDEN\n  columns:\n    - {name: edc_site_id, type: VARCHAR, gsm: invid, sql_gsm: \"replace(edc_site_id, '0X', 'SITE')\"}\n    - {name: active_protocol_count, type: INTEGER}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_burden BY NAME\n        SELECT\n          ev.invid AS edc_site_id,\n          (SELECT min(c.protocol_count) FROM protocol_counts c\n           WHERE c.cum_p > u(ev.event_id, 'protocol_count')) AS active_protocol_count,\n          ev.event_id,\n          ev.event_dt AS entered_dt\n        FROM ev"
     },
     {
       "id": "raw_conmeds",
@@ -1385,7 +1391,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1441,7 +1448,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1521,7 +1529,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1589,7 +1598,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1639,7 +1649,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1707,7 +1718,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1748,7 +1760,7 @@
           {
             "name": "sfreas",
             "type": "VARCHAR",
-            "gsm": null,
+            "gsm": "sf_reason",
             "internal": false
           },
           {
@@ -1781,7 +1793,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1791,7 +1804,7 @@
           "sql": "INSERT INTO raw_enroll BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS enroll_dt,\n  ev.sfreas,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n  ev.study_id || '-' || ev.subjid AS subjectid,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_enroll\n  Description: >-\n    The enrollment record (Raw_ENROLL): enrollyn Y for an enrolled\n    participant and N for a screen failure, dated the day screening ended.\n    sfreas is the participant's screen failure reason when it is not a\n    failed eligibility criterion; it is blank for an enrolled participant\n    and for an eligibility failure, whose reason is the criterion not met\n    in Raw_IE.\n  Reads: [ev]\n  Appends: [raw_enroll]\n  Calls: []\ntable:\n  name: raw_enroll\n  gsm: Raw_ENROLL\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: enroll_dt, type: DATE}\n    - {name: sfreas, type: VARCHAR, description: \"Screen failure reason other than a failed eligibility criterion; blank otherwise.\"}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR}\n    - {name: country, type: VARCHAR}\n    - {name: enrollyn, type: VARCHAR}\n    - {name: subjectid, type: VARCHAR}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_enroll BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.event_dt AS enroll_dt,\n          ev.sfreas,\n          ev.subjid,\n          ev.invid,\n          ev.country,\n          CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n          ev.study_id || '-' || ev.subjid AS subjectid,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_enroll\n  Description: >-\n    The enrollment record (Raw_ENROLL): enrollyn Y for an enrolled\n    participant and N for a screen failure, dated the day screening ended.\n    sfreas is the participant's screen failure reason when it is not a\n    failed eligibility criterion; it is blank for an enrolled participant\n    and for an eligibility failure, whose reason is the criterion not met\n    in Raw_IE.\n  Reads: [ev]\n  Appends: [raw_enroll]\n  Calls: []\ntable:\n  name: raw_enroll\n  gsm: Raw_ENROLL\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: enroll_dt, type: DATE}\n    - {name: sfreas, type: VARCHAR, gsm: sf_reason, description: \"Screen failure reason other than a failed eligibility criterion; blank otherwise.\"}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR, sql_gsm: \"replace(invid, '0X', 'SITE')\"}\n    - {name: country, type: VARCHAR}\n    - {name: enrollyn, type: VARCHAR}\n    - {name: subjectid, type: VARCHAR}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_enroll BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.event_dt AS enroll_dt,\n          ev.sfreas,\n          ev.subjid,\n          ev.invid,\n          ev.country,\n          CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n          ev.study_id || '-' || ev.subjid AS subjectid,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
     },
     {
       "id": "raw_ie",
@@ -1849,7 +1862,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -1941,6 +1955,32 @@
             "gsm": null,
             "internal": true
           }
+        ],
+        "only_gsm": [
+          {
+            "name": "lbresn",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "lbresu",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "lbnrlo",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          },
+          {
+            "name": "lbnrhi",
+            "type": "DOUBLE",
+            "gsm": null,
+            "internal": false
+          }
         ]
       },
       "steps": [
@@ -1951,7 +1991,7 @@
           "sql": "INSERT INTO raw_lb BY NAME\nSELECT\n  r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n  r.value AS rptresn,\n  r.lb_unit AS lbresu,\n  r.lb_lo AS lbnrlo,\n  r.lb_hi AS lbnrhi,\n  CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE\n    -- Lifted by a liver course above the drawn result, with what the arm adds.\n    WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.value <= r.lb_hi THEN 0\n    WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.lbtstnam = 'Total Bilirubin'\n      THEN CASE WHEN r.value < 1.5 * r.lb_hi THEN 1 WHEN r.value < 3 * r.lb_hi THEN 2\n                WHEN r.value < 10 * r.lb_hi THEN 3 ELSE 4 END\n    WHEN r.lb_from IS NULL AND r.value <> r.b_value\n      THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2\n                WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END\n    WHEN r.arm_adds = 0 THEN r.plain_grade\n    -- Moved by an arm effect: further out never a lower grade, back\n    -- toward normal never a higher one.\n    WHEN (r.lb_side = 'H') = (r.arm_adds > 0) THEN greatest(r.plain_grade, r.moved_grade)\n    ELSE least(r.plain_grade, r.moved_grade) END AS VARCHAR) END AS toxgrg_nsv,\n  r.event_id,\n  r.entered_dt\nFROM (\n  -- The grade without the arm effect, on the scale of the normal\n  -- range, and the one with it. That one is measured by the room up to\n  -- the plausible limit where it is smaller than the range, so that a\n  -- result at the limit is of grade 4.\n  SELECT x.*,\n    CASE WHEN x.lb_from IS NULL THEN x.b_grade\n         ELSE lab_grade(x.plain_value, x.lb_side, x.lb_lo, x.lb_hi, x.lb_hi - x.lb_lo) END AS plain_grade,\n    lab_grade(x.value, x.lb_side, x.lb_lo, x.lb_hi,\n              least(x.lb_hi - x.lb_lo, CASE x.lb_side WHEN 'L' THEN x.lb_lo - x.lb_min ELSE x.lb_max - x.lb_hi END)) AS moved_grade\n  FROM (\n  -- The reported result: the measured one, or the derived one,\n  -- rounded down so that parts never add up to more than the whole.\n  SELECT v.*,\n    CASE WHEN v.lb_from IS NULL THEN v.m_value\n         ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                v.m_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value,\n    -- The same without the arm effect.\n    CASE WHEN v.lb_from IS NULL THEN v.plain_m\n         ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                v.plain_m * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS plain_value\n  FROM (\n    -- m_value is what the base test reports: that result, or the level of\n    -- a liver course when that is above it. plain_m is the same without\n    -- the arm effect.\n    SELECT z.*,\n      CASE WHEN z.liver_level > 0 THEN greatest(z.b_value, z.course_value) ELSE z.b_value END AS m_value,\n      CASE WHEN z.liver_level > 0 THEN greatest(z.drawn, z.course_value) ELSE z.drawn END AS plain_m\n    FROM (\n    SELECT y.*,\n      least(y.b_max, round(\n        y.b_hi * y.liver_level * (0.92 + 0.16 * u(y.draw_id, 'liver_noise')), y.b_dec)) AS course_value\n    FROM (\n    -- What the arm adds to it, rounded by hand: versions of DuckDB\n    -- differ in how round() takes an exact half.\n    SELECT w.*,\n      CASE WHEN w.arm_adds = 0 THEN w.drawn\n           ELSE least(w.b_max, greatest(w.b_min,\n                  floor((w.drawn + w.arm_adds) * pow(10, w.b_dec) + 0.5) / pow(10, w.b_dec))) END AS b_value\n    FROM (\n      -- The measured result of the base test (the row's own test, or\n      -- lb_from), drawn on the base test's event id.\n      SELECT g.*,\n        round(CASE\n          WHEN g.b_grade = 0\n            THEN greatest(g.b_lo, least(g.b_hi,\n                   u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n          WHEN g.b_side = 'H'\n            THEN least(g.b_max,\n                   g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n          ELSE greatest(g.b_min,\n                 g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n        END, g.b_dec) AS drawn\n      FROM (\n        SELECT d.*,\n          CASE WHEN u(d.draw_id, 'lb_grade') < 0.965 - d.high_grade_rate THEN 0\n               WHEN u(d.draw_id, 'lb_grade') < 0.99 - d.high_grade_rate THEN 1\n               WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate THEN 2\n               WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate / 5 THEN 3\n               ELSE 4 END AS b_grade\n        FROM (\n          SELECT\n            ev.study_id AS studyid,\n            ev.subjid,\n            ev.visit_name AS visnam,\n            ev.event_dt AS lb_dt,\n            ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n            ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,\n            ev.lab_high_grade_rate AS high_grade_rate,\n            -- Of the base test, times its upper limit of normal; NULL without a course.\n            CASE b.lab_name\n              WHEN 'Alanine Aminotransferase'\n                THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.alt_peak, l.half_days)\n              WHEN 'Aspartate Aminotransferase'\n                THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.ast_peak, l.half_days)\n              WHEN 'Total Bilirubin'\n                THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)\n            END AS liver_level,\n            ramp(ev.event_dt - ev.first_dose_dt, 28) * coalesce(e.effect_add, 0) AS arm_adds,\n            b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n            b.lb_min AS b_min, b.lb_max AS b_max,\n            CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n                 ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n            ev.event_id,\n            ev.event_dt + ev.entry_lag AS entered_dt\n          FROM ev\n          JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n          LEFT JOIN liver_course l ON l.subjid = ev.subjid\n          -- A join, since a subquery would hold every result in memory.\n          LEFT JOIN arm_effects e ON e.effect_arm = ev.arm AND e.effect_on = 'lab' AND e.effect_of = b.lab_name\n        ) d\n      ) g\n    ) w\n    ) y\n    ) z\n  ) v\n  ) x\n) r"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_lb\n  Description: >-\n    One laboratory result (Raw_LB). A measured test has toxicity grade 3 or 4\n    for the share lab_high_grade_rate of results, four of grade 3 for one of\n    grade 4 (0.4 and 0.1% at the default), grade 2 for 1%, grade 1 for 2.5%\n    and grade 0 for the rest, about 96%; above a rate of 0.965 there is no\n    grade 0 and less room for grades 1 and 2. lab_high_grade_rate is the study's,\n    times the site's lab_factor (site_traits). A higher rate turns ordinary\n    results into graded ones and never the other way. A grade 0 result\n    lies inside the normal range; a graded one lies outside it, further for\n    a higher grade, on the test's abnormal side, but never beyond the test's\n    plausible limits (lb_min, lb_max). A test with lb_from in lab_tests is\n    worked out from that test's reported result in the same panel (the\n    sibling event /lab:<lb_from>, whose draws give the same result), times\n    a drawn factor, within the plausible limits and rounded down; its grade\n    follows from how far the result lies beyond the normal range on the\n    abnormal side. A test with no grading scale (lb_graded false) has a\n    blank grade, whatever its result. A test listed with no normal range has\n    a record but no result: rptresn and the grade are blank. In a participant\n    with a liver course (liver_course), ALT, AST and total bilirubin report\n    the level of the course on the day, give or take 8%, when that is above\n    the drawn result; a test worked out from one of the three follows it.\n    Such a result of the three has the grade of the course's own scale, in\n    multiples of the upper limit, as the adverse event of the course has:\n    ALT and AST grade 1 above it, then 2, 3 and 4 from 3, 5 and 20 times;\n    bilirubin from 1.5, 3 and 10 times. arm_effects can add to a measured\n    test on one arm: the sum is kept within the plausible limits, and tests\n    worked out from it follow. Such a result is graded by its distance from\n    the normal range in units of the range, or of the room between the range\n    and the plausible limit where that is smaller, so every grade can be\n    reached; one pushed further out keeps at least the grade it had, and one\n    brought back toward normal at most that.\n  Reads: [arm_effects, ev, lab_tests, liver_course]\n  Appends: [raw_lb]\n  Calls: []\ntable:\n  name: raw_lb\n  gsm: Raw_LB\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: toxgrg_nsv, type: VARCHAR}\n    - {name: lb_dt, type: DATE}\n    - {name: lbtstnam, type: VARCHAR}\n    - {name: rptresn, type: DOUBLE, description: \"The reported numeric result, in the unit lbresu.\"}\n    - {name: battrnam, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: visnam, type: VARCHAR}\n    - {name: lbresu, type: VARCHAR, internal: true, description: Unit of the result (kept for checks; not a gsm.datasim column).}\n    - {name: lbnrlo, type: DOUBLE, internal: true, description: Low end of the normal range (kept for checks; not a gsm.datasim column).}\n    - {name: lbnrhi, type: DOUBLE, internal: true, description: High end of the normal range (kept for checks; not a gsm.datasim column).}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_lb BY NAME\n        SELECT\n          r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n          r.value AS rptresn,\n          r.lb_unit AS lbresu,\n          r.lb_lo AS lbnrlo,\n          r.lb_hi AS lbnrhi,\n          CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE\n            -- Lifted by a liver course above the drawn result, with what the arm adds.\n            WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.value <= r.lb_hi THEN 0\n            WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.lbtstnam = 'Total Bilirubin'\n              THEN CASE WHEN r.value < 1.5 * r.lb_hi THEN 1 WHEN r.value < 3 * r.lb_hi THEN 2\n                        WHEN r.value < 10 * r.lb_hi THEN 3 ELSE 4 END\n            WHEN r.lb_from IS NULL AND r.value <> r.b_value\n              THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2\n                        WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END\n            WHEN r.arm_adds = 0 THEN r.plain_grade\n            -- Moved by an arm effect: further out never a lower grade, back\n            -- toward normal never a higher one.\n            WHEN (r.lb_side = 'H') = (r.arm_adds > 0) THEN greatest(r.plain_grade, r.moved_grade)\n            ELSE least(r.plain_grade, r.moved_grade) END AS VARCHAR) END AS toxgrg_nsv,\n          r.event_id,\n          r.entered_dt\n        FROM (\n          -- The grade without the arm effect, on the scale of the normal\n          -- range, and the one with it. That one is measured by the room up to\n          -- the plausible limit where it is smaller than the range, so that a\n          -- result at the limit is of grade 4.\n          SELECT x.*,\n            CASE WHEN x.lb_from IS NULL THEN x.b_grade\n                 ELSE lab_grade(x.plain_value, x.lb_side, x.lb_lo, x.lb_hi, x.lb_hi - x.lb_lo) END AS plain_grade,\n            lab_grade(x.value, x.lb_side, x.lb_lo, x.lb_hi,\n                      least(x.lb_hi - x.lb_lo, CASE x.lb_side WHEN 'L' THEN x.lb_lo - x.lb_min ELSE x.lb_max - x.lb_hi END)) AS moved_grade\n          FROM (\n          -- The reported result: the measured one, or the derived one,\n          -- rounded down so that parts never add up to more than the whole.\n          SELECT v.*,\n            CASE WHEN v.lb_from IS NULL THEN v.m_value\n                 ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                        v.m_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value,\n            -- The same without the arm effect.\n            CASE WHEN v.lb_from IS NULL THEN v.plain_m\n                 ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                        v.plain_m * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS plain_value\n          FROM (\n            -- m_value is what the base test reports: that result, or the level of\n            -- a liver course when that is above it. plain_m is the same without\n            -- the arm effect.\n            SELECT z.*,\n              CASE WHEN z.liver_level > 0 THEN greatest(z.b_value, z.course_value) ELSE z.b_value END AS m_value,\n              CASE WHEN z.liver_level > 0 THEN greatest(z.drawn, z.course_value) ELSE z.drawn END AS plain_m\n            FROM (\n            SELECT y.*,\n              least(y.b_max, round(\n                y.b_hi * y.liver_level * (0.92 + 0.16 * u(y.draw_id, 'liver_noise')), y.b_dec)) AS course_value\n            FROM (\n            -- What the arm adds to it, rounded by hand: versions of DuckDB\n            -- differ in how round() takes an exact half.\n            SELECT w.*,\n              CASE WHEN w.arm_adds = 0 THEN w.drawn\n                   ELSE least(w.b_max, greatest(w.b_min,\n                          floor((w.drawn + w.arm_adds) * pow(10, w.b_dec) + 0.5) / pow(10, w.b_dec))) END AS b_value\n            FROM (\n              -- The measured result of the base test (the row's own test, or\n              -- lb_from), drawn on the base test's event id.\n              SELECT g.*,\n                round(CASE\n                  WHEN g.b_grade = 0\n                    THEN greatest(g.b_lo, least(g.b_hi,\n                           u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n                  WHEN g.b_side = 'H'\n                    THEN least(g.b_max,\n                           g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n                  ELSE greatest(g.b_min,\n                         g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n                END, g.b_dec) AS drawn\n              FROM (\n                SELECT d.*,\n                  CASE WHEN u(d.draw_id, 'lb_grade') < 0.965 - d.high_grade_rate THEN 0\n                       WHEN u(d.draw_id, 'lb_grade') < 0.99 - d.high_grade_rate THEN 1\n                       WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate THEN 2\n                       WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate / 5 THEN 3\n                       ELSE 4 END AS b_grade\n                FROM (\n                  SELECT\n                    ev.study_id AS studyid,\n                    ev.subjid,\n                    ev.visit_name AS visnam,\n                    ev.event_dt AS lb_dt,\n                    ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n                    ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,\n                    ev.lab_high_grade_rate AS high_grade_rate,\n                    -- Of the base test, times its upper limit of normal; NULL without a course.\n                    CASE b.lab_name\n                      WHEN 'Alanine Aminotransferase'\n                        THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.alt_peak, l.half_days)\n                      WHEN 'Aspartate Aminotransferase'\n                        THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.ast_peak, l.half_days)\n                      WHEN 'Total Bilirubin'\n                        THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)\n                    END AS liver_level,\n                    ramp(ev.event_dt - ev.first_dose_dt, 28) * coalesce(e.effect_add, 0) AS arm_adds,\n                    b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n                    b.lb_min AS b_min, b.lb_max AS b_max,\n                    CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n                         ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n                    ev.event_id,\n                    ev.event_dt + ev.entry_lag AS entered_dt\n                  FROM ev\n                  JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n                  LEFT JOIN liver_course l ON l.subjid = ev.subjid\n                  -- A join, since a subquery would hold every result in memory.\n                  LEFT JOIN arm_effects e ON e.effect_arm = ev.arm AND e.effect_on = 'lab' AND e.effect_of = b.lab_name\n                ) d\n              ) g\n            ) w\n            ) y\n            ) z\n          ) v\n          ) x\n        ) r"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_lb\n  Description: >-\n    One laboratory result (Raw_LB). A measured test has toxicity grade 3 or 4\n    for the share lab_high_grade_rate of results, four of grade 3 for one of\n    grade 4 (0.4 and 0.1% at the default), grade 2 for 1%, grade 1 for 2.5%\n    and grade 0 for the rest, about 96%; above a rate of 0.965 there is no\n    grade 0 and less room for grades 1 and 2. lab_high_grade_rate is the study's,\n    times the site's lab_factor (site_traits). A higher rate turns ordinary\n    results into graded ones and never the other way. A grade 0 result\n    lies inside the normal range; a graded one lies outside it, further for\n    a higher grade, on the test's abnormal side, but never beyond the test's\n    plausible limits (lb_min, lb_max). A test with lb_from in lab_tests is\n    worked out from that test's reported result in the same panel (the\n    sibling event /lab:<lb_from>, whose draws give the same result), times\n    a drawn factor, within the plausible limits and rounded down; its grade\n    follows from how far the result lies beyond the normal range on the\n    abnormal side. A test with no grading scale (lb_graded false) has a\n    blank grade, whatever its result. A test listed with no normal range has\n    a record but no result: rptresn and the grade are blank. In a participant\n    with a liver course (liver_course), ALT, AST and total bilirubin report\n    the level of the course on the day, give or take 8%, when that is above\n    the drawn result; a test worked out from one of the three follows it.\n    Such a result of the three has the grade of the course's own scale, in\n    multiples of the upper limit, as the adverse event of the course has:\n    ALT and AST grade 1 above it, then 2, 3 and 4 from 3, 5 and 20 times;\n    bilirubin from 1.5, 3 and 10 times. arm_effects can add to a measured\n    test on one arm: the sum is kept within the plausible limits, and tests\n    worked out from it follow. Such a result is graded by its distance from\n    the normal range in units of the range, or of the room between the range\n    and the plausible limit where that is smaller, so every grade can be\n    reached; one pushed further out keeps at least the grade it had, and one\n    brought back toward normal at most that.\n  Reads: [arm_effects, ev, lab_tests, liver_course]\n  Appends: [raw_lb]\n  Calls: []\ntable:\n  name: raw_lb\n  gsm: Raw_LB\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: toxgrg_nsv, type: VARCHAR}\n    - {name: lb_dt, type: DATE}\n    - {name: lbtstnam, type: VARCHAR}\n    - {name: rptresn, type: DOUBLE, description: \"The reported numeric result, in the unit lbresu.\"}\n    - {name: battrnam, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: visnam, type: VARCHAR}\n    - {name: lbresu, type: VARCHAR, internal: true, description: Unit of the result (kept for checks; not a gsm.datasim column).}\n    - {name: lbnrlo, type: DOUBLE, internal: true, description: Low end of the normal range (kept for checks; not a gsm.datasim column).}\n    - {name: lbnrhi, type: DOUBLE, internal: true, description: High end of the normal range (kept for checks; not a gsm.datasim column).}\n  only_gsm:\n    - {name: lbresn, type: DOUBLE, sql_gsm: rptresn, description: \"The same number as rptresn, under the name study.builder's workflows read.\"}\n    - {name: lbresu, type: VARCHAR, description: Unit of the result.}\n    - {name: lbnrlo, type: DOUBLE, description: Low end of the normal range.}\n    - {name: lbnrhi, type: DOUBLE, description: High end of the normal range.}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_lb BY NAME\n        SELECT\n          r.studyid, r.subjid, r.visnam, r.lb_dt, r.battrnam, r.lbtstnam,\n          r.value AS rptresn,\n          r.lb_unit AS lbresu,\n          r.lb_lo AS lbnrlo,\n          r.lb_hi AS lbnrhi,\n          CASE WHEN NOT coalesce(r.lb_graded, false) THEN '' ELSE CAST(CASE\n            -- Lifted by a liver course above the drawn result, with what the arm adds.\n            WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.value <= r.lb_hi THEN 0\n            WHEN r.lb_from IS NULL AND r.value <> r.b_value AND r.lbtstnam = 'Total Bilirubin'\n              THEN CASE WHEN r.value < 1.5 * r.lb_hi THEN 1 WHEN r.value < 3 * r.lb_hi THEN 2\n                        WHEN r.value < 10 * r.lb_hi THEN 3 ELSE 4 END\n            WHEN r.lb_from IS NULL AND r.value <> r.b_value\n              THEN CASE WHEN r.value < 3 * r.lb_hi THEN 1 WHEN r.value < 5 * r.lb_hi THEN 2\n                        WHEN r.value < 20 * r.lb_hi THEN 3 ELSE 4 END\n            WHEN r.arm_adds = 0 THEN r.plain_grade\n            -- Moved by an arm effect: further out never a lower grade, back\n            -- toward normal never a higher one.\n            WHEN (r.lb_side = 'H') = (r.arm_adds > 0) THEN greatest(r.plain_grade, r.moved_grade)\n            ELSE least(r.plain_grade, r.moved_grade) END AS VARCHAR) END AS toxgrg_nsv,\n          r.event_id,\n          r.entered_dt\n        FROM (\n          -- The grade without the arm effect, on the scale of the normal\n          -- range, and the one with it. That one is measured by the room up to\n          -- the plausible limit where it is smaller than the range, so that a\n          -- result at the limit is of grade 4.\n          SELECT x.*,\n            CASE WHEN x.lb_from IS NULL THEN x.b_grade\n                 ELSE lab_grade(x.plain_value, x.lb_side, x.lb_lo, x.lb_hi, x.lb_hi - x.lb_lo) END AS plain_grade,\n            lab_grade(x.value, x.lb_side, x.lb_lo, x.lb_hi,\n                      least(x.lb_hi - x.lb_lo, CASE x.lb_side WHEN 'L' THEN x.lb_lo - x.lb_min ELSE x.lb_max - x.lb_hi END)) AS moved_grade\n          FROM (\n          -- The reported result: the measured one, or the derived one,\n          -- rounded down so that parts never add up to more than the whole.\n          SELECT v.*,\n            CASE WHEN v.lb_from IS NULL THEN v.m_value\n                 ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                        v.m_value * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS value,\n            -- The same without the arm effect.\n            CASE WHEN v.lb_from IS NULL THEN v.plain_m\n                 ELSE floor(least(v.lb_max, greatest(v.lb_min,\n                        v.plain_m * (v.lb_ratio_lo + (v.lb_ratio_hi - v.lb_ratio_lo) * u(v.event_id, 'lb_ratio'))))\n                        * pow(10, v.lb_dec)) / pow(10, v.lb_dec) END AS plain_value\n          FROM (\n            -- m_value is what the base test reports: that result, or the level of\n            -- a liver course when that is above it. plain_m is the same without\n            -- the arm effect.\n            SELECT z.*,\n              CASE WHEN z.liver_level > 0 THEN greatest(z.b_value, z.course_value) ELSE z.b_value END AS m_value,\n              CASE WHEN z.liver_level > 0 THEN greatest(z.drawn, z.course_value) ELSE z.drawn END AS plain_m\n            FROM (\n            SELECT y.*,\n              least(y.b_max, round(\n                y.b_hi * y.liver_level * (0.92 + 0.16 * u(y.draw_id, 'liver_noise')), y.b_dec)) AS course_value\n            FROM (\n            -- What the arm adds to it, rounded by hand: versions of DuckDB\n            -- differ in how round() takes an exact half.\n            SELECT w.*,\n              CASE WHEN w.arm_adds = 0 THEN w.drawn\n                   ELSE least(w.b_max, greatest(w.b_min,\n                          floor((w.drawn + w.arm_adds) * pow(10, w.b_dec) + 0.5) / pow(10, w.b_dec))) END AS b_value\n            FROM (\n              -- The measured result of the base test (the row's own test, or\n              -- lb_from), drawn on the base test's event id.\n              SELECT g.*,\n                round(CASE\n                  WHEN g.b_grade = 0\n                    THEN greatest(g.b_lo, least(g.b_hi,\n                           u_norm(g.draw_id, 'lb_value', (g.b_lo + g.b_hi) / 2, (g.b_hi - g.b_lo) / 6)))\n                  WHEN g.b_side = 'H'\n                    THEN least(g.b_max,\n                           g.b_hi + (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n                  ELSE greatest(g.b_min,\n                         g.b_lo - (g.b_hi - g.b_lo) * (0.1 + 0.3 * (g.b_grade - 1) + 0.3 * u(g.draw_id, 'lb_value')))\n                END, g.b_dec) AS drawn\n              FROM (\n                SELECT d.*,\n                  CASE WHEN u(d.draw_id, 'lb_grade') < 0.965 - d.high_grade_rate THEN 0\n                       WHEN u(d.draw_id, 'lb_grade') < 0.99 - d.high_grade_rate THEN 1\n                       WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate THEN 2\n                       WHEN u(d.draw_id, 'lb_grade') < 1 - d.high_grade_rate / 5 THEN 3\n                       ELSE 4 END AS b_grade\n                FROM (\n                  SELECT\n                    ev.study_id AS studyid,\n                    ev.subjid,\n                    ev.visit_name AS visnam,\n                    ev.event_dt AS lb_dt,\n                    ev.lab_panel AS battrnam, ev.lab_name AS lbtstnam, ev.lb_unit, ev.lb_lo, ev.lb_hi, ev.lb_side, ev.lb_dec, ev.lb_min, ev.lb_max,\n                    ev.lb_from, ev.lb_ratio_lo, ev.lb_ratio_hi, ev.lb_graded,\n                    ev.lab_high_grade_rate AS high_grade_rate,\n                    -- Of the base test, times its upper limit of normal; NULL without a course.\n                    CASE b.lab_name\n                      WHEN 'Alanine Aminotransferase'\n                        THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.alt_peak, l.half_days)\n                      WHEN 'Aspartate Aminotransferase'\n                        THEN liver_level(ev.event_dt, l.start_dt, l.peak_dt, l.ast_peak, l.half_days)\n                      WHEN 'Total Bilirubin'\n                        THEN liver_level(ev.event_dt, l.start_dt, l.tb_peak_dt, l.tb_peak, l.half_days)\n                    END AS liver_level,\n                    ramp(ev.event_dt - ev.first_dose_dt, 28) * coalesce(e.effect_add, 0) AS arm_adds,\n                    b.lb_lo AS b_lo, b.lb_hi AS b_hi, b.lb_side AS b_side, b.lb_dec AS b_dec,\n                    b.lb_min AS b_min, b.lb_max AS b_max,\n                    CASE WHEN ev.lb_from IS NULL THEN ev.event_id\n                         ELSE ev.parent_id || '/lab:' || CAST(ev.lb_from AS VARCHAR) END AS draw_id,\n                    ev.event_id,\n                    ev.event_dt + ev.entry_lag AS entered_dt\n                  FROM ev\n                  JOIN lab_tests b ON b.lb_test_n = coalesce(ev.lb_from, ev.lb_test_n)\n                  LEFT JOIN liver_course l ON l.subjid = ev.subjid\n                  -- A join, since a subquery would hold every result in memory.\n                  LEFT JOIN arm_effects e ON e.effect_arm = ev.arm AND e.effect_on = 'lab' AND e.effect_of = b.lab_name\n                ) d\n              ) g\n            ) w\n            ) y\n            ) z\n          ) v\n          ) x\n        ) r"
     },
     {
       "id": "raw_overallresponse",
@@ -1997,7 +2037,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2065,7 +2106,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2133,7 +2175,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2195,7 +2238,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2281,7 +2325,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2349,7 +2394,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2359,7 +2405,7 @@
           "sql": "INSERT INTO raw_randomization BY NAME\nSELECT\n  ev.study_id AS studyid,\n  ev.event_dt AS rgmn_dt,\n  'Active' AS status,\n  ev.subjid,\n  ev.invid,\n  ev.country,\n  ev.arm,\n  ev.event_id,\n  greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\nFROM ev"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_randomization\n  Description: >-\n    The randomization record (Raw_Randomization) of one enrolled participant,\n    dated the day of enrollment and entered no earlier than the enrollment\n    record (enroll_entered_dt). Its status is Active, as in gsm.datasim,\n    where every randomization record is Active. The arm is the participant's\n    (drawn from the reference table arms: two arms at even chances unless\n    other arms are given). It is sim.data's own extra column, which\n    gsm.datasim's table does not have, so it comes after gsm.datasim's\n    columns.\n  Reads: [ev]\n  Appends: [raw_randomization]\n  Calls: []\ntable:\n  name: raw_randomization\n  gsm: Raw_Randomization\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: rgmn_dt, type: DATE}\n    - {name: status, type: VARCHAR, description: \"Active, as in gsm.datasim.\"}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR}\n    - {name: country, type: VARCHAR}\n    - {name: arm, type: VARCHAR, description: \"Treatment arm, one of the reference table arms. sim.data's own extra column; gsm.datasim's table does not have it.\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_randomization BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.event_dt AS rgmn_dt,\n          'Active' AS status,\n          ev.subjid,\n          ev.invid,\n          ev.country,\n          ev.arm,\n          ev.event_id,\n          greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\n        FROM ev"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_randomization\n  Description: >-\n    The randomization record (Raw_Randomization) of one enrolled participant,\n    dated the day of enrollment and entered no earlier than the enrollment\n    record (enroll_entered_dt). Its status is Active, as in gsm.datasim,\n    where every randomization record is Active. The arm is the participant's\n    (drawn from the reference table arms: two arms at even chances unless\n    other arms are given). It is sim.data's own extra column, which\n    gsm.datasim's table does not have, so it comes after gsm.datasim's\n    columns.\n  Reads: [ev]\n  Appends: [raw_randomization]\n  Calls: []\ntable:\n  name: raw_randomization\n  gsm: Raw_Randomization\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: rgmn_dt, type: DATE}\n    - {name: status, type: VARCHAR, description: \"Active, as in gsm.datasim.\"}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR, sql_gsm: \"replace(invid, '0X', 'SITE')\"}\n    - {name: country, type: VARCHAR}\n    - {name: arm, type: VARCHAR, description: \"Treatment arm, one of the reference table arms. sim.data's own extra column; gsm.datasim's table does not have it.\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_randomization BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          ev.event_dt AS rgmn_dt,\n          'Active' AS status,\n          ev.subjid,\n          ev.invid,\n          ev.country,\n          ev.arm,\n          ev.event_id,\n          greatest(ev.enroll_entered_dt, ev.event_dt + ev.entry_lag) AS entered_dt\n        FROM ev"
     },
     {
       "id": "raw_sdrgcomp",
@@ -2417,7 +2463,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2446,13 +2493,13 @@
           {
             "name": "study_id",
             "type": "VARCHAR",
-            "gsm": null,
+            "gsm": "studyid",
             "internal": false
           },
           {
             "name": "site_id",
             "type": "VARCHAR",
-            "gsm": null,
+            "gsm": "invid",
             "internal": false
           },
           {
@@ -2497,7 +2544,8 @@
             "gsm": null,
             "internal": true
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2507,7 +2555,7 @@
           "sql": "INSERT INTO raw_sdrworkload BY NAME\nWITH plan AS (\n  SELECT\n    ev.*,\n    7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20) AS gap,\n    ev.event_dt + u_int(ev.event_id, 'imv_first_day', 28,\n      7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20)) AS first_dt\n  FROM ev\n)\nSELECT\n  p.study_id,\n  p.invid AS site_id,\n  CAST((SELECT count(*) FROM raw_visit v\n        WHERE v.invid = p.invid AND v.entered_dt <= p.event_dt) AS INTEGER) AS pending_sdr_visit_count,\n  CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n       THEN 'Yes' ELSE 'No' END AS upcoming_imv_flag,\n  CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n       THEN p.first_dt END AS next_imv_start_date,\n  p.event_dt AS as_of_date,\n  p.first_dt AS imv_first_dt,\n  p.gap AS imv_gap_days,\n  CASE WHEN p.first_dt <= p.study_end_dt\n       THEN p.first_dt + CAST(floor(CAST(p.study_end_dt - p.first_dt AS DOUBLE) / p.gap) AS INTEGER) * p.gap\n  END AS imv_last_dt,\n  p.event_id,\n  p.event_dt AS entered_dt\nFROM plan p"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_sdrworkload\n  Description: >-\n    The site's source data review workload (Raw_SDRWORKLOAD), on file from\n    the day the site is activated: visits waiting for source data review and\n    whether an interim monitoring visit (IMV) is planned within six weeks.\n    The site's IMV plan is drawn here: a first visit 4 weeks to one interval\n    after activation, then one every 8 to 20 weeks up to the study end. The\n    stored row is the workload on the day of activation (no visits yet); a\n    snapshot recomputes it for its date. Its site_id is the site's pi_number\n    in Raw_SITE.\n  Reads: [ev, raw_visit]\n  Appends: [raw_sdrworkload]\n  Calls: []\ntable:\n  name: raw_sdrworkload\n  gsm: Raw_SDRWORKLOAD\n  columns:\n    - {name: study_id, type: VARCHAR}\n    - {name: site_id, type: VARCHAR}\n    - {name: pending_sdr_visit_count, type: INTEGER, description: \"Visits at the site entered on or before as_of_date and not before its last IMV; recomputed by the snapshot for its date.\"}\n    - {name: upcoming_imv_flag, type: VARCHAR, description: \"Yes when the site's next IMV, on or before the study end, falls within six weeks (41 days) of as_of_date; recomputed by the snapshot.\"}\n    - {name: next_imv_start_date, type: DATE, description: \"The next IMV, set only when upcoming_imv_flag is Yes; recomputed by the snapshot.\"}\n    - {name: as_of_date, type: DATE, description: \"The date the workload is computed for: the snapshot date.\"}\n    - {name: imv_first_dt, type: DATE, internal: true, description: The site's first planned IMV.}\n    - {name: imv_gap_days, type: INTEGER, internal: true, description: Days between the site's IMVs.}\n    - {name: imv_last_dt, type: DATE, internal: true, description: \"The site's last planned IMV on or before the study end; NULL when none falls in the study.\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_sdrworkload BY NAME\n        WITH plan AS (\n          SELECT\n            ev.*,\n            7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20) AS gap,\n            ev.event_dt + u_int(ev.event_id, 'imv_first_day', 28,\n              7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20)) AS first_dt\n          FROM ev\n        )\n        SELECT\n          p.study_id,\n          p.invid AS site_id,\n          CAST((SELECT count(*) FROM raw_visit v\n                WHERE v.invid = p.invid AND v.entered_dt <= p.event_dt) AS INTEGER) AS pending_sdr_visit_count,\n          CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n               THEN 'Yes' ELSE 'No' END AS upcoming_imv_flag,\n          CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n               THEN p.first_dt END AS next_imv_start_date,\n          p.event_dt AS as_of_date,\n          p.first_dt AS imv_first_dt,\n          p.gap AS imv_gap_days,\n          CASE WHEN p.first_dt <= p.study_end_dt\n               THEN p.first_dt + CAST(floor(CAST(p.study_end_dt - p.first_dt AS DOUBLE) / p.gap) AS INTEGER) * p.gap\n          END AS imv_last_dt,\n          p.event_id,\n          p.event_dt AS entered_dt\n        FROM plan p"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_sdrworkload\n  Description: >-\n    The site's source data review workload (Raw_SDRWORKLOAD), on file from\n    the day the site is activated: visits waiting for source data review and\n    whether an interim monitoring visit (IMV) is planned within six weeks.\n    The site's IMV plan is drawn here: a first visit 4 weeks to one interval\n    after activation, then one every 8 to 20 weeks up to the study end. The\n    stored row is the workload on the day of activation (no visits yet); a\n    snapshot recomputes it for its date. Its site_id is the site's pi_number\n    in Raw_SITE.\n  Reads: [ev, raw_visit]\n  Appends: [raw_sdrworkload]\n  Calls: []\ntable:\n  name: raw_sdrworkload\n  gsm: Raw_SDRWORKLOAD\n  columns:\n    - {name: study_id, type: VARCHAR, gsm: studyid}\n    - {name: site_id, type: VARCHAR, gsm: invid, sql_gsm: \"replace(site_id, '0X', 'SITE')\"}\n    - {name: pending_sdr_visit_count, type: INTEGER, description: \"Visits at the site entered on or before as_of_date and not before its last IMV; recomputed by the snapshot for its date.\"}\n    - {name: upcoming_imv_flag, type: VARCHAR, description: \"Yes when the site's next IMV, on or before the study end, falls within six weeks (41 days) of as_of_date; recomputed by the snapshot.\"}\n    - {name: next_imv_start_date, type: DATE, description: \"The next IMV, set only when upcoming_imv_flag is Yes; recomputed by the snapshot.\"}\n    - {name: as_of_date, type: DATE, description: \"The date the workload is computed for: the snapshot date.\"}\n    - {name: imv_first_dt, type: DATE, internal: true, description: The site's first planned IMV.}\n    - {name: imv_gap_days, type: INTEGER, internal: true, description: Days between the site's IMVs.}\n    - {name: imv_last_dt, type: DATE, internal: true, description: \"The site's last planned IMV on or before the study end; NULL when none falls in the study.\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_sdrworkload BY NAME\n        WITH plan AS (\n          SELECT\n            ev.*,\n            7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20) AS gap,\n            ev.event_dt + u_int(ev.event_id, 'imv_first_day', 28,\n              7 * u_int(ev.event_id, 'imv_gap_weeks', 8, 20)) AS first_dt\n          FROM ev\n        )\n        SELECT\n          p.study_id,\n          p.invid AS site_id,\n          CAST((SELECT count(*) FROM raw_visit v\n                WHERE v.invid = p.invid AND v.entered_dt <= p.event_dt) AS INTEGER) AS pending_sdr_visit_count,\n          CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n               THEN 'Yes' ELSE 'No' END AS upcoming_imv_flag,\n          CASE WHEN p.first_dt <= p.study_end_dt AND p.first_dt <= p.event_dt + 41\n               THEN p.first_dt END AS next_imv_start_date,\n          p.event_dt AS as_of_date,\n          p.first_dt AS imv_first_dt,\n          p.gap AS imv_gap_days,\n          CASE WHEN p.first_dt <= p.study_end_dt\n               THEN p.first_dt + CAST(floor(CAST(p.study_end_dt - p.first_dt AS DOUBLE) / p.gap) AS INTEGER) * p.gap\n          END AS imv_last_dt,\n          p.event_id,\n          p.event_dt AS entered_dt\n        FROM plan p"
     },
     {
       "id": "raw_site",
@@ -2577,7 +2625,8 @@
             "gsm": "Country",
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2587,7 +2636,7 @@
           "sql": "INSERT INTO raw_site BY NAME\nSELECT\n  ev.study_id AS protocol,\n  ev.invid AS pi_number,\n  CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n    WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n  CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n    WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n  CASE WHEN u(ev.event_id, 'site_status_on_file') < ev.site_status_missing_rate\n       THEN '' ELSE 'Closed' END AS site_status,\n  ev.site_active_dt,\n  g.city,\n  g.state,\n  g.country,\n  ev.event_id,\n  ev.site_active_dt AS entered_dt\nFROM ev\nJOIN geography g ON g.geo_n = ev.geo_n"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_site\n  Description: >-\n    The site record (Raw_SITE), entered on the day the site is activated.\n    The stored status is the final one (Closed); a snapshot shows Active up\n    to the study end. A share site_status_missing_rate of sites has no\n    status on file: their status is blank ('') in every snapshot.\n  Reads: [ev, geography]\n  Appends: [raw_site]\n  Calls: []\ntable:\n  name: raw_site\n  gsm: Raw_SITE\n  columns:\n    - {name: protocol, type: VARCHAR, gsm: studyid}\n    - {name: pi_number, type: VARCHAR, gsm: invid}\n    - {name: pi_first_name, type: VARCHAR, gsm: InvestigatorFirstName}\n    - {name: pi_last_name, type: VARCHAR, gsm: InvestigatorLastName}\n    - {name: site_status, type: VARCHAR, description: \"Active up to the study end and Closed after it, recomputed by the snapshot for its date; blank ('') for a site with no status on file.\"}\n    - {name: site_active_dt, type: DATE}\n    - {name: city, type: VARCHAR, gsm: City}\n    - {name: state, type: VARCHAR, gsm: State}\n    - {name: country, type: VARCHAR, gsm: Country}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_site BY NAME\n        SELECT\n          ev.study_id AS protocol,\n          ev.invid AS pi_number,\n          CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n            WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n          CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n            WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n          CASE WHEN u(ev.event_id, 'site_status_on_file') < ev.site_status_missing_rate\n               THEN '' ELSE 'Closed' END AS site_status,\n          ev.site_active_dt,\n          g.city,\n          g.state,\n          g.country,\n          ev.event_id,\n          ev.site_active_dt AS entered_dt\n        FROM ev\n        JOIN geography g ON g.geo_n = ev.geo_n"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_site\n  Description: >-\n    The site record (Raw_SITE), entered on the day the site is activated.\n    The stored status is the final one (Closed); a snapshot shows Active up\n    to the study end. A share site_status_missing_rate of sites has no\n    status on file: their status is blank ('') in every snapshot.\n  Reads: [ev, geography]\n  Appends: [raw_site]\n  Calls: []\ntable:\n  name: raw_site\n  gsm: Raw_SITE\n  columns:\n    - {name: protocol, type: VARCHAR, gsm: studyid}\n    - {name: pi_number, type: VARCHAR, gsm: invid, sql_gsm: \"replace(pi_number, '0X', 'SITE')\"}\n    - {name: pi_first_name, type: VARCHAR, gsm: InvestigatorFirstName}\n    - {name: pi_last_name, type: VARCHAR, gsm: InvestigatorLastName}\n    - {name: site_status, type: VARCHAR, description: \"Active up to the study end and Closed after it, recomputed by the snapshot for its date; blank ('') for a site with no status on file.\"}\n    - {name: site_active_dt, type: DATE}\n    - {name: city, type: VARCHAR, gsm: City}\n    - {name: state, type: VARCHAR, gsm: State}\n    - {name: country, type: VARCHAR, gsm: Country}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_site BY NAME\n        SELECT\n          ev.study_id AS protocol,\n          ev.invid AS pi_number,\n          CASE u_int(ev.event_id, 'pi_first_name', 1, 3)\n            WHEN 1 THEN 'John' WHEN 2 THEN 'Joanne' ELSE 'Fred' END AS pi_first_name,\n          CASE u_int(ev.event_id, 'pi_last_name', 1, 3)\n            WHEN 1 THEN 'Doe' WHEN 2 THEN 'Deer' ELSE 'Smith' END AS pi_last_name,\n          CASE WHEN u(ev.event_id, 'site_status_on_file') < ev.site_status_missing_rate\n               THEN '' ELSE 'Closed' END AS site_status,\n          ev.site_active_dt,\n          g.city,\n          g.state,\n          g.country,\n          ev.event_id,\n          ev.site_active_dt AS entered_dt\n        FROM ev\n        JOIN geography g ON g.geo_n = ev.geo_n"
     },
     {
       "id": "raw_studcomp",
@@ -2645,7 +2694,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -2655,7 +2705,7 @@
           "sql": "INSERT INTO raw_studcomp BY NAME\nSELECT\n  c.*,\n  CAST(c.entered_dt AS TIMESTAMP) AS mincreated_dts\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.invid,\n    ev.subjid,\n    CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS compyn,\n    ev.end_detail AS compreas,\n    ev.event_dt AS study_end_dt,\n    ev.event_id,\n    greatest(ev.event_dt + ev.entry_lag,\n             (SELECT max(d.entered_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid)) AS entered_dt\n  FROM ev\n) c"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_studcomp\n  Description: >-\n    The end of study record (Raw_STUDCOMP) of one enrolled participant whose\n    time on study has ended: compyn Y when the participant completed, N with\n    the reason (Death, Withdrew Consent, Lost to Follow-Up, or Study\n    Terminated by Sponsor for a participant still on study when the study\n    ends) otherwise. It is entered no earlier than the participant's end of\n    treatment record. A snapshot has the row only once it is entered, on or\n    after the last day on study: a participant still on study then has no\n    row, and study_end_dt is never after the snapshot date. Every enrolled\n    participant ends with exactly one row, deaths included. The columns are\n    in gsm.datasim's order, then study_end_dt, the participant's last day on\n    study: sim.data's own extra column, which gsm.datasim's table does not\n    have. It is not the event column ev.study_end_dt that other workflows\n    read, which is the last day of the study itself.\n  Reads: [ev, raw_sdrgcomp]\n  Appends: [raw_studcomp]\n  Calls: []\ntable:\n  name: raw_studcomp\n  gsm: Raw_STUDCOMP\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: compyn, type: VARCHAR}\n    - {name: compreas, type: VARCHAR}\n    - {name: mincreated_dts, type: TIMESTAMP}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR}\n    - {name: study_end_dt, type: DATE, description: \"The participant's last day on study: the day they completed, withdrew, was lost to follow-up or died, or the study's last day for one still on study then. sim.data's own extra column; gsm.datasim's table does not have it.\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_studcomp BY NAME\n        SELECT\n          c.*,\n          CAST(c.entered_dt AS TIMESTAMP) AS mincreated_dts\n        FROM (\n          SELECT\n            ev.study_id AS studyid,\n            ev.invid,\n            ev.subjid,\n            CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS compyn,\n            ev.end_detail AS compreas,\n            ev.event_dt AS study_end_dt,\n            ev.event_id,\n            greatest(ev.event_dt + ev.entry_lag,\n                     (SELECT max(d.entered_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid)) AS entered_dt\n          FROM ev\n        ) c"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_studcomp\n  Description: >-\n    The end of study record (Raw_STUDCOMP) of one enrolled participant whose\n    time on study has ended: compyn Y when the participant completed, N with\n    the reason (Death, Withdrew Consent, Lost to Follow-Up, or Study\n    Terminated by Sponsor for a participant still on study when the study\n    ends) otherwise. It is entered no earlier than the participant's end of\n    treatment record. A snapshot has the row only once it is entered, on or\n    after the last day on study: a participant still on study then has no\n    row, and study_end_dt is never after the snapshot date. Every enrolled\n    participant ends with exactly one row, deaths included. The columns are\n    in gsm.datasim's order, then study_end_dt, the participant's last day on\n    study: sim.data's own extra column, which gsm.datasim's table does not\n    have. It is not the event column ev.study_end_dt that other workflows\n    read, which is the last day of the study itself.\n  Reads: [ev, raw_sdrgcomp]\n  Appends: [raw_studcomp]\n  Calls: []\ntable:\n  name: raw_studcomp\n  gsm: Raw_STUDCOMP\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: compyn, type: VARCHAR}\n    - {name: compreas, type: VARCHAR}\n    - {name: mincreated_dts, type: TIMESTAMP}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR, sql_gsm: \"replace(invid, '0X', 'SITE')\"}\n    - {name: study_end_dt, type: DATE, description: \"The participant's last day on study: the day they completed, withdrew, was lost to follow-up or died, or the study's last day for one still on study then. sim.data's own extra column; gsm.datasim's table does not have it.\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_studcomp BY NAME\n        SELECT\n          c.*,\n          CAST(c.entered_dt AS TIMESTAMP) AS mincreated_dts\n        FROM (\n          SELECT\n            ev.study_id AS studyid,\n            ev.invid,\n            ev.subjid,\n            CASE WHEN ev.end_detail = '' THEN 'Y' ELSE 'N' END AS compyn,\n            ev.end_detail AS compreas,\n            ev.event_dt AS study_end_dt,\n            ev.event_id,\n            greatest(ev.event_dt + ev.entry_lag,\n                     (SELECT max(d.entered_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid)) AS entered_dt\n          FROM ev\n        ) c"
     },
     {
       "id": "raw_study",
@@ -2761,7 +2811,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -3045,6 +3096,14 @@
             "gsm": null,
             "internal": true
           }
+        ],
+        "only_gsm": [
+          {
+            "name": "arm",
+            "type": "VARCHAR",
+            "gsm": null,
+            "internal": false
+          }
         ]
       },
       "steps": [
@@ -3055,7 +3114,7 @@
           "sql": "INSERT INTO raw_subj BY NAME\nSELECT\n  s.*,\n  CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\nFROM (\n  SELECT\n    ev.study_id AS studyid,\n    ev.invid,\n    ev.country,\n    ev.subjid,\n    ev.subjid || '-XXXX' AS subject_nsv,\n    CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n    ev.enroll_dt AS enrolldt,\n    CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n    ev.enroll_dt AS firstparticipantdate,\n    ev.first_dose_dt AS firstdosedate,\n    greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n    CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n    CASE WHEN ev.country = 'Japan'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n         WHEN ev.country = 'UK'\n         THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                   WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n         ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                   WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                   WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n    END AS race,\n    CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n    ev.end_dt,\n    ev.first_dose_dt IS NOT NULL OR u(ev.event_id, 'kit') < 0.5 AS kit_assigned,\n    ev.enrolled AND ev.first_dose_dt IS NULL\n      AND u(ev.event_id, 'nonstarter_confirmed') < 0.4 AS nonstarter_confirmed,\n    CASE WHEN ev.first_dose_dt IS NOT NULL\n         THEN coalesce(\n                (SELECT max(d.treatment_end_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                ev.end_dt)\n    END AS trt_end_dt,\n    ev.event_id,\n    ev.screen_dt AS entered_dt\n  FROM ev\n) s"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_subj\n  Description: >-\n    The participant record (Raw_SUBJ), entered on the screening day, before\n    any other row of the participant, for enrolled participants and screen\n    failures alike. It is written after the participant's other records, so\n    it holds the final enrollment decision and counts time on treatment to\n    the end of treatment date in raw_sdrgcomp; a snapshot dated before the\n    decision shows the participant as not enrolled. Age is about normal\n    (mean 62, sd 11) from 18 to 85; race is drawn with shares that depend on\n    the site's country. The derived drv_ columns and rbqm_flags are left\n    blank here: the snapshot (snapshot_subj) works them out for its date\n    from the records in it. Two draws feed them: a kit is assigned to half\n    of the nonstarters (and to everyone dosed), and the site confirms 40%\n    of nonstarters as never started.\n  Reads: [ev, raw_sdrgcomp]\n  Appends: [raw_subj]\n  Calls: []\ntable:\n  name: raw_subj\n  gsm: Raw_SUBJ\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: drv_study_disposition, type: VARCHAR, description: \"Derived by the snapshot for its date, as are all drv_ columns and rbqm_flags (blank in the run's table): Screen Failure once the enrollment record says so, In Screening while the decision is not in, Ongoing, Study Completion, Death, Withdrawal by Participant, Lost to Follow-Up or Study Discontinuation: Other, from the records in the snapshot.\"}\n    - {name: drv_enrollment_dt, type: DATE, description: Enrollment date of an enrolled participant.}\n    - {name: drv_ip_dosed, type: VARCHAR, description: \"Y once the first dose is given, N before or never; blank when not enrolled.\"}\n    - {name: drv_ip_first_dose_dt, type: DATE}\n    - {name: drv_enrl_first_dose_days, type: INTEGER, description: \"Days from enrollment to first dose, both counted.\"}\n    - {name: drv_days_lapsed_since_enrl, type: INTEGER, description: \"For an enrolled participant not yet dosed: days from enrollment to the snapshot date, both counted.\"}\n    - {name: drv_ip_nonstarter_status, type: VARCHAR, description: \"Dosed; Confirmed Non-Starter once the end of study record of a participant who never started is in and the site confirmed it; otherwise Potential Non-Starter within or outside the 30-day window.\"}\n    - {name: drv_kit_assigned, type: VARCHAR, description: \"Y for every participant who is dosed or will be; for a nonstarter, a draw.\"}\n    - {name: drv_treatment_discontinuation_dt, type: DATE, description: Last day of treatment when the end of treatment record says treatment did not complete.}\n    - {name: drv_premature_discontinuation_reason, type: VARCHAR, description: The reason of that record in the gsm vocabulary; blank when the reason has no term there.}\n    - {name: drv_days_lapsed_enrl_discontinuation, type: INTEGER}\n    - {name: drv_drg_completion, type: VARCHAR, description: \"Y or N from the end of treatment record; Potential No when the participant has left (consent withdrawn, died or ended the study early) before that record is in; empty otherwise.\"}\n    - {name: drv_days_lapsed_enrl_death, type: INTEGER}\n    - {name: drv_premature_death_status, type: VARCHAR}\n    - {name: drv_treatment_related_death, type: VARCHAR, description: Y when the participant died and had a fatal adverse event related to study drug.}\n    - {name: drv_ae_medra_coded_terms, type: VARCHAR, description: Terms of those fatal related adverse events.}\n    - {name: drv_last_contact_dt, type: DATE, description: \"Latest date of any contact record in the snapshot (visits, labs, performed pharmacokinetic samples and others); at least the screening day.\"}\n    - {name: drv_withdrawn_dt, type: DATE}\n    - {name: drv_death_dt, type: DATE}\n    - {name: drv_ae_death_dt, type: DATE, description: \"End date of a fatal (grade 5) adverse event, from its own record. The death record can be entered later; until then drv_death_dt is blank and the disposition can still be Ongoing.\"}\n    - {name: drv_time_on_study, type: INTEGER}\n    - {name: drv_time_on_treatment, type: INTEGER}\n    - {name: drv_sae_exposure_period, type: INTEGER}\n    - {name: rbqm_flags, type: VARCHAR, description: \"Duplicate screening ID when two participants share a screening id; blank otherwise (never in sim.data, whose ids are unique).\"}\n    - {name: agerep, type: INTEGER}\n    - {name: sex, type: VARCHAR}\n    - {name: race, type: VARCHAR}\n    - {name: mincreated_dts, type: TIMESTAMP}\n    - {name: invid, type: VARCHAR}\n    - {name: country, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: subject_nsv, type: VARCHAR}\n    - {name: enrollyn, type: VARCHAR, description: N in a snapshot dated before enrollment.}\n    - {name: enrolldt, type: DATE, description: Blank in a snapshot dated before enrollment.}\n    - {name: timeonstudy, type: INTEGER, description: Recomputed by the snapshot for its date.}\n    - {name: firstparticipantdate, type: DATE, description: Blank in a snapshot dated before enrollment.}\n    - {name: firstdosedate, type: DATE}\n    - {name: timeontreatment, type: INTEGER, description: Days from first dose to the end of treatment; recomputed by the snapshot for its date.}\n    - {name: end_dt, type: DATE, internal: true, description: Last day on study (used by the snapshot).}\n    - {name: trt_end_dt, type: DATE, internal: true, description: Last day of study treatment (used by the snapshot).}\n    - {name: kit_assigned, type: BOOLEAN, internal: true, description: \"A study drug kit was assigned: always for a participant who is dosed, for half of the nonstarters (used by the snapshot).\"}\n    - {name: nonstarter_confirmed, type: BOOLEAN, internal: true, description: \"The site confirms that a nonstarter never started treatment, for 40% of nonstarters; it shows with the end of study record (used by the snapshot).\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_subj BY NAME\n        SELECT\n          s.*,\n          CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\n        FROM (\n          SELECT\n            ev.study_id AS studyid,\n            ev.invid,\n            ev.country,\n            ev.subjid,\n            ev.subjid || '-XXXX' AS subject_nsv,\n            CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n            ev.enroll_dt AS enrolldt,\n            CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n            ev.enroll_dt AS firstparticipantdate,\n            ev.first_dose_dt AS firstdosedate,\n            greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n            CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n            CASE WHEN ev.country = 'Japan'\n                 THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                           WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n                 WHEN ev.country = 'UK'\n                 THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                           WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                           WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n                 ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                           WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                           WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n            END AS race,\n            CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n            ev.end_dt,\n            ev.first_dose_dt IS NOT NULL OR u(ev.event_id, 'kit') < 0.5 AS kit_assigned,\n            ev.enrolled AND ev.first_dose_dt IS NULL\n              AND u(ev.event_id, 'nonstarter_confirmed') < 0.4 AS nonstarter_confirmed,\n            CASE WHEN ev.first_dose_dt IS NOT NULL\n                 THEN coalesce(\n                        (SELECT max(d.treatment_end_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                        ev.end_dt)\n            END AS trt_end_dt,\n            ev.event_id,\n            ev.screen_dt AS entered_dt\n          FROM ev\n        ) s"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_subj\n  Description: >-\n    The participant record (Raw_SUBJ), entered on the screening day, before\n    any other row of the participant, for enrolled participants and screen\n    failures alike. It is written after the participant's other records, so\n    it holds the final enrollment decision and counts time on treatment to\n    the end of treatment date in raw_sdrgcomp; a snapshot dated before the\n    decision shows the participant as not enrolled. Age is about normal\n    (mean 62, sd 11) from 18 to 85; race is drawn with shares that depend on\n    the site's country. The derived drv_ columns and rbqm_flags are left\n    blank here: the snapshot (snapshot_subj) works them out for its date\n    from the records in it. Two draws feed them: a kit is assigned to half\n    of the nonstarters (and to everyone dosed), and the site confirms 40%\n    of nonstarters as never started.\n  Reads: [ev, raw_sdrgcomp]\n  Appends: [raw_subj]\n  Calls: []\ntable:\n  name: raw_subj\n  gsm: Raw_SUBJ\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: drv_study_disposition, type: VARCHAR, description: \"Derived by the snapshot for its date, as are all drv_ columns and rbqm_flags (blank in the run's table): Screen Failure once the enrollment record says so, In Screening while the decision is not in, Ongoing, Study Completion, Death, Withdrawal by Participant, Lost to Follow-Up or Study Discontinuation: Other, from the records in the snapshot.\"}\n    - {name: drv_enrollment_dt, type: DATE, description: Enrollment date of an enrolled participant.}\n    - {name: drv_ip_dosed, type: VARCHAR, description: \"Y once the first dose is given, N before or never; blank when not enrolled.\"}\n    - {name: drv_ip_first_dose_dt, type: DATE}\n    - {name: drv_enrl_first_dose_days, type: INTEGER, description: \"Days from enrollment to first dose, both counted.\"}\n    - {name: drv_days_lapsed_since_enrl, type: INTEGER, description: \"For an enrolled participant not yet dosed: days from enrollment to the snapshot date, both counted.\"}\n    - {name: drv_ip_nonstarter_status, type: VARCHAR, description: \"Dosed; Confirmed Non-Starter once the end of study record of a participant who never started is in and the site confirmed it; otherwise Potential Non-Starter within or outside the 30-day window.\"}\n    - {name: drv_kit_assigned, type: VARCHAR, description: \"Y for every participant who is dosed or will be; for a nonstarter, a draw.\"}\n    - {name: drv_treatment_discontinuation_dt, type: DATE, description: Last day of treatment when the end of treatment record says treatment did not complete.}\n    - {name: drv_premature_discontinuation_reason, type: VARCHAR, description: The reason of that record in the gsm vocabulary; blank when the reason has no term there.}\n    - {name: drv_days_lapsed_enrl_discontinuation, type: INTEGER}\n    - {name: drv_drg_completion, type: VARCHAR, description: \"Y or N from the end of treatment record; Potential No when the participant has left (consent withdrawn, died or ended the study early) before that record is in; empty otherwise.\"}\n    - {name: drv_days_lapsed_enrl_death, type: INTEGER}\n    - {name: drv_premature_death_status, type: VARCHAR}\n    - {name: drv_treatment_related_death, type: VARCHAR, description: Y when the participant died and had a fatal adverse event related to study drug.}\n    - {name: drv_ae_medra_coded_terms, type: VARCHAR, description: Terms of those fatal related adverse events.}\n    - {name: drv_last_contact_dt, type: DATE, description: \"Latest date of any contact record in the snapshot (visits, labs, performed pharmacokinetic samples and others); at least the screening day.\"}\n    - {name: drv_withdrawn_dt, type: DATE}\n    - {name: drv_death_dt, type: DATE}\n    - {name: drv_ae_death_dt, type: DATE, description: \"End date of a fatal (grade 5) adverse event, from its own record. The death record can be entered later; until then drv_death_dt is blank and the disposition can still be Ongoing.\"}\n    - {name: drv_time_on_study, type: INTEGER}\n    - {name: drv_time_on_treatment, type: INTEGER}\n    - {name: drv_sae_exposure_period, type: INTEGER}\n    - {name: rbqm_flags, type: VARCHAR, description: \"Duplicate screening ID when two participants share a screening id; blank otherwise (never in sim.data, whose ids are unique).\"}\n    - {name: agerep, type: INTEGER}\n    - {name: sex, type: VARCHAR}\n    - {name: race, type: VARCHAR}\n    - {name: mincreated_dts, type: TIMESTAMP}\n    - {name: invid, type: VARCHAR, sql_gsm: \"replace(invid, '0X', 'SITE')\"}\n    - {name: country, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: subject_nsv, type: VARCHAR}\n    - {name: enrollyn, type: VARCHAR, description: N in a snapshot dated before enrollment.}\n    - {name: enrolldt, type: DATE, description: Blank in a snapshot dated before enrollment.}\n    - {name: timeonstudy, type: INTEGER, description: Recomputed by the snapshot for its date.}\n    - {name: firstparticipantdate, type: DATE, description: Blank in a snapshot dated before enrollment.}\n    - {name: firstdosedate, type: DATE}\n    - {name: timeontreatment, type: INTEGER, description: Days from first dose to the end of treatment; recomputed by the snapshot for its date.}\n    - {name: end_dt, type: DATE, internal: true, description: Last day on study (used by the snapshot).}\n    - {name: trt_end_dt, type: DATE, internal: true, description: Last day of study treatment (used by the snapshot).}\n    - {name: kit_assigned, type: BOOLEAN, internal: true, description: \"A study drug kit was assigned: always for a participant who is dosed, for half of the nonstarters (used by the snapshot).\"}\n    - {name: nonstarter_confirmed, type: BOOLEAN, internal: true, description: \"The site confirms that a nonstarter never started treatment, for 40% of nonstarters; it shows with the end of study record (used by the snapshot).\"}\n  only_gsm:\n    - {name: arm, type: VARCHAR, description: \"Treatment arm of an enrolled participant, blank for others; shown from the day of enrollment, which may be before Raw_Randomization has the record.\", sql_gsm: \"CASE WHEN enrollyn = 'Y' THEN (SELECT r.arm FROM raw_randomization r WHERE r.subjid = out_raw_subj.subjid) END\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_subj BY NAME\n        SELECT\n          s.*,\n          CAST(s.trt_end_dt - s.firstdosedate AS INTEGER) AS timeontreatment\n        FROM (\n          SELECT\n            ev.study_id AS studyid,\n            ev.invid,\n            ev.country,\n            ev.subjid,\n            ev.subjid || '-XXXX' AS subject_nsv,\n            CASE WHEN ev.enrolled THEN 'Y' ELSE 'N' END AS enrollyn,\n            ev.enroll_dt AS enrolldt,\n            CAST(ev.end_dt - ev.enroll_dt AS INTEGER) AS timeonstudy,\n            ev.enroll_dt AS firstparticipantdate,\n            ev.first_dose_dt AS firstdosedate,\n            greatest(18, least(85, CAST(round(u_norm(ev.event_id, 'age', 62, 11)) AS INTEGER))) AS agerep,\n            CASE WHEN u(ev.event_id, 'sex') < 0.5 THEN 'M' ELSE 'F' END AS sex,\n            CASE WHEN ev.country = 'Japan'\n                 THEN CASE WHEN u(ev.event_id, 'race') < 0.97 THEN 'Asian'\n                           WHEN u(ev.event_id, 'race') < 0.99 THEN 'White' ELSE 'Other' END\n                 WHEN ev.country = 'UK'\n                 THEN CASE WHEN u(ev.event_id, 'race') < 0.84 THEN 'White'\n                           WHEN u(ev.event_id, 'race') < 0.93 THEN 'Asian'\n                           WHEN u(ev.event_id, 'race') < 0.97 THEN 'Black' ELSE 'Other' END\n                 ELSE CASE WHEN u(ev.event_id, 'race') < 0.70 THEN 'White'\n                           WHEN u(ev.event_id, 'race') < 0.84 THEN 'Black'\n                           WHEN u(ev.event_id, 'race') < 0.92 THEN 'Asian' ELSE 'Other' END\n            END AS race,\n            CAST(ev.screen_dt AS TIMESTAMP) AS mincreated_dts,\n            ev.end_dt,\n            ev.first_dose_dt IS NOT NULL OR u(ev.event_id, 'kit') < 0.5 AS kit_assigned,\n            ev.enrolled AND ev.first_dose_dt IS NULL\n              AND u(ev.event_id, 'nonstarter_confirmed') < 0.4 AS nonstarter_confirmed,\n            CASE WHEN ev.first_dose_dt IS NOT NULL\n                 THEN coalesce(\n                        (SELECT max(d.treatment_end_dt) FROM raw_sdrgcomp d WHERE d.subjid = ev.subjid),\n                        ev.end_dt)\n            END AS trt_end_dt,\n            ev.event_id,\n            ev.screen_dt AS entered_dt\n          FROM ev\n        ) s"
     },
     {
       "id": "raw_visit",
@@ -3107,7 +3166,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -3117,7 +3177,7 @@
           "sql": "INSERT INTO raw_visit BY NAME\nSELECT\n  ev.study_id AS studyid,\n  strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,\n  ev.visit_name AS foldername,\n  ev.visit_name AS instancename,\n  ev.subjid,\n  ev.invid,\n  ev.event_id,\n  ev.event_dt + ev.entry_lag AS entered_dt\nFROM ev"
         }
       ],
-      "yaml": "meta:\n  Type: leaf\n  ID: raw_visit\n  Description: >-\n    The visit record (Raw_VISIT): one row per visit, dated the day of the\n    visit (visit_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it)\n    and entered with the visit's VISIT form.\n  Reads: [ev]\n  Appends: [raw_visit]\n  Calls: []\ntable:\n  name: raw_visit\n  gsm: Raw_VISIT\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: visit_dt, type: VARCHAR, description: \"The day of the visit, as text YYYY-MM-DD.\"}\n    - {name: foldername, type: VARCHAR, gsm: visit}\n    - {name: instancename, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_visit BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,\n          ev.visit_name AS foldername,\n          ev.visit_name AS instancename,\n          ev.subjid,\n          ev.invid,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
+      "yaml": "meta:\n  Type: leaf\n  ID: raw_visit\n  Description: >-\n    The visit record (Raw_VISIT): one row per visit, dated the day of the\n    visit (visit_dt, text in the form YYYY-MM-DD, as gsm.datasim writes it)\n    and entered with the visit's VISIT form.\n  Reads: [ev]\n  Appends: [raw_visit]\n  Calls: []\ntable:\n  name: raw_visit\n  gsm: Raw_VISIT\n  columns:\n    - {name: studyid, type: VARCHAR}\n    - {name: visit_dt, type: VARCHAR, description: \"The day of the visit, as text YYYY-MM-DD.\"}\n    - {name: foldername, type: VARCHAR, gsm: visit}\n    - {name: instancename, type: VARCHAR}\n    - {name: subjid, type: VARCHAR}\n    - {name: invid, type: VARCHAR, sql_gsm: \"replace(invid, '0X', 'SITE')\"}\nsteps:\n  - name: sim.data::Sql\n    output: rows\n    params:\n      sql: |\n        INSERT INTO raw_visit BY NAME\n        SELECT\n          ev.study_id AS studyid,\n          strftime(ev.event_dt, '%Y-%m-%d') AS visit_dt,\n          ev.visit_name AS foldername,\n          ev.visit_name AS instancename,\n          ev.subjid,\n          ev.invid,\n          ev.event_id,\n          ev.event_dt + ev.entry_lag AS entered_dt\n        FROM ev"
     },
     {
       "id": "raw_vs",
@@ -3211,7 +3271,8 @@
             "gsm": "visit",
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {
@@ -3315,7 +3376,8 @@
             "gsm": null,
             "internal": false
           }
-        ]
+        ],
+        "only_gsm": []
       },
       "steps": [
         {

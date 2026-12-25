@@ -75,3 +75,22 @@ test_that("quoted, schema-qualified and unknown table names are read", {
   expect_setequal(sim.data:::sql_appends("INSERT INTO \"raw_x\" BY NAME SELECT 1; INSERT INTO main.y SELECT 2"), c("raw_x", "y"))
   expect_equal(sim.data:::sql_appends_by_position("INSERT INTO raw_x BY NAME SELECT 1; INSERT INTO main.y SELECT 2"), "y")
 })
+
+test_that("one expression is told from a list, a star and what would take in the rest", {
+  one <- sim.data:::sql_one_expression
+  for (sql in c(
+    "note", "replace(invid, '0X', 'SITE')", "rep * 2", "(rep + 1) * (rep - 1)", "'a, b -- c' || \"x, *\"", "[1, 2][1]",
+    "{'a': 1, 'b': 2}.a", "CAST(rep AS VARCHAR)", "note /* why, and so */ || 'x'", "note -- why\n || 'x'", "note IS DISTINCT FROM 'x'",
+    "CASE WHEN rep = 1 THEN (SELECT count(*) FROM raw_ae a WHERE a.subjid = out_rec.subjid) END"
+  )) {
+    expect_true(one(sql), info = sql)
+  }
+  for (sql in c(
+    "", " ", "-- hi", "rep, note", "f(a, b), c", "*", "out_rec.*", "* EXCLUDE (rep)", "(*)", "COLUMNS('r.*')", "unnest([1, 2])",
+    "1 + unlist([1, 2])", "(SELECT x FROM query('SELECT 1 AS x'))", "(SELECT note FROM QUERY_TABLE('rec'))",
+    "regexp_split_to_table('a b', ' ')", "(SELECT * FROM json_execute_serialized_sql(note))",
+    "note -- hi", "note /* hi", "note || 'x", "$$note", "note AS y", "(note) AS y", "note;", "note; DROP TABLE rec", "(note", "note)"
+  )) {
+    expect_false(one(sql), info = sql)
+  }
+})

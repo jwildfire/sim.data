@@ -4,7 +4,7 @@
 \alias{ds_snapshots}
 \title{Snapshots at several dates}
 \usage{
-ds_snapshots(run, dates, engine_columns = TRUE)
+ds_snapshots(run, dates, engine_columns = TRUE, names = "sim.data")
 }
 \arguments{
 \item{run}{A \code{sim_data_run} from \code{\link[=ds_run]{ds_run()}}.}
@@ -13,7 +13,11 @@ ds_snapshots(run, dates, engine_columns = TRUE)
 
 \item{engine_columns}{Keep the engine's columns \code{event_id} (which event
 made the row) and \code{entered_dt} (when it was entered) as the last two
-columns of every table.}
+columns of every table. Leave them out (\code{FALSE}) for gsm's workflows, which
+take every column of the site and study tables for a fact about them.}
+
+\item{names}{\code{"sim.data"} for the tables' own column names, or \code{"gsm"} for
+the names the workflows of gsm's packages read (see \code{\link[=ds_snapshot]{ds_snapshot()}}).}
 }
 \value{
 A list of snapshots (see \code{\link[=ds_snapshot]{ds_snapshot()}}) named by date, in date

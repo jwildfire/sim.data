@@ -3,7 +3,9 @@ meta:
   ID: rec
   Description: >-
     Records each event it runs over; a second statement, run only when
-    prob > 0.4, records it again with the note 'when'.
+    prob > 0.4, records it again with the note 'when', in two rows that only
+    the snapshot with gsm's names tells apart. That snapshot also has two
+    values that are not yet of the type of their column.
   Reads: [ev]
   Appends: [rec]
   Calls: []
@@ -15,6 +17,11 @@ table:
     - {name: rep, type: INTEGER}
     - {name: note, type: VARCHAR}
     - {name: draw, type: DOUBLE}
+    - {name: unit, type: INTEGER, internal: true}
+  only_gsm:
+    - {name: unit, type: INTEGER}
+    - {name: part, type: INTEGER, sql_gsm: "draw * 100"}
+    - {name: words, type: VARCHAR, sql_gsm: "draw * 100 > 50"}
 steps:
   - name: sim.data::Sql
     output: rows
@@ -31,5 +38,5 @@ steps:
       sql: |
         INSERT INTO rec BY NAME
         SELECT ev.parent_id AS parent, ev.event_type AS etype, ev.rep, 'when' AS note,
-               u(ev.event_id, 'draw') AS draw, ev.event_id, ev.event_dt AS entered_dt
-        FROM ev
+               u(ev.event_id, 'draw') AS draw, t.unit, ev.event_id, ev.event_dt AS entered_dt
+        FROM ev, (VALUES (2), (1)) t(unit)

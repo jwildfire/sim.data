@@ -112,6 +112,26 @@ sql_split <- function(sql) {
   parts[keep]
 }
 
+# Whether SQL text can stand as one column of a SELECT: one expression, with one
+# value for a row. Not so a list of columns, a star, a name after AS, a function
+# that gives rows, such as unnest(), one that runs SQL held in a text, such as
+# query(), or a quote or comment that would take in what follows.
+sql_one_expression <- function(sql) {
+  s <- tolower(sql_strip(paste(sql, "AS x")))
+  if (!endsWith(s, " as x")) return(FALSE)
+  s <- substring(s, 1L, nchar(s) - 5L)
+  if (!nzchar(trimws(s))) return(FALSE)
+  s <- gsub("\\bcount\\s*\\(\\s*\\*\\s*\\)", "", s, perl = TRUE)
+  if (grepl("(^|[(,.])\\s*\\*", s, perl = TRUE)) return(FALSE)
+  if (grepl(paste0(
+    "\\b(unnest|unlist|generate_subscripts|regexp_split_to_table|columns|",
+    "query|query_table|json_execute_serialized_sql)\\s*\\("
+  ), s, perl = TRUE)) return(FALSE)
+  # What is in brackets may have commas and AS.
+  while (!identical(s, inner <- gsub("\\([^()]*\\)|\\[[^][]*\\]|\\{[^{}]*\\}", " ", s))) s <- inner
+  !grepl("[],;(){}[]|\\bas\\b", s, perl = TRUE)
+}
+
 # Quote a value as an SQL string literal.
 sql_quote <- function(x) {
   paste0("'", gsub("'", "''", as.character(x), fixed = TRUE), "'")

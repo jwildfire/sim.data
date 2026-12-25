@@ -19,7 +19,8 @@ differ), it runs the study in both engines and compares:
 - every declared table (those of the run only as well), every reference table, `params` and `event_log`, with all
   their columns, and the names and types of those columns;
 - the snapshot tables, as `ds_snapshot()` returns them, at two or three dates per
-  case, including the order of their rows;
+  case, including the order of their rows, and for some cases also with
+  `names = "gsm"`;
 - the notes of the run;
 - the step trace: every statement each engine ran (the exact SQL text of each Call,
   each Sql statement), in order, with the event batch, depth and rows changed.

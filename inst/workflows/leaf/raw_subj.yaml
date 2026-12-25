@@ -50,7 +50,7 @@ table:
     - {name: sex, type: VARCHAR}
     - {name: race, type: VARCHAR}
     - {name: mincreated_dts, type: TIMESTAMP}
-    - {name: invid, type: VARCHAR}
+    - {name: invid, type: VARCHAR, sql_gsm: "replace(invid, '0X', 'SITE')"}
     - {name: country, type: VARCHAR}
     - {name: subjid, type: VARCHAR}
     - {name: subject_nsv, type: VARCHAR}
@@ -64,6 +64,8 @@ table:
     - {name: trt_end_dt, type: DATE, internal: true, description: Last day of study treatment (used by the snapshot).}
     - {name: kit_assigned, type: BOOLEAN, internal: true, description: "A study drug kit was assigned: always for a participant who is dosed, for half of the nonstarters (used by the snapshot)."}
     - {name: nonstarter_confirmed, type: BOOLEAN, internal: true, description: "The site confirms that a nonstarter never started treatment, for 40% of nonstarters; it shows with the end of study record (used by the snapshot)."}
+  only_gsm:
+    - {name: arm, type: VARCHAR, description: "Treatment arm of an enrolled participant, blank for others; shown from the day of enrollment, which may be before Raw_Randomization has the record.", sql_gsm: "CASE WHEN enrollyn = 'Y' THEN (SELECT r.arm FROM raw_randomization r WHERE r.subjid = out_raw_subj.subjid) END"}
 steps:
   - name: sim.data::Sql
     output: rows

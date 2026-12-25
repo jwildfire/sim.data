@@ -17,6 +17,11 @@
 #'   drift from the code, and every table read is a known one;
 #' * a table marked `run_only: true` has no gsm name: it is kept with the run
 #'   and is in no snapshot;
+#' * the names and SQL a table declares for snapshots with gsm's names (`gsm`,
+#'   `sql_gsm` and `only_gsm`, see [ds_snapshot()]) are names, each once in the
+#'   table, and SQL that is one expression over known tables. One that is only a
+#'   name is a column of the table; a column that a longer one misspells is found
+#'   when the snapshot is taken, and so is a value that is not of the column's type;
 #' * a table marked `optional: true` is left out of the snapshots of a run that
 #'   has no row of it, at any date;
 #' * only a leaf appends to its own table, always with
@@ -32,7 +37,9 @@
 #'   aggregates without `ORDER BY`, named windows, `LIMIT` or `DISTINCT ON`
 #'   without `ORDER BY`, file reads, session statements (`COPY`, `ATTACH`,
 #'   `SET`, ...) and functions called by a quoted name. The check reads the
-#'   text, so it is not a proof;
+#'   text, so it is not a proof: of the tables after `FROM` or `JOIN` it sees
+#'   the first only, not one after a comma. What reads a file past it stops in
+#'   the database [ds_run()] opens, which cannot reach files;
 #' * workr would not rewrite a parameter: no parameter text equals a meta
 #'   key, a step output, `lMeta`, `lData` or `lSpec`, or starts with
 #'   `expr(`.
@@ -168,6 +175,7 @@ ds_workflows <- function(path = system.file("workflows", package = "sim.data")) 
   for (id in names(workflows)) {
     problems <- c(problems, check_workflow(workflows[[id]], id, names(workflows), known, c(tables, run_tables)))
   }
+  for (tb in tables) problems <- c(problems, check_gsm(tb, known))
   # SQL that runs before the workflows: the checks of reference tables, the
   # `work_out` of parameters and the study's `Notes`.
   bad_select <- function(sql) {
@@ -280,7 +288,7 @@ bad_words <- function(d, what) {
   }
   problems
 }
-column_keys <- c("name", "type", "gsm", "internal", "description")
+column_keys <- c("name", "type", "gsm", "sql_gsm", "internal", "description")
 reference_column_keys <- c("name", "type", "optional", "number_rows", "label", "unit", "description")
 
 # A key a map does not take. Mostly this is the end of a description: YAML
@@ -384,6 +392,9 @@ check_table <- function(tb, id, reference) {
     return(list(problems = sprintf("%s: table needs a lower case name", id), table = list()))
   }
   cols <- tb$columns
+  if (length(cols) && !(is.list(cols) && all(vapply(cols, is.list, logical(1))))) {
+    return(list(problems = sprintf("%s: the columns of table %s are not a list of {name, type}", id, tb$name), table = list()))
+  }
   if (!length(cols)) {
     problems <- c(problems, sprintf("%s: table %s has no columns", id, tb$name))
   }
@@ -410,7 +421,41 @@ check_table <- function(tb, id, reference) {
   }
   for (i in seq_along(cols)) cols[[i]]$type <- ty[[i]]
   tb$columns <- cols
+  # By [[ ]]: `$` would also take a key that only starts like this one.
+  if (!reference && !is.null(tb[["only_gsm"]])) {
+    more <- check_table(list(name = tb$name, columns = tb[["only_gsm"]]), id, reference)
+    problems <- c(problems, more$problems)
+    tb[["only_gsm"]] <- more$table$columns
+    if (any(vapply(tb[["only_gsm"]], function(c) !is.null(c$internal), logical(1)))) {
+      problems <- c(problems, sprintf("%s: a column of only_gsm is there to be shown, so it takes no internal", id))
+    }
+  }
   list(problems = problems, table = tb)
+}
+
+# What a table declares for ds_snapshot(names = "gsm").
+check_gsm <- function(tb, known) {
+  problems <- character()
+  nm <- lapply(snapshot_columns(tb, "gsm"), `[[`, "name")
+  ok <- vapply(nm, function(x) is.character(x) && is_ident(tolower(x)), logical(1))
+  if (!all(ok)) problems <- sprintf("%s: a gsm name is letters, digits and _", tb$leaf)
+  taken <- tolower(unlist(nm[ok]))
+  if (anyDuplicated(taken) || any(taken %in% c("event_id", "entered_dt"))) {
+    problems <- c(problems, sprintf("%s: two columns of a snapshot with gsm's names have one name", tb$leaf))
+  }
+  for (sql in lapply(c(tb$columns, tb[["only_gsm"]]), `[[`, "sql_gsm")) {
+    if (is.null(sql)) next
+    bad <- if (!is.character(sql) || length(sql) != 1L || !sql_one_expression(sql)) {
+      "something other than one expression"
+    } else {
+      c(sql_forbidden(sql), setdiff(sql_tables(sql), known))
+    }
+    if (length(bad)) problems <- c(problems, sprintf("%s: a sql_gsm uses %s", tb$leaf, paste(bad, collapse = ", ")))
+  }
+  # What is a name and nothing more has to be a column of the table.
+  from <- Filter(is_ident, lapply(snapshot_columns(tb, "gsm"), function(c) if (is.character(c$sql)) tolower(trimws(c$sql))))
+  own <- c(unlist(lapply(tb$columns, `[[`, "name")), "event_id", "entered_dt", "null", "true", "false")
+  c(problems, sprintf("%s: gsm's names take the column %s, which the table does not have", tb$leaf, setdiff(unlist(from), own)))
 }
 
 step_params <- list(

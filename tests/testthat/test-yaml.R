@@ -249,6 +249,11 @@ test_that("ds_read_document() gives a whole file as it stands, and lists stay li
   expect_identical(ds_read_document(yaml_file("{}")), stats::setNames(list(), character()))
   expect_null(ds_read_document(yaml_file("# nothing")))
 
+  # A leaf with the keys for gsm's names.
+  lab <- ds_read_document(system.file("workflows", "leaf", "raw_lb.yaml", package = "sim.data"), "workflow")$table
+  expect_identical(vapply(lab$only_gsm, `[[`, "", "name"), c("lbresn", "lbresu", "lbnrlo", "lbnrhi"))
+  expect_identical(lab$only_gsm[[1]]$sql_gsm, "rptresn")
+
   # It does not judge: public data, no seed, the parts of other tools, an unknown setting.
   public <- ds_read_document(test_path("fixtures", "study_public-pilot.yaml"))
   expect_identical(public$origin, "public")

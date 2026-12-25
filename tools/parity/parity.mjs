@@ -7,7 +7,8 @@
 //   - every declared table, every reference table, params and event_log,
 //     with all their columns, and the column names and types of each;
 //   - the snapshot tables (as ds_snapshot() returns them) at a few dates,
-//     including the order of their rows;
+//     including the order of their rows, and for a case marked gsm the same
+//     with names "gsm";
 //   - the notes of a study with a protocol;
 //   - for a study read from a study file, the same study written by
 //     configOf() and read again by both engines: it must have the same rows;
@@ -40,7 +41,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
 const require = createRequire(path.join(here, "package.json"));
 
-const { configOf, runStudy, snapshot, snapshotSql, tableNames } = await import(
+const { configOf, runStudy, snapshot, snapshotColumns, snapshotSql, tableNames } = await import(
   path.join(repo, "site", "engine", "sim.data-engine.mjs")
 );
 const { wrapConnection } = await import(path.join(repo, "site", "engine", "duckdb-db.mjs"));
@@ -86,7 +87,7 @@ const protocolFiles = [
 ];
 
 const CASES = [
-  { name: "default", seed: 1, params: {}, as_of: ["2024-04-15", "2024-12-31", "2099-12-31"] },
+  { name: "default", seed: 1, params: {}, gsm: true, as_of: ["2024-04-15", "2024-12-31", "2099-12-31"] },
   {
     name: "seed7-busy",
     seed: 7,
@@ -121,7 +122,7 @@ const CASES = [
       burden_missing_rate: 0.5, sdr_missing_rate: 0.5, site_status_missing_rate: 0.5,
       conmed_repeat_prob: 1, conmed_dup_rate: 1,
     },
-    as_of: ["2024-05-31", "2024-10-31", "2025-03-01"],
+    as_of: ["2024-05-31", "2024-10-31", "2025-03-01"], gsm: true,
   },
   // Text seeds that hold what a JavaScript replacement text would expand, then
   // two that try to go on as SQL, and one with backslashes and the seed's token.
@@ -279,13 +280,13 @@ const CASES = [
   },
   // ECGs at some visits; without them no snapshot has the table.
   {
-    name: "ecg", seed: 26, params: { n_participants: 60, n_sites: 4 }, as_of: ["2024-01-05", "2024-09-30"],
+    name: "ecg", seed: 26, params: { n_participants: 60, n_sites: 4 }, gsm: true, as_of: ["2024-01-05", "2024-09-30"],
     reference: { visit_ecgs: ["Screening", "VISIT 2", "Follow-up"].map((ecg_visit) => ({ ecg_visit })) },
   },
   // Scores at every visit; at some, with limits, decimals and halves that a
   // rounding must take the same way; and those a protocol schedules.
   {
-    name: "scores", seed: 27, params: { n_participants: 50, n_sites: 3, dropout_rate: 0.4 }, as_of: ["2024-07-31"],
+    name: "scores", seed: 27, gsm: true, params: { n_participants: 50, n_sites: 3, dropout_rate: 0.4 }, as_of: ["2024-07-31"],
     reference: { scores: [
       { score_name: "Total; DROP TABLE raw_qs; --", score_base: 24, score_sd: 6.5, score_change: 2.5, score_min: 0, score_max: 70 },
       { score_name: "It's \"mean\"", score_base: 1.5, score_base_sd: 0.4, score_sd: 0, score_change: -0.35, score_day: 40, score_dec: 2 },
@@ -332,7 +333,7 @@ const CASES = [
   },
   // Arms that differ, each effect at once, alone and on a protocol.
   {
-    name: "arm-effects", seed: 30, params: { n_participants: 90, n_sites: 4, liver_rate: 0.2, ae_rate: 1.1 }, as_of: ["2024-08-31"],
+    name: "arm-effects", seed: 30, gsm: true, params: { n_participants: 90, n_sites: 4, liver_rate: 0.2, ae_rate: 1.1 }, as_of: ["2024-08-31"],
     reference: {
       arms: [{ arm_name: "Pla'cebo", arm_weight: 2 }, { arm_name: "Low", arm_weight: 1 }, { arm_name: "High; --", arm_weight: 3 }],
       visit_ecgs: [{ ecg_visit: "VISIT 1" }, { ecg_visit: "VISIT 3" }],
@@ -348,7 +349,7 @@ const CASES = [
     },
   },
   {
-    name: "arm-effects-on-a-protocol", seed: 31, params: { n_participants: 60, n_sites: 4 }, protocol: protocolFiles[0], as_of: ["2024-06-30"],
+    name: "arm-effects-on-a-protocol", seed: 31, gsm: true, params: { n_participants: 60, n_sites: 4 }, protocol: protocolFiles[0], as_of: ["2024-06-30"],
     reference: { site_traits: [{ trait_site: 2, ae_factor: 2.2 }, { trait_site: 3, ae_factor: 0.4 }], arm_effects: [
       { effect_arm: "High dose", effect_on: "ae", effect_times: 1.4 }, { effect_arm: "Low dose", effect_on: "ae", effect_of: "Nausea", effect_times: 0 },
       { effect_arm: "Placebo", effect_on: "dropout", effect_times: 0 },
@@ -607,8 +608,9 @@ const CASES = [
     { lab_tests: [lab("A", { lb_graded: "yes" })] }, { lab_tests: [lab("A"), lab("A", { lb_test_n: 2 })] },
     { lab_tests: [lab("A", { lb_from: 9, lb_ratio_lo: 1, lb_ratio_hi: 2 })] },
   ].map((reference, i) => ({ name: "bad-reference-" + (i + 1), seed: 1, params: {}, reference, error: true })),
-  // The fixture: `when` true, false and NULL, then the error paths.
-  { name: "fixture", fixture: true, seed: 3, params: {}, as_of: ["2024-01-03", "2024-12-31"] },
+  // The fixture: `when` true, false and NULL, and rows that only gsm's names
+  // tell apart, then the error paths.
+  { name: "fixture", fixture: true, seed: 3, params: {}, gsm: true, as_of: ["2024-01-03", "2024-12-31"] },
   { name: "fixture-no-when", fixture: true, seed: 3, params: { prob: 0.2, n_kids: 0 }, as_of: ["2024-12-31"] },
   { name: "fixture-null-key", fixture: true, seed: 3, params: { mode: 1 }, error: true },
   { name: "fixture-duplicate-key", fixture: true, seed: 3, params: { mode: 2 }, error: true },
@@ -725,7 +727,9 @@ const siteEngine = JSON.parse(fs.readFileSync(path.join(repo, "site", "data", "e
 const fixtureDir = path.join("tools", "parity", "fixture");
 const fixtureEngine = JSON.parse(rScript("fixture-engine.R", ""));
 
-const gsmOf = (engine, names) => engine.tables.filter((t) => names.includes(t.name)).map((t) => t.gsm).join(",");
+// The tables of a snapshot, each with its columns.
+const tablesOf = (engine, has, names) =>
+  engine.tables.filter((t) => has.includes(t.name)).map((t) => t.gsm + "(" + snapshotColumns(engine, t.name, names) + ")").join(",");
 
 async function jsCase(c) {
   const engine = c.fixture ? fixtureEngine : siteEngine;
@@ -753,19 +757,20 @@ async function jsCase(c) {
   }
   for (const d of c.as_of || []) {
     const has = await snapshot(run, d);
-    items.push({ name: "snapshot " + d + " tables", snapshot: { as_of: d }, js: { n: has.length, d: gsmOf(engine, has) } });
-    for (const tb of engine.tables) {
-      if (!has.includes(tb.name)) continue;
-      const cols = [
-        ...tb.columns.filter((x) => !x.internal).map((x) => ({ name: x.name, type: x.type })),
-        { name: "event_id", type: "VARCHAR" },
-        { name: "entered_dt", type: "DATE" },
-      ];
-      // The rows in the order the snapshot returns them, as R's data frame.
-      await api.exec("CREATE OR REPLACE TEMP TABLE _parity_snap AS " + snapshotSql(engine, tb.name));
-      const sql = digestSql("_parity_snap", cols, true);
-      const r = (await api.query(sql)).rows[0];
-      items.push({ name: "snapshot " + d + " " + tb.gsm, snapshot: { as_of: d, gsm: tb.gsm }, sql, js: r });
+    for (const names of c.gsm ? ["sim.data", "gsm"] : ["sim.data"]) {
+      const label = "snapshot " + d + (names === "gsm" ? " gsm" : "");
+      items.push({ name: label + " tables", snapshot: { as_of: d, names }, js: { n: has.length, d: tablesOf(engine, has, names) } });
+      for (const tb of engine.tables) {
+        if (!has.includes(tb.name)) continue;
+        const types = [...tb.columns.filter((x) => !x.internal), ...(names === "gsm" ? tb.only_gsm ?? [] : [])].map((x) => x.type);
+        types.push("VARCHAR", "DATE"); // event_id and entered_dt
+        const cols = snapshotColumns(engine, tb.name, names).map((name, k) => ({ name, type: types[k] }));
+        // The rows in the order the snapshot returns them, as R's data frame.
+        await api.exec("CREATE OR REPLACE TEMP TABLE _parity_snap AS " + snapshotSql(engine, tb.name, names));
+        const sql = digestSql("_parity_snap", cols, true);
+        const r = (await api.query(sql)).rows[0];
+        items.push({ name: label + " " + tb.gsm, snapshot: { as_of: d, names, gsm: tb.gsm }, sql, js: r });
+      }
     }
   }
   for (const it of items) {

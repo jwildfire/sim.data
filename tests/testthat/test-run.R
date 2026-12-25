@@ -309,3 +309,38 @@ test_that("text that is not whole UTF-8 is refused, and wrong names are listed b
   expect_error(ds_run(seed = "a\xffb"), "^`seed` holds a character that cannot be stored\\.$")
   expect_error(ds_run(list(zz = 1, Z = 1)), "^Unknown parameter\\(s\\): Z, zz\\.")
 })
+
+test_that("the database a run opens cannot reach files, other hosts or extensions, and stays so", {
+  secret <- tempfile(fileext = ".csv")
+  writeLines(c("a", "secret"), secret)
+  r <- ds_run(list(n_participants = 5, n_sites = 2))
+  on.exit(ds_close(r))
+  for (sql in c(
+    "SELECT * FROM read_csv('%s')", "SELECT s.a FROM params p, '%s' s", "SELECT s.a FROM params p, \"%s\" s", "SELECT s.a FROM (TABLE '%s') s",
+    "SELECT * FROM query('SELECT * FROM read_csv(''%s'')')", "COPY params TO '%s.out'", "ATTACH '%s.db' AS other", "INSTALL httpfs", "LOAD httpfs",
+    "SET enable_external_access = true"
+  )) {
+    sql <- gsub("%s", secret, sql, fixed = TRUE)
+    expect_error(DBI::dbExecute(r$con, sql), "Permission Error|Cannot enable external access", info = sql)
+  }
+  expect_false(file.exists(paste0(secret, ".out")))
+  w <- ds_run_workflow("raw_burden", data.frame(event_id = character()))
+  on.exit(ds_close(w), add = TRUE)
+  expect_error(DBI::dbGetQuery(w$con, paste0("SELECT * FROM '", secret, "'")), "Permission Error")
+  # A connection of the caller's keeps its own settings.
+  own <- ds_run(list(n_participants = 5, n_sites = 2), con = test_con())
+  on.exit(ds_close(own), add = TRUE)
+  expect_identical(DBI::dbGetQuery(own$con, paste0("SELECT * FROM read_csv('", secret, "')"))$a, "secret")
+  expect_identical(ds_table(own, "raw_subj"), ds_table(r, "raw_subj"))
+})
+
+test_that("a sql_gsm that reads a file past the text check stops when the snapshot is taken", {
+  secret <- tempfile(fileext = ".csv")
+  writeLines(c("a", "secret"), secret)
+  leaf <- sub("{name: note, type: VARCHAR}", paste0("{name: note, type: VARCHAR, sql_gsm: \"(SELECT max(s.a) FROM rec r, '", secret, "' s)\"}"), rec_leaf, fixed = TRUE)
+  study <- study_yaml("  - name: sim.data::Call\n    output: go\n    params:\n      workflow: rec\n      with: {note: \"'x'\"}\n", calls = "[rec]")
+  r <- ds_run(workflows = ds_workflows(write_workflows(list("study/study.yaml" = study, "leaf/rec.yaml" = leaf))))
+  on.exit(ds_close(r))
+  expect_identical(ds_snapshot(r, "2030-01-01")$rec$note, "x")
+  expect_error(ds_snapshot(r, "2030-01-01", names = "gsm"), "Permission Error")
+})
