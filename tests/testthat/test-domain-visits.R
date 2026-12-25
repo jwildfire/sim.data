@@ -257,6 +257,29 @@ test_that("vital signs stay a participant's own from visit to visit", {
   expect_equal(ds_table(alone, "raw_vs"), one, ignore_attr = "row.names")
 })
 
+test_that("weight goes with height, so hardly anyone has a body mass index under 16", {
+  n <- 5000
+  ev <- data.frame(
+    event_id = sprintf("subject:S%04d/visit:1", 1:n), parent_id = sprintf("subject:S%04d", 1:n),
+    subjid = sprintf("S%04d", 1:n), study_id = "S", visit_name = "Baseline",
+    event_dt = as.Date("2024-01-01"), first_dose_dt = as.Date("2024-01-01"), entry_lag = 1L
+  )
+  r <- ds_run_workflow("raw_vs", ev, seed = 1)
+  on.exit(ds_close(r))
+  x <- ds_table(r, "raw_vs")
+  x <- x[x$vsperf_std == "Y", ]
+  bmi <- x$weight / (x$height / 100)^2
+  expect_lt(mean(bmi < 16), 0.005)
+  expect_lt(mean(bmi > 50), 0.001)
+  expect_gt(mean(bmi >= 18 & bmi <= 40), 0.97)
+  link <- lm(weight ~ height, x)
+  expect_equal(unname(coef(link)[2]), 0.7, tolerance = 0.1)
+  # People of one height still differ, and overall weight is spread as before.
+  expect_equal(sd(resid(link)), 9.7, tolerance = 0.05)
+  expect_equal(mean(x$weight), 75, tolerance = 0.01)
+  expect_equal(sd(x$weight), 12, tolerance = 0.05)
+})
+
 test_that("nobody sits on a limit of a vital sign at visit after visit", {
   ev <- expand.grid(visit = 1:12, subjid = sprintf("S%04d", 1:2000))
   ev$parent_id <- paste0("subject:", ev$subjid)
