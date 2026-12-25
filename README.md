@@ -248,7 +248,9 @@ await runStudy(db, engine, { reference: { visit_ecgs: [{ ecg_visit: "Screening" 
   Aggregate` (both msec) and `ECG Mean Heart Rate` (beats/min), one ECG a visit
   even where a protocol says triplicate.
 - A participant has a heart rate and a QTcF of their own, and visits vary around
-  them. QTcB follows from the two. The numbers are written for simulation.
+  them. QTcB follows from the two. The pulse in Raw_VS goes with the participant's own
+  heart rate, but not with an arm's effect on it. The numbers are written for
+  simulation.
 - An ECG comes from its reader, not through a form: it adds no row to
   Raw_DATAENT, Raw_DATACHG or Raw_QUERY.
 - A study without ECGs has no `Raw_EG` in its snapshots, not an empty one.
@@ -792,7 +794,7 @@ appends the rows and the event workflow that calls it.
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
 
-## Not in 0.9.0
+## Not in 0.10.0
 
 - A protocol's planned age and eligibility criteria: ages and criteria are the same
   in every study.
@@ -818,12 +820,12 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.9.0 does not make.
-- Lab, vital sign and response values that hang together over time: each value is
-  drawn on its own at each visit, kept within plausible limits. Only the
-  results of a liver course follow each other, and only `arm_effects` moves the
-  mean of a lab test over time.
-- A TypeScript engine (planned for a later release). The browser engine in 0.9.0 is
+  fate, a change to how every domain is driven that 0.10.0 does not make.
+- Lab and response values that hang together over time: each value is drawn on its
+  own at each visit, kept within plausible limits. Only the results of a liver
+  course follow each other, and only `arm_effects` moves the mean of a lab test over
+  time.
+- A TypeScript engine (planned for a later release). The browser engine in 0.10.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim
@@ -867,7 +869,7 @@ appends the rows and the event workflow that calls it.
 - Raw_Randomization has gsm.datasim's columns in its order, with status 'Active' as gsm.datasim writes it; there is one record per enrolled participant, dated the day of enrollment (gsm.datasim dates every record the study's start date). The last column, `arm`, is the treatment arm (Arm A or Arm B, half each, unless you give other `arms`): sim.data's own extra column, which gsm.datasim's table does not have.
 - Raw_SDRGCOMP has gsm.datasim's columns in its order (studyid, subjid, sdrgyn, phase, mincreated_dts), with one record per dosed participant once treatment has ended. `phase` is a Date, as gsm.datasim writes it: here the day treatment ended (gsm.datasim writes there the start date of the snapshot that first holds the record). The last column, `treatment_end_dt`, is the same day under a clear name, the last day of treatment: sim.data's own extra column, which gsm.datasim's table does not have. The reason treatment ended early is the internal column `sdrgreas`, in `ds_table()` but not in snapshots.
 - Raw_STUDCOMP has gsm.datasim's columns in its order (studyid, compyn, compreas, mincreated_dts, subjid, invid), with one record per enrolled participant whose time on study has ended, dated by the participant's own last day; gsm.datasim samples participants from Raw_SUBJ apart from any record. The reason follows the participant's fate: Death, Withdrew Consent, Lost to Follow-Up, or 'Study Terminated by Sponsor' for a participant still on study at the study's end (see above); gsm.datasim draws Lost to Follow-Up, Death, Withdrew Consent or Physician Decision. The last column, `study_end_dt`, is the last day on study: sim.data's own extra column, which gsm.datasim's table does not have.
-- Raw_VS has gsm.datasim's columns in its order (project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername), with one row per visit on the one timeline. Height is drawn once per participant, weight as a baseline plus small variation, and body surface area computed.
+- Raw_VS has gsm.datasim's columns in its order (project, vs_dt, vsperf_std, weight, height, sysbp, diabp, pulse, temp, resp, bsaentry, subjid, foldername), with one row per visit on the one timeline. Each measure is a level of the participant's own plus a small change at each visit, systolic and diastolic pressure go together, and the pulse goes with the participant's own heart rate in Raw_EG. Height is one value per participant. Weight goes with height, and after first dose it moves slowly in a direction of the participant's own. Body surface area is computed.
 - Raw_DATAENT also holds visit forms, each entered the day its table is. It has gsm.datasim's columns in its order (studyid, data_entry_lag, visit_date, form, subjectname, visnam); `form` carries the same codes from `form_codes` as Raw_DATACHG (form1 to form8), and the form itself (AE, DM, ... VS) is the internal column `form_domain`, in `ds_table()` but not in snapshots. gsm.datasim writes the eight placeholder forms for every visit of a sample of participants.
 - Raw_SUBJ time on treatment runs from first dose to the end of treatment date in Raw_SDRGCOMP; age (18 to 85, mean about 62) and race (by the site's country) fit an oncology study.
 - Raw_SUBJ's `drv_study_disposition` is 'Screen Failure' once Raw_ENROLL says the participant was not enrolled, and 'In Screening' while no decision is in.

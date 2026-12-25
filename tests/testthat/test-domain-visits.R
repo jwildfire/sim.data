@@ -219,6 +219,110 @@ test_that("visit forms are entered with the tables they record", {
 
 ds_close(run)
 
+test_that("vital signs stay a participant's own from visit to visit", {
+  # Visits a day apart, so that most pairs of visits are within 2 days.
+  r <- ds_run(list(n_participants = 200, visit_gap_days = 1), seed = 3)
+  on.exit(ds_close(r))
+  every <- ds_table(r, "raw_vs")
+  x <- every[every$vsperf_std == "Y", ]
+  x <- x[order(x$subjid, x$vs_dt, x$event_id), ]
+  n <- nrow(x)
+  same <- x$subjid[-1] == x$subjid[-n]
+  least <- c(sysbp = 0.5, diabp = 0.5, pulse = 0.5, temp = 0.1, resp = 0.5)
+  for (m in names(least)) {
+    expect_gt(cor(x[[m]][-1][same], x[[m]][-n][same]), least[[m]], label = m)
+  }
+  expect_gt(cor(x$sysbp, x$diabp), 0.4)
+  expect_true(all(x$sysbp - x$diabp >= 20))
+  near <- same & x$vs_dt[-1] - x$vs_dt[-n] <= 2
+  expect_gt(sum(near), 500)
+  expect_lt(max(abs(diff(x$weight))[near]), 1.5)
+  expect_true(all(tapply(x$height, x$subjid, function(h) length(unique(h))) == 1))
+  # Over the months of the default study weight moves, up for some and down for others.
+  d <- vs[vs$vsperf_std == "Y", ]
+  d <- d[order(d$subjid, d$vs_dt), ]
+  moved <- tapply(d$weight, d$subjid, function(w) w[length(w)] - w[1])
+  expect_gt(max(moved), 1.5)
+  expect_lt(min(moved), -1.5)
+  expect_lt(max(abs(moved)), 15)
+  # One visit on its own gives the row it has in the study.
+  one <- every[grepl("/visit:5$", every$event_id) & every$vsperf_std == "Y", ][1, ]
+  s <- ds_table(r, "raw_subj")
+  ev <- data.frame(
+    event_id = one$event_id, parent_id = sub("/visit:5$", "", one$event_id), subjid = one$subjid,
+    invid = s$invid[s$subjid == one$subjid], study_id = one$project, visit_name = one$foldername, event_dt = one$vs_dt,
+    first_dose_dt = s$firstdosedate[s$subjid == one$subjid], entry_lag = as.integer(one$entered_dt - one$vs_dt)
+  )
+  alone <- ds_run_workflow("raw_vs", ev, seed = 3)
+  on.exit(ds_close(alone), add = TRUE)
+  expect_equal(ds_table(alone, "raw_vs"), one, ignore_attr = "row.names")
+})
+
+test_that("a participant's pulse agrees with the heart rate of their ECGs", {
+  visits <- c("Screening", paste("VISIT", 1:4))
+  r <- ds_run(list(n_participants = 600, n_sites = 5), seed = 2, reference = list(visit_ecgs = data.frame(ecg_visit = visits)))
+  on.exit(ds_close(r))
+  e <- ds_table(r, "raw_eg")
+  e <- e[e$egtstnam == "ECG Mean Heart Rate", ]
+  x <- ds_table(r, "raw_vs")
+  x$rate <- e$egresn[match(paste(x$subjid, x$foldername), paste(e$subjid, e$visnam))]
+  x <- x[x$vsperf_std == "Y" & !is.na(x$rate), ]
+  own <- aggregate(cbind(pulse, rate, n = 1) ~ subjid, x, sum)
+  own <- own[own$n >= 4, ]
+  expect_gt(nrow(own), 300)
+  expect_gt(cor(own$pulse / own$n, own$rate / own$n), 0.85)
+  expect_lt(mean(abs(own$pulse - own$rate) / own$n >= 20), 0.01)
+})
+
+test_that("weight goes with height, so hardly anyone has a body mass index under 16", {
+  n <- 5000
+  ev <- data.frame(
+    event_id = sprintf("subject:S%04d/visit:1", 1:n), parent_id = sprintf("subject:S%04d", 1:n),
+    subjid = sprintf("S%04d", 1:n), invid = "0X001", study_id = "S", visit_name = "Baseline",
+    event_dt = as.Date("2024-01-01"), first_dose_dt = as.Date("2024-01-01"), entry_lag = 1L
+  )
+  r <- ds_run_workflow("raw_vs", ev, seed = 1)
+  on.exit(ds_close(r))
+  x <- ds_table(r, "raw_vs")
+  x <- x[x$vsperf_std == "Y", ]
+  bmi <- x$weight / (x$height / 100)^2
+  expect_lt(mean(bmi < 16), 0.005)
+  expect_lt(mean(bmi > 50), 0.001)
+  expect_gt(mean(bmi >= 18 & bmi <= 40), 0.97)
+  link <- lm(weight ~ height, x)
+  expect_equal(unname(coef(link)[2]), 0.7, tolerance = 0.1)
+  # People of one height still differ, and overall weight is spread as before.
+  expect_equal(sd(resid(link)), 9.7, tolerance = 0.05)
+  expect_equal(mean(x$weight), 75, tolerance = 0.01)
+  expect_equal(sd(x$weight), 12, tolerance = 0.05)
+})
+
+test_that("nobody sits on a limit of a vital sign at visit after visit", {
+  ev <- expand.grid(visit = 1:12, subjid = sprintf("S%04d", 1:2000))
+  ev$parent_id <- paste0("subject:", ev$subjid)
+  ev$event_id <- paste0(ev$parent_id, "/visit:", ev$visit)
+  ev$invid <- "0X001"
+  ev$study_id <- "S"
+  ev$visit_name <- paste("Visit", ev$visit)
+  ev$first_dose_dt <- as.Date("2024-01-01")
+  ev$event_dt <- ev$first_dose_dt + 28 * (ev$visit - 1)
+  ev$entry_lag <- 1L
+  r <- ds_run_workflow("raw_vs", ev, seed = 1)
+  on.exit(ds_close(r))
+  x <- ds_table(r, "raw_vs")
+  x <- x[x$vsperf_std == "Y", ]
+  x <- x[order(x$subjid, x$vs_dt), ]
+  x$between <- x$sysbp - x$diabp
+  limits <- list(sysbp = c(85, 200), diabp = 45, between = 20, pulse = c(45, 150), temp = c(35.5, 39.5), resp = c(10, 30), weight = 40)
+  for (m in names(limits)) {
+    in_a_row <- tapply(x[[m]] %in% limits[[m]], x$subjid, function(on) with(rle(on), max(0, lengths[values])))
+    expect_lt(max(in_a_row), 4, label = m)
+  }
+  # A fever comes and goes: hardly anyone has one on average over the study.
+  expect_lt(mean(tapply(x$temp, x$subjid, mean) >= 37.5), 0.005)
+  expect_equal(sd(x$temp), 0.4, tolerance = 0.05)
+})
+
 test_that("a short study keeps every visit inside it", {
   r <- ds_run(list(n_participants = 60, n_sites = 4, months = 3, enroll_months = 2, visit_gap_days = 14), seed = 5)
   on.exit(ds_close(r))
