@@ -9,24 +9,26 @@ meta:
     and 6 beats per minute (mean 72), temperature 0.2 and 0.35 degrees (mean
     36.8), breathing 2.4 and 1.8 breaths per minute (mean 16). Temperature
     moves more from visit to visit than between participants, so that hardly
-    anyone has a fever at every visit. Diastolic pressure (mean 80) moves 0.4
-    mmHg for each mmHg of systolic, with 7 and 4 mmHg of its own. It is at
-    least 20 mmHg below systolic at every visit, and a participant's own level
-    at least 28 mmHg below, so that nobody sits on the 20 at visit after
-    visit. Height is one value per participant (mean 170 cm, standard
-    deviation 10). Weight starts at a level of the participant's own (mean 75
-    kg, standard deviation 12), which moves 0.7 kg for each centimeter of
-    height, with 9.7 kg of its own, so that hardly anyone has a body mass
-    index under 16. It varies by 0.2 kg from visit to visit. From first dose
-    it also gains or loses in a straight line over 180 days, by an amount of
-    the participant's own (mean 0, standard deviation 3 kg), and then holds.
-    Body surface area follows from height and weight. A participant's own
-    level stays a little above the lowest value a measure can have (systolic
-    pressure 95, pulse 54, breathing 13, weight 40.5), so that hardly anyone
-    sits on that value at visit after visit. The numbers are written for
-    simulation, not taken from a source. About 5% of visits have vital signs
-    not done (vsperf_std N, measures empty). Columns are in gsm.datasim's
-    order.
+    anyone has a fever at every visit. A participant's own pulse is worked out
+    from the draw that gives their own heart rate in Raw_EG, so the two tables
+    agree on whose heart is fast; an arm's effect on the ECG heart rate does
+    not reach the pulse. Diastolic pressure (mean 80) moves 0.4 mmHg for each
+    mmHg of systolic, with 7 and 4 mmHg of its own. It is at least 20 mmHg
+    below systolic at every visit, and a participant's own level at least 28
+    mmHg below, so that nobody sits on the 20 at visit after visit. Height is
+    one value per participant (mean 170 cm, standard deviation 10). Weight
+    starts at a level of the participant's own (mean 75 kg, standard deviation
+    12), which moves 0.7 kg for each centimeter of height, with 9.7 kg of its
+    own, so that hardly anyone has a body mass index under 16. It varies by
+    0.2 kg from visit to visit. From first dose it also gains or loses in a
+    straight line over 180 days, by an amount of the participant's own (mean
+    0, standard deviation 3 kg), and then holds. Body surface area follows
+    from height and weight. A participant's own level stays a little above the
+    lowest value a measure can have (systolic pressure 95, pulse 54, breathing
+    13, weight 40.5), so that hardly anyone sits on that value at visit after
+    visit. The numbers are written for simulation, not taken from a source.
+    About 5% of visits have vital signs not done (vsperf_std N, measures
+    empty). Columns are in gsm.datasim's order.
   Reads: [ev]
   Appends: [raw_vs]
   Calls: []
@@ -64,7 +66,7 @@ steps:
                       + 0.4 * (v.sys - v.sys_own) + u_norm(v.event_id, 'diabp', 0, 4)))) END AS diabp,
           CASE WHEN v.done
                THEN greatest(45, least(150, round(
-                      greatest(54, u_norm(v.parent_id, 'pulse', 72, 10.5)) + u_norm(v.event_id, 'pulse', 0, 6)))) END AS pulse,
+                      greatest(54, u_norm(v.invid || '/' || v.subjid, 'ecg_rate', 72, 10.5)) + u_norm(v.event_id, 'pulse', 0, 6)))) END AS pulse,
           CASE WHEN v.done
                THEN greatest(35.5, least(39.5, round(
                       u_norm(v.parent_id, 'temp', 36.8, 0.2) + u_norm(v.event_id, 'temp', 0, 0.35), 1))) END AS temp,
@@ -79,6 +81,7 @@ steps:
           SELECT
             ev.study_id AS project,
             ev.subjid,
+            ev.invid,
             ev.visit_name AS foldername,
             ev.event_dt AS vs_dt,
             u(ev.event_id, 'vs_done') >= 0.05 AS done,

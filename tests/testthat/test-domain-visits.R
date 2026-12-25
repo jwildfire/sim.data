@@ -250,7 +250,7 @@ test_that("vital signs stay a participant's own from visit to visit", {
   s <- ds_table(r, "raw_subj")
   ev <- data.frame(
     event_id = one$event_id, parent_id = sub("/visit:5$", "", one$event_id), subjid = one$subjid,
-    study_id = one$project, visit_name = one$foldername, event_dt = one$vs_dt,
+    invid = s$invid[s$subjid == one$subjid], study_id = one$project, visit_name = one$foldername, event_dt = one$vs_dt,
     first_dose_dt = s$firstdosedate[s$subjid == one$subjid], entry_lag = as.integer(one$entered_dt - one$vs_dt)
   )
   alone <- ds_run_workflow("raw_vs", ev, seed = 3)
@@ -258,11 +258,27 @@ test_that("vital signs stay a participant's own from visit to visit", {
   expect_equal(ds_table(alone, "raw_vs"), one, ignore_attr = "row.names")
 })
 
+test_that("a participant's pulse agrees with the heart rate of their ECGs", {
+  visits <- c("Screening", paste("VISIT", 1:4))
+  r <- ds_run(list(n_participants = 600, n_sites = 5), seed = 2, reference = list(visit_ecgs = data.frame(ecg_visit = visits)))
+  on.exit(ds_close(r))
+  e <- ds_table(r, "raw_eg")
+  e <- e[e$egtstnam == "ECG Mean Heart Rate", ]
+  x <- ds_table(r, "raw_vs")
+  x$rate <- e$egresn[match(paste(x$subjid, x$foldername), paste(e$subjid, e$visnam))]
+  x <- x[x$vsperf_std == "Y" & !is.na(x$rate), ]
+  own <- aggregate(cbind(pulse, rate, n = 1) ~ subjid, x, sum)
+  own <- own[own$n >= 4, ]
+  expect_gt(nrow(own), 300)
+  expect_gt(cor(own$pulse / own$n, own$rate / own$n), 0.85)
+  expect_lt(mean(abs(own$pulse - own$rate) / own$n >= 20), 0.01)
+})
+
 test_that("weight goes with height, so hardly anyone has a body mass index under 16", {
   n <- 5000
   ev <- data.frame(
     event_id = sprintf("subject:S%04d/visit:1", 1:n), parent_id = sprintf("subject:S%04d", 1:n),
-    subjid = sprintf("S%04d", 1:n), study_id = "S", visit_name = "Baseline",
+    subjid = sprintf("S%04d", 1:n), invid = "0X001", study_id = "S", visit_name = "Baseline",
     event_dt = as.Date("2024-01-01"), first_dose_dt = as.Date("2024-01-01"), entry_lag = 1L
   )
   r <- ds_run_workflow("raw_vs", ev, seed = 1)
@@ -285,6 +301,7 @@ test_that("nobody sits on a limit of a vital sign at visit after visit", {
   ev <- expand.grid(visit = 1:12, subjid = sprintf("S%04d", 1:2000))
   ev$parent_id <- paste0("subject:", ev$subjid)
   ev$event_id <- paste0(ev$parent_id, "/visit:", ev$visit)
+  ev$invid <- "0X001"
   ev$study_id <- "S"
   ev$visit_name <- paste("Visit", ev$visit)
   ev$first_dose_dt <- as.Date("2024-01-01")
