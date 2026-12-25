@@ -12,19 +12,27 @@ event log and the number of rows are those of 0.9.0.
   Raw_VS (`weight`, `sysbp`, `diabp`, `pulse`, `temp`, `resp` and `bsaentry`)
   change in every study. `height`, the visits, their dates and which vital signs
   were not done stay the same. No setting brings the old values back.
-- `raw_vs` run on its own with `ds_run_workflow()` needs one more event column,
-  `first_dose_dt`. Give it `parent_id` too, the event id of the participant: every
-  measure is drawn from it now, where only weight and height were. Without
-  `first_dose_dt` the run stops. Without `parent_id` it does not stop, and the values
-  are not usable.
+- `raw_vs` run on its own with `ds_run_workflow()` needs two more event columns,
+  `first_dose_dt` and `invid`, the participant's site. Without them the run stops. It
+  needs `parent_id`, the event id of the participant, as before: without it the run
+  does not stop, and the values are not usable. In 0.9.0 that was so for weight and
+  height only, now it is so for every measure but pulse.
 
 ## Vital signs that stay a person's own
 
 - Each participant has a blood pressure, pulse, temperature and breathing rate of
   their own. Across participants the mean and spread stay about as they were.
 - A participant's own level stays a little above the lowest value a measure can have,
-  so nobody sits on that value at visit after visit.
-- Systolic and diastolic pressure go up and down together.
+  so hardly anyone sits on that value at visit after visit.
+- Systolic and diastolic pressure go up and down together. Diastolic is at least 20 mmHg
+  below systolic at every visit, as before. A participant's own levels are at least 28
+  mmHg apart, so nobody has a gap of exactly 20 at visit after visit.
+- Temperature moves more from visit to visit than between participants, so its
+  correlation from a visit to the next is low, and hardly anyone has a fever at every
+  visit.
+- A participant's own pulse comes from the draw that gives their own heart rate in
+  Raw_EG, so in a study with ECGs the two tables agree. Before, they had nothing to do
+  with each other. An arm's effect on the ECG heart rate does not reach the pulse.
 - Weight varies by a few tenths of a kilogram from one day to the next, where it
   could jump by several. From first dose on it also gains or loses slowly, by a
   few kilograms over six months, in a direction of the participant's own.
@@ -42,14 +50,14 @@ In a study of 1,000 participants, 20 sites and seed 1, with most visits 28 days 
 |---|---|---|
 | Correlation of a visit with the next: systolic | 0.02 | 0.81 |
 | The same: diastolic | -0.01 | 0.76 |
-| The same: pulse | 0.01 | 0.75 |
-| The same: temperature | 0.02 | 0.63 |
+| The same: pulse | 0.01 | 0.74 |
+| The same: temperature | 0.02 | 0.23 |
 | The same: breathing | 0.01 | 0.59 |
 | Change in systolic from a visit to the next, median | 14 mmHg | 6 mmHg |
 | The same, 95 in 100 are at most | 41 mmHg | 18 mmHg |
 | Change in weight from a visit to the next, median | 1.5 kg | 0.4 kg |
 | The same, 95 in 100 are at most | 4.2 kg | 1.2 kg |
-| Correlation of systolic with diastolic | 0.11 | 0.59 |
+| Correlation of systolic with diastolic | 0.11 | 0.62 |
 | Correlation of weight with height, first visit | 0.01 | 0.58 |
 | Participants with a body mass index under 16 at any visit | 1.9% | 0.1% |
 | Weight, mean and standard deviation | 75.1 and 12.2 kg | 75.1 and 12.2 kg |
