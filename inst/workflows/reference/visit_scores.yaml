@@ -10,9 +10,10 @@ meta:
 table:
   name: visit_scores
   replace: true
+  label: Scores by visit
   columns:
-    - {name: score_visit, type: VARCHAR}
-    - {name: score_name, type: VARCHAR}
+    - {name: score_visit, type: VARCHAR, label: Visit name}
+    - {name: score_name, type: VARCHAR, label: Score name}
 rows: []
 checks:
   - >-

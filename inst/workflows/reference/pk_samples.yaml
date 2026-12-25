@@ -11,13 +11,14 @@ meta:
 table:
   name: pk_samples
   replace: true
+  label: Drug level samples
   group: protocol
   columns:
-    - {name: pk_n, type: INTEGER, number_rows: true}
-    - {name: pk_visit, type: VARCHAR}
-    - {name: pk_day, type: INTEGER}
-    - {name: pk_name, type: VARCHAR}
-    - {name: pk_time, type: VARCHAR}
+    - {name: pk_n, type: INTEGER, number_rows: true, label: Sample number}
+    - {name: pk_visit, type: VARCHAR, label: Visit name}
+    - {name: pk_day, type: INTEGER, label: Day of the cycle}
+    - {name: pk_name, type: VARCHAR, label: Sample name}
+    - {name: pk_time, type: VARCHAR, label: Planned sample time}
 rows:
   - [1, VISIT 1, 1, Cycle 1 Day 1, Pre-dose]
   - [2, VISIT 1, 1, Cycle 1 Day 1, 1 Hour Post-dose]

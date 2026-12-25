@@ -14,6 +14,7 @@ engine_json <- function(wfs) {
   param_group <- getFromNamespace("param_group", "sim.data")
   table_group <- getFromNamespace("table_group", "sim.data")
 
+  words <- function(d) d[intersect(c("label", "unit"), names(d))]
   list_field <- function(x) I(as.character(unlist(x)))
   meta_json <- function(m) {
     for (k in c("Reads", "Appends", "Calls", "Creates")) {
@@ -70,9 +71,10 @@ engine_json <- function(wfs) {
       # What a page needs to offer the table: its part of a study file, and words.
       group = if (isTRUE(r$replace)) table_group(r) else NA_character_,
       description = r$description %||% "",
+      label = r$label %||% NA_character_,
       columns = lapply(r$columns, function(c) {
         c(list(name = c$name, type = c$type), if (isTRUE(c$optional)) list(optional = TRUE),
-          if (isTRUE(c$number_rows)) list(number_rows = TRUE))
+          if (isTRUE(c$number_rows)) list(number_rows = TRUE), words(c))
       }),
       checks = I(as.character(r$checks)),
       # Values as the text the R engine casts (as.character of the YAML value).
@@ -92,6 +94,7 @@ engine_json <- function(wfs) {
       if (!is.null(d$values)) list(values = list_field(d$values)),
       if (!is.null(d$at_most)) list(at_most = d$at_most),
       if (!is.null(d$work_out)) list(work_out = list(when = d$work_out$when, sql = trimws(d$work_out$sql))),
+      words(d),
       list(description = if (is.character(d$description)) d$description else "")
     )
   })

@@ -31,9 +31,155 @@ expect_same_study <- function(a, b) {
 
 test_that("each study file of the tests is read as kept", {
   files <- study_fixtures(test_path("fixtures"))
-  expect_length(files, 15)
+  expect_length(files, 17)
   kept <- jsonlite::read_json(fixture("study_files.json"))
   expect_equal(jsonlite::parse_json(study_files_json(files)), kept)
+})
+
+test_that("the settings of a study file are one list, in the package's order", {
+  x <- ds_settings(whole)
+  p <- ds_params(shared)
+  t <- ds_params(shared, tables = TRUE)
+  expect_identical(names(x), c("name", "group", "kind", "label", "unit", "value", "start", "from", "planned", "departs"))
+  expect_true(all(vapply(x, is.character, TRUE)))
+  for (key in c("name", "group", "label")) expect_identical(x[[key]], c(p[[key]], t[[key]]))
+  expect_identical(x$unit, c(p$unit, rep(NA, nrow(t))))
+  expect_identical(x$kind, rep(c("setting", "table"), c(nrow(p), nrow(t))))
+  expect_identical(ds_settings(ds_config(whole)), x)
+  # A file that sets nothing: every value is the default, as ds_params() writes it.
+  bare <- list(format = "study.portfolio/study/1", id = "a", origin = "simulated", seed = 1)
+  x <- ds_settings(bare, shared)
+  expect_identical(x$value[-1], c(p$default[-1], vapply(ds_reference(workflows = shared), function(r) as.character(nrow(r)), "", USE.NAMES = FALSE)))
+  expect_identical(x$start, x$value)
+  expect_identical(x$from, c("study file", rep("default", nrow(x) - 1)))
+  expect_true(all(is.na(x$planned)) && all(is.na(x$departs)))
+  # What a run cannot use is refused with the same sentences.
+  expect_error(ds_settings(utils::modifyList(bare, list(conduct = list(n_sites = 0)))), "^Parameter n_sites must be from 1 to 5000\\.$")
+  expect_error(ds_settings(utils::modifyList(bare, list(protocol = list(file = jsonlite::read_json(fixture("protocol_small.json"))), conduct = list(screen_fail_rate = 1)))),
+    "^With a screen_fail_rate of 1 nobody is enrolled")
+})
+
+test_that("the list says where a value comes from, what it was, and what it departs from", {
+  row <- function(name, value, start, from, planned = NA, departs = NA) {
+    got <- as.list(x[x$name == name, c("value", "start", "from", "planned", "departs")])
+    expect_identical(got, lapply(list(value = value, start = start, from = from, planned = planned, departs = departs), as.character), info = name)
+  }
+  x <- ds_settings(fixture("study_changed-settings.yaml"))
+  # Not a change: the study's own id, and values that the study has without the file's line.
+  row("study_id", "changed-settings", "changed-settings", "study file")
+  row("indication", "Gout", "Gout", "study file", "Gout")
+  row("visit_gap_days", "28", "28", "study file")
+  row("arms", 3, 3, "study file", 3)
+  # The default, and without it enough are screened for the 90 planned.
+  row("n_participants", "100", "120", "study file", NA, "default")
+  row("phase", "P3", "P2", "study file", "P2", "protocol")
+  row("visit_ecgs", 0, 2, "study file", 2, "protocol")
+  # The protocol names no therapeutic area, and the study record then has none.
+  row("therapeutic_area", "Rheumatology", "", "study file", NA, "default")
+  row("study_title", "A made-up protocol for tests", "A made-up protocol for tests", "protocol", "A made-up protocol for tests")
+  # Months in the file end the study by them, and not at the last visit.
+  row("months", "3", NA, "study file", NA, "default")
+  # That is no change of its own: no protocol says what ends the study.
+  row("study_end", "months", "months", "default")
+  row("enroll_months", "3", "3", "worked out")
+  row("n_sites", "10", "10", "default")
+  # The rows that the run adds for outliers are not the file's.
+  row("outliers", "few", "none", "study file", NA, "default")
+  row("site_traits", 0, 0, "default")
+
+  # What is left without a setting need not be a study that runs.
+  x <- ds_settings(fixture("study_settings-that-go-together.yaml"))
+  row("months", "24", "12", "study file", NA, "default")
+  row("dropout_rate", "0.96", "0.15", "study file", NA, "default")
+  row("conmed_dup_rate", "0.0000001", "0", "study file", NA, "default")
+  row("arms", 2, 2, "study file")
+
+  # Other rows depart also when there are as many.
+  p <- jsonlite::read_json(fixture("protocol_small.json"))
+  file <- function(...) list(format = "study.portfolio/study/1", id = "a", origin = "simulated", seed = 1, protocol = list(file = p, ...))
+  arms <- lapply(c("Placebo", "Low dose", "Highest dose"), function(a) list(arm_name = a, arm_weight = 1))
+  x <- ds_settings(file(arms = arms), shared)
+  row("arms", 3, 3, "study file", 3, "protocol")
+  row("months", NA, NA, "worked out")
+  row("study_end", "last_visit", "last_visit", "protocol")
+  row("pk_samples", 0, 0, "protocol")
+  row("n_participants", "120", "120", "worked out")
+  # Also when what is worked out is the default.
+  p$participants <- 75
+  x <- ds_settings(file(), shared)
+  row("n_participants", "100", "100", "worked out")
+  p$participants <- NULL
+  x <- ds_settings(file(n_planned = 30), shared)
+  row("n_participants", "40", "40", "worked out")
+  row("n_planned", "30", "0", "study file", NA, "default")
+  x <- ds_settings(file(), shared)
+  row("n_participants", "100", "100", "default")
+  # A protocol says nothing of PK samples, nor of arms when it names none.
+  pk <- ds_reference("pk_samples", shared)
+  x <- ds_settings(file(pk_samples = pk), shared)
+  row("pk_samples", nrow(pk), 0, "study file", NA, "default")
+  x <- ds_settings(file(pk_samples = pk[1:2, ]), shared)
+  row("pk_samples", 2, 0, "study file", NA, "default")
+  p$arms <- NULL
+  x <- ds_settings(file(arms = arms), shared)
+  row("arms", 3, 0, "study file", NA, "default")
+  # Too many would have to be screened without the number in the file.
+  p$participants <- 900000
+  x <- ds_settings(c(file(), list(conduct = list(n_participants = 50))), shared)
+  row("n_participants", "50", NA, "study file", NA, "default")
+})
+
+test_that("a default in the file departs where the study would have another value without it", {
+  p <- jsonlite::read_json(fixture("protocol_small.json"))
+  departs <- function(conduct = list(), ..., file = p, findings = list()) {
+    x <- ds_settings(list(format = "study.portfolio/study/1", id = "a", origin = "simulated", seed = 1,
+      protocol = list(file = file, ...), conduct = conduct, findings = findings), shared)
+    x <- x[!is.na(x$departs), ]
+    stats::setNames(x$departs, x$name)
+  }
+  # A protocol alone, or none, changes nothing.
+  expect_length(departs(), 0)
+  expect_length(departs(file = NULL), 0)
+  # The study would run to the last visit.
+  expect_identical(departs(list(months = 12)), c(months = "default"))
+  expect_identical(departs(list(study_end = "months")), c(study_end = "default"))
+  # 90 are planned, which needs 120.
+  expect_identical(departs(list(n_participants = 100)), c(n_participants = "default"))
+  expect_length(departs(list(n_participants = 120)), 0)
+  p$participants <- 900000
+  expect_identical(departs(list(n_participants = 100)), c(n_participants = "default"))
+  p$participants <- 90
+  # The rows of the package over a protocol that says nothing of them, or something else.
+  pk <- ds_reference("pk_samples", shared)
+  expect_identical(departs(pk_samples = pk), c(pk_samples = "default"))
+  expect_identical(departs(visit_plan = ds_reference("visit_plan", shared), visit_forms = list(), visit_labs = list(),
+    visit_ecgs = list(), visit_scores = list()),
+    c(visit_ecgs = "protocol", visit_forms = "protocol", visit_labs = "protocol", visit_plan = "protocol"))
+  p$arms <- NULL
+  expect_identical(departs(arms = ds_reference("arms", shared)), c(arms = "default"))
+  # The protocol names no therapeutic area, and the study record then has none.
+  expect_identical(departs(therapeutic_area = "Oncology"), c(therapeutic_area = "default"))
+  # Defaults that the study has anyway, with a protocol and without one.
+  expect_length(departs(list(dropout_rate = 0.15, screen_fail_rate = 0.25), visit_gap_days = 28, findings = list(ie_violation_rate = 0.05)), 0)
+  expect_length(departs(list(months = 12, study_end = "months", n_participants = 100, enroll_months = 6), pk_samples = pk,
+    therapeutic_area = "Oncology", findings = list(ie_violation_rate = 0.05), file = NULL), 0)
+  # An enrollment that is cut to the length of the study, written out or not.
+  expect_identical(departs(list(months = 3), file = NULL), c(months = "default"))
+  expect_identical(departs(list(months = 3, enroll_months = 3), file = NULL), c(months = "default"))
+})
+
+test_that("a long number that R reads a little off is no change, and one that differs in 15 digits is", {
+  departs <- function(protocol, study) {
+    f <- study_file("protocol:", "  file: p.json", "  arms:", paste0("    - {arm_name: A, arm_weight: ", study, "}"))
+    writeLines(paste0('{"format": "study.builder/protocol/1", "visits": [{"id": "v1", "day": 1}], "arms": [{"name": "A", "weight": ', protocol, "}]}"),
+      file.path(dirname(f), "p.json"))
+    x <- ds_settings(f, shared)
+    x$departs[x$name == "arms"]
+  }
+  expect_identical(departs("0.9090909090909091", "0.9090909090909091"), NA_character_)
+  expect_identical(departs("2.97", "2.9699999999999998"), NA_character_)
+  expect_identical(departs("999999999999999", "999999999999998"), "protocol")
+  expect_identical(departs("0.000100000000000001", "0.0001"), "protocol")
 })
 
 test_that("a study file holds a whole study", {
@@ -322,7 +468,7 @@ test_that("a study file runs no code and is read within limits", {
 test_that("the plain words of YAML are read by the rules of YAML 1.2", {
   p <- ds_config(study_file(
     "protocol: {phase: yes, study_title: 2024-01-01, product: 1:30, indication: off}",
-    "conduct: {start_dt: 2024-02-29, n_sites: 012, n_participants: +20, dropout_rate: .25, ae_rate: 25e-2, months: 0o11}"
+    "conduct: {start_dt: 2024-02-29, n_sites: 12, n_participants: +20, dropout_rate: .25, ae_rate: 25e-2, months: 0o11}"
   ))$params
   expect_identical(p$ae_rate, 0.25)
   expect_equal(p$months, 9)
@@ -334,6 +480,8 @@ test_that("the plain words of YAML are read by the rules of YAML 1.2", {
   expect_equal(p$n_sites, 12)
   expect_equal(p$n_participants, 20)
   expect_equal(p$dropout_rate, 0.25)
+  # Readers do not agree on a whole number that starts with a zero.
+  expect_error(ds_config(study_file("conduct: {n_sites: 012}")), "^The study file could not be read: line 5 holds a whole number that starts with a zero")
   # A byte order mark in front is passed over.
   f <- study_file("conduct: {n_sites: 3}")
   writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), readBin(f, "raw", 1e4)), f)
@@ -537,7 +685,7 @@ test_that("a seed too large for some readers is written as a text, and draws the
 })
 
 test_that("writing over a study file keeps the parts of other tools", {
-  f <- study_file("study:", "  title: 'Yes'  # a title", "  n: 012", "  big: 9007199254740993", "  e: 1e3", "  q: '1e4'", "  on: yes",
+  f <- study_file("study:", "  title: 'Yes'  # a title", "  n: 00.5", "  big: 9007199254740993", "  e: 1e3", "  q: '1e4'", "  on: yes",
     "  none: ~", "  list: [1.0, {a b: 2024-01-01}]", "  empty: {}", "source: []",
     "conduct: {n_participants: 12, n_sites: 2}", "build: {snapshots: [2024-06-30]}")
   part <- function(x) x[c("study", "build", "source")]

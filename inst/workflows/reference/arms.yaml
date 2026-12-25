@@ -8,11 +8,12 @@ meta:
 table:
   name: arms
   replace: true
+  label: Treatment arms
   group: protocol
   columns:
-    - {name: arm_n, type: INTEGER, number_rows: true}
-    - {name: arm_name, type: VARCHAR}
-    - {name: arm_weight, type: DOUBLE}
+    - {name: arm_n, type: INTEGER, number_rows: true, label: Arm number}
+    - {name: arm_name, type: VARCHAR, label: Arm name}
+    - {name: arm_weight, type: DOUBLE, label: Randomization weight}
 rows:
   - [1, Arm A, 1]
   - [2, Arm B, 1]

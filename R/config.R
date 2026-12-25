@@ -52,10 +52,12 @@
 #'
 #' A YAML file is plain YAML: names, lists, texts, numbers, true, false, null and
 #' comments, in one document. Anchors, aliases, tags, merge keys and names that
-#' are lists are refused, with a sentence that says on which line. In quotes, `&`,
-#' `*`, `!` and `<<` are only text. Plain words are read by the rules of YAML 1.2:
-#' `yes` and `no` are texts. Three rare line breaks (U+0085, U+2028, U+2029) and a
-#' byte order mark (U+FEFF) that is not at the start of the file are refused too.
+#' are lists or null are refused, with a sentence that says on which line. So is a
+#' whole number that starts with a zero, such as `012`, which readers do not read
+#' alike. In quotes, all of these are only text. Plain words are read by the rules
+#' of YAML 1.2: `yes` and `no` are texts. Three rare line breaks (U+0085, U+2028,
+#' U+2029) and a byte order mark (U+FEFF) that is not at the start of the file are
+#' refused too.
 #' The browser engine takes the file already read, so it cannot see how it was
 #' written.
 #'
@@ -66,7 +68,8 @@
 #' @return A `sim_data_config` object: a list with `id`, `seed`, `params` (named
 #'   list, of the settings the file gives), `reference` (named list of tables)
 #'   and `protocol` (what [ds_protocol()] returns, or `NULL`).
-#' @seealso [ds_write_config()] writes such a file.
+#' @seealso [ds_settings()] lists what the file sets, and [ds_write_config()]
+#'   writes such a file.
 #' @export
 #' @examples
 #' f <- file.path(tempdir(), "study.yaml")
@@ -90,9 +93,9 @@ read_config <- function(config, workflows, with_protocol = TRUE, folder = ".") {
   if (inherits(config, "sim_data_config")) return(config)
   if (is.character(config)) {
     if (length(config) != 1L || is.na(config)) stop("`config` must be the path of one study file.", call. = FALSE)
-    if (!file.exists(config) || dir.exists(config)) stop("There is no study file called ", basename(config), ".", call. = FALSE)
-    folder <- dirname(config)
-    config <- read_document(config, "study")
+    file <- config
+    config <- read_document(file, "study")
+    folder <- dirname(file)
   }
   head <- config_head(config)
   declared <- workflows$workflows[[root_id(workflows)]]$meta$Params %||% list()
@@ -246,9 +249,7 @@ file_inside <- function(file, folder) {
   path <- suppressWarnings(normalizePath(path, winslash = "/", mustWork = FALSE))
   if (!inside(path)) outside()
   if (!suppressWarnings(file.exists(path)) || dir.exists(path)) {
-    # Not basename(): on Linux it stops at a path that is too long.
-    name <- sub("^.*/", "", sub("/+$", "", file))
-    stop("The study file names a protocol file that is not there: ", brief(name), ".", call. = FALSE)
+    stop_unread("The study file names a protocol file that is not there: ", file_name(file), ".")
   }
   path
 }
@@ -282,6 +283,119 @@ follow_links <- function(file, folder) {
   at
 }
 
+#' What a study file sets, setting by setting
+#'
+#' One row for each parameter of [ds_params()] and then for each table you can
+#' fill, in the package's order: what a run of the study file uses, where that
+#' comes from, what the protocol says, and what the file changes. Nothing is
+#' simulated.
+#'
+#' @param config A study file as [ds_config()] takes it: a path, the file already
+#'   read into a list, or what `ds_config()` returned.
+#' @param workflows A `sim_data_workflows` object from [ds_workflows()].
+#'
+#' @return A data frame of texts, `NA` where there is nothing to say:
+#' * `name`, `group`, `label` and `unit`, as in [ds_params()];
+#' * `kind`: `setting` or `table`. The value of a table is its number of rows;
+#' * `value`: what the run is given. What it makes of that by itself is not here:
+#'   a `months` that only the run can work out is `NA`; the rows that `outliers`
+#'   adds to `site_traits` are not counted; and an `n_planned` of 0, or an empty
+#'   `phase`, `indication`, `study_title` or `product`, is one that the run fills
+#'   in on the study record;
+#' * `start`: the same with this one setting taken out of the file: what the
+#'   protocol says, else the default, or what is worked out then;
+#' * `from`: where `value` comes from: `study file`, `protocol`, `default`, or
+#'   `worked out`, from the other settings;
+#' * `planned`: what the protocol says, when it says it. No protocol file says what
+#'   ends the study or which PK samples are taken, and its name is not the study's
+#'   id, so `study_end`, `pk_samples` and `study_id` have none. Nor has `arms` when
+#'   the protocol names no arms;
+#' * `departs`: whether the file changes the value, so that it is not `start`:
+#'   `protocol` when the protocol says another; `default`, which stands for nothing
+#'   planned, when the protocol says none or there is no protocol. So a default
+#'   written in the file departs where the study would have another value without
+#'   it. Tables are compared row by row.
+#' @seealso [ds_config()], which reads and checks the file.
+#' @export
+#' @examples
+#' x <- ds_settings(list(
+#'   format = "study.portfolio/study/1", id = "demo-1", origin = "simulated", seed = 7,
+#'   conduct = list(n_participants = 20, n_sites = 10)
+#' ))
+#' x[x$from == "study file", c("label", "value", "start", "departs")]
+ds_settings <- function(config, workflows = ds_workflows()) {
+  # settingsOf() of the browser engine gives the same rows. Change both, and run
+  # tools/check-config.mjs.
+  config <- ds_config(config, workflows)
+  study <- study_settings(list(), list(), NULL, workflows, config)
+  protocol <- config$protocol
+  meta <- workflows$workflows[[root_id(workflows)]]$meta
+  declared <- meta$Params %||% list()
+  over_protocol <- function(params) over_params(protocol$params %||% list(), params, workflows)
+  given <- over_protocol(config$params)
+  same <- function(a, b) !is.null(a) && !is.null(b) && same_values(a, b)
+  text <- function(x) if (is.null(x)) NA_character_ else limit_text(x)
+
+  without <- function(nm) {
+    given <- over_protocol(config$params[names(config$params) != nm])
+    # What is left may not go together, such as an enrollment longer than the study.
+    values <- tryCatch(resolve_params(given, declared, meta$ParamSums %||% list()), error = function(e) NULL)
+    if (is.null(values)) return(given[[nm]] %||% declared[[nm]]$default)
+    if (is_worked_out(declared[[nm]], values)) return(NULL)
+    if (nm != "n_participants" || is.null(protocol)) return(values[[nm]])
+    tryCatch(planned_size(values, declared[[nm]]$max)$n, error = function(e) NULL)
+  }
+  settings <- lapply(names(declared), function(nm) {
+    d <- declared[[nm]]
+    set <- nm %in% names(config$params)
+    value <- if (!is_worked_out(d, study$values)) study$values[[nm]]
+    # A study file cannot do without its id.
+    start <- if (set && nm != "study_id") without(nm) else value
+    planned <- if (!nm %in% c("study_id", "study_end") && !identical(protocol$params[[nm]], "")) protocol$params[[nm]]
+    sized <- nm == "n_participants" && !is.null(protocol) && study$values$n_planned > 0
+    from <- if (set) "study file" else if (nm %in% names(given)) "protocol" else
+      if (same(value, d$default) && !sized) "default" else "worked out"
+    changed <- !is.null(value) && !same(value, start)
+    list(value = text(value), start = text(start), from = from, planned = text(planned),
+      departs = if (!changed) NA_character_ else if (is.null(planned)) "default" else "protocol")
+  })
+  by_protocol <- set_reference(workflows, protocol$reference)
+  open <- ds_params(workflows, tables = TRUE)
+  tables <- lapply(open$name, function(id) {
+    rows <- function(set) reference_df(set$reference[[id]])
+    value <- rows(study$workflows)
+    start <- rows(by_protocol)
+    by_plan <- id %in% names(protocol$reference)
+    # A protocol without arms says nothing of them, and none has PK samples.
+    planned <- by_plan && (nrow(start) > 0L || !id %in% c("arms", "pk_samples"))
+    changed <- !same_rows(value, start)
+    list(
+      value = text(nrow(value)), start = text(nrow(start)),
+      from = if (id %in% names(config$reference)) "study file" else if (by_plan) "protocol" else "default",
+      planned = if (planned) text(nrow(start)) else NA_character_,
+      departs = if (!changed) NA_character_ else if (planned) "protocol" else "default"
+    )
+  })
+  about <- ds_params(workflows)
+  all <- c(settings, tables)
+  each <- function(key) vapply(all, `[[`, "", key)
+  data.frame(
+    name = c(about$name, open$name), group = c(about$group, open$group),
+    kind = rep(c("setting", "table"), c(length(settings), length(tables))),
+    label = c(about$label, open$label), unit = c(about$unit, rep(NA_character_, length(tables))),
+    value = each("value"), start = each("start"), from = each("from"), planned = each("planned"), departs = each("departs"),
+    stringsAsFactors = FALSE
+  )
+}
+
+# Whether two values, or two columns of them, are the same. R reads a number of
+# 16 or 17 digits up to 4 parts in 10^16 off, so less than 1 in 10^15 is none.
+same_values <- function(a, b) {
+  near <- if (is.numeric(a) && is.numeric(b)) abs(a - b) <= 1e-15 * abs(b) else a == b
+  identical(is.na(a), is.na(b)) && all(near, na.rm = TRUE)
+}
+same_rows <- function(a, b) nrow(a) == nrow(b) && all(mapply(same_values, a, b))
+
 #' Write a study file, study.yaml
 #'
 #' Writes a study as a study file that [ds_config()] and [ds_run()] read:
@@ -302,7 +416,9 @@ follow_links <- function(file, folder) {
 #' know: `study`, with at least a `title`, and `build`. Add them by hand; sim.data
 #' reads the file without them. When there is a file already, of the same study,
 #' its `study`, `build` and `source` parts are kept with everything in them.
-#' Its comments are not kept, nor is the way it was laid out.
+#' Its comments are not kept, nor is the way it was laid out. A file that cannot be
+#' read is not written over: that stops with an error of the class
+#' `sim_data_unread` (see [ds_read_document()]).
 #'
 #' @param x A run from [ds_run()], or a study from [ds_config()] (or the path of
 #'   its file).

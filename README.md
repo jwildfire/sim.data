@@ -49,11 +49,12 @@ sapply(snaps, function(s) nrow(s$Raw_AE))
 ds_close(run)
 ```
 
-- `ds_params()` lists the study parameters, their defaults and their limits (see "Parameters" below).
+- `ds_params()` lists the study parameters with a plain label, a unit, the default and the limits (see "Parameters" below).
 - `ds_event_log(run)` lists every event, and `ds_trace(run)` shows which step made what.
 - `ds_graph()` describes every workflow, for drawing.
 - `ds_reference()` lists the rows of the tables you can replace, and `ds_protocol()` reads a protocol.
 - `ds_run(config = "study.yaml")` runs a study written in one file, and `ds_write_config()` writes one (see "One file for a study" below).
+- `ds_settings("study.yaml")` lists what such a file sets, next to what its protocol says and what the study would have without each line.
 - A default run takes about two seconds.
 
 ## Parameters
@@ -574,17 +575,25 @@ findings:                     # errors planted on purpose
 run <- ds_run(config = "study.yaml")                     # with the file
 run <- ds_run(list(n_sites = 40), seed = 301)            # without one
 ds_write_config(ds_run(list(study_id = "demo-2")), "demo-2.yaml")
+ds_settings("study.yaml")                                # every setting, and where it comes from
 ```
 
 ```js
 const run = await runStudy(db, engine, { config });      // the file, already parsed
 const file = configOf(run);                              // an object to save as JSON or YAML
+const list = settingsOf(config, engine);                 // every setting, and where it comes from
 ```
 
 - The names under the three parts are the parameters and reference tables above.
   `ds_params()` and `ds_params(tables = TRUE)` say which part each belongs to, as
   its `group`. A name in the wrong part, a name sim.data does not know, or a
   wrong value stops with one sentence.
+- `ds_settings()` and `settingsOf()` give one row for each setting and each table:
+  its label and unit, the value a run is given, where it comes from, what the
+  protocol says (`planned`), and whether the file changes it (`departs`): from the
+  `protocol`, or, where nothing is planned, from what the study would have without
+  that line (`default`). What a run adds by itself is not in it, such as the sites
+  that `outliers` picks.
 - What wins, from first to last: `params`, `reference` and `seed` in the call; the
   settings and tables of the file; the protocol file it names; the defaults.
 - A `protocol` in the call stands in for the file's whole protocol part: the
@@ -599,7 +608,12 @@ const file = configOf(run);                              // an object to save as
   or a text. A study whose `origin` is `public` uses real public data, so sim.data
   has nothing to make and says so.
 - The parts `study`, `build` and `source` belong to other tools. sim.data passes
-  over them.
+  over them. `ds_read_document("study.yaml")` gives the whole file as a list, with
+  those parts, and checks nothing in it: also a study of public data, a protocol
+  file or a workflow file (`what`). A file that is not there or cannot be read stops
+  with an error of the class `sim_data_unread`, here and in `ds_config()`,
+  `ds_protocol()`, `ds_settings()` and `ds_run()`, and in `ds_write_config()` for
+  the file it would write over.
 - The protocol file's path starts from the study file's folder and stays inside
   it. The browser engine opens no files: put the parsed protocol itself in
   `protocol.file`.
@@ -613,8 +627,9 @@ const file = configOf(run);                              // an object to save as
   (with a space after it). Save a larger one as JSON. A file near these limits
   can take up to half a minute to read or to write over.
 - A YAML file is plain YAML: no anchors, aliases, tags or merge keys, no name that
-  is a list, and one document. A file with one of these is refused, with a sentence
-  that says on which line. In quotes, `&`, `*`, `!` and `<<` are only text. By the
+  is a list or null, and one document. A whole number does not start with a zero
+  (`012`): readers do not read it alike. A file with one of these is refused, with a
+  sentence that says on which line. In quotes, they are only text. By the
   rules of YAML 1.2, `yes` and `no` are texts too. A few invisible characters that
   readers do not agree on are refused as well.
 - The browser engine takes the file already read by your own YAML or JSON reader,
@@ -771,7 +786,7 @@ appends the rows and the event workflow that calls it.
   Raw_SDRGCOMP `treatment_end_dt` and Raw_STUDCOMP `study_end_dt`. The check lists
   them apart, and fails on any other extra table or column.
 
-## Not in 0.7.0
+## Not in 0.8.0
 
 - A protocol's planned age and eligibility criteria: ages and criteria are the same
   in every study.
@@ -796,12 +811,12 @@ appends the rows and the event workflow that calls it.
   treatment and visits go on as planned. Each participant's fate and last
   day are drawn once, before any visit, and every domain conforms to them;
   ending treatment at progression means drawing the response before the
-  fate, a change to how every domain is driven that 0.7.0 does not make.
+  fate, a change to how every domain is driven that 0.8.0 does not make.
 - Lab, vital sign and response values that hang together over time: each value is
   drawn on its own at each visit, kept within plausible limits. Only the
   results of a liver course follow each other, and only `arm_effects` moves the
   mean of a lab test over time.
-- A TypeScript engine (planned for a later release). The browser engine in 0.7.0 is
+- A TypeScript engine (planned for a later release). The browser engine in 0.8.0 is
   JavaScript on DuckDB-Wasm.
 
 ## Differences from gsm.datasim

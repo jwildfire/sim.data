@@ -46,7 +46,7 @@ export function sqlQuote(x) {
 
 // R: format(v, digits = 17, scientific = FALSE) as used by param_literal().
 // Up to 17 significant digits, trailing zeros dropped, never in e-notation.
-function formatDouble(v, digits = 17) {
+export function formatDouble(v, digits = 17) {
   if (!Number.isFinite(v)) throw new Error("A number parameter must be finite.");
   let s = v.toPrecision(digits);
   if (s.includes("e")) s = expandExponent(s);
@@ -442,6 +442,85 @@ export function readConfig(document, engine) {
   readHere.add(config);
   return config;
 }
+
+// R: ds_settings(). What a study file sets, as one list: a row for each
+// parameter of engine.params, then for each table of settings in
+// engine.reference:
+//   name, group, label, unit; kind: "setting" or "table";
+//   value: what a run is given, null for a `months` that only the run works out,
+//     the number of rows for a table, without those that `outliers` adds;
+//     where n_planned is 0 or a text such as phase is empty, the run fills it in;
+//   start: the same with this one setting taken out of the file;
+//   from: "study file", "protocol", "default" or "worked out";
+//   planned: what the protocol says; absent when it does not say it, as always
+//     for study_id, study_end and pk_samples;
+//   departs: null when value is start; else "protocol" when the protocol says
+//     another value, "default" when nothing is planned, whatever the default is.
+// document is a parsed study file, or what readConfig() returned.
+export function settingsOf(document, engine) {
+  const config = readConfig(document, engine);
+  const { protocol } = config;
+  const declared = engine.params || {};
+  const study = studySettings(engine, { config });
+  const overProtocol = (params) => overParams(protocol?.params ?? {}, params, declared);
+  const given = overProtocol(config.params);
+  const isWorkedOut = (name, values) => workedOut(declared[name], (other) => values[other].value);
+
+  const without = (name) => {
+    const { [name]: _, ...rest } = config.params;
+    const left = overProtocol(rest);
+    let values;
+    try {
+      values = resolveParams(left, declared, engine.param_sums || []);
+    } catch {
+      // What is left may not go together, such as an enrollment longer than the study.
+      return left[name] ?? declared[name].default;
+    }
+    if (isWorkedOut(name, values)) return null;
+    if (name !== "n_participants" || protocol === null) return values[name].value;
+    try {
+      return plannedSize(values, declared[name].max).n;
+    } catch {
+      return null;
+    }
+  };
+  const settings = Object.entries(declared).map(([name, d]) => {
+    const set = Object.hasOwn(config.params, name);
+    const value = isWorkedOut(name, study.values) ? null : study.values[name].value;
+    // A study file cannot do without its id.
+    const start = set && name !== "study_id" ? without(name) : value;
+    // The name of a protocol is not the study's id, it does not say what ends the
+    // study, and an empty text says nothing.
+    const planned = name === "study_id" || name === "study_end" ? undefined : protocol?.params[name] || undefined;
+    const sized = name === "n_participants" && protocol !== null && study.values.n_planned.value > 0;
+    const from = set ? "study file" : Object.hasOwn(given, name) ? "protocol" : same(value, d.default) && !sized ? "default" : "worked out";
+    const changed = value !== null && !same(value, start);
+    return {
+      name, group: d.group, kind: "setting", label: d.label ?? null, unit: d.unit ?? null, value, start, from,
+      ...(planned !== undefined && { planned }), departs: !changed ? null : planned === undefined ? "default" : "protocol",
+    };
+  });
+  const byProtocol = setReference(engine, protocol?.reference);
+  const tables = engine.reference.filter((r) => r.replace).map((r) => {
+    const value = referenceTable(study.engine, r.id);
+    const start = referenceTable(byProtocol, r.id);
+    const byPlan = protocol !== null && Object.hasOwn(protocol.reference, r.id);
+    // A protocol without arms says nothing of them, and none has PK samples.
+    const planned = byPlan && (start.length > 0 || (r.id !== "arms" && r.id !== "pk_samples"));
+    const changed = !sameRows(value, start);
+    return {
+      name: r.id, group: r.group, kind: "table", label: r.label ?? null, unit: null, value: value.length, start: start.length,
+      from: Object.hasOwn(config.reference, r.id) ? "study file" : byPlan ? "protocol" : "default",
+      ...(planned && { planned: start.length }),
+      departs: !changed ? null : planned ? "protocol" : "default",
+    };
+  });
+  return [...settings, ...tables];
+}
+
+// R: same_values() and same_rows(). R reads a long number a little off.
+const same = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-15 * Math.abs(b) : a === b);
+const sameRows = (a, b) => a.length === b.length && a.every((row, i) => Object.keys(row).every((name) => same(row[name], b[i][name])));
 
 // R: ds_write_config(). The study of a run as a study file: a plain object, to
 // be written as JSON or YAML, with every setting and every table in full.

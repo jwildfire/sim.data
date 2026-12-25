@@ -1,11 +1,12 @@
-# Writes what ds_config() reads from study files as JSON, in the form the
-# JavaScript reader gives it, for tools/check-config.mjs.
+# Writes what ds_config() reads from study files, and what ds_settings() lists
+# of them, as JSON, in the form the JavaScript reader gives it, for
+# tools/check-config.mjs.
 #
 #   Rscript tools/config-settings.R FILE...   prints a list, one per file
 #   Rscript tools/config-settings.R --keep    writes what the study files of
 #       the tests are read into: tests/testthat/fixtures/study_files.json
 #
-# Each is {file, document, settings} or {file, document, error}. `document` is
+# Each is {file, document, settings, list} or {file, document, error}. `document` is
 # the file as it was read, before any check: JavaScript has no YAML reader of
 # its own here, so it is given that. Run from the repository root. Needs pkgload.
 

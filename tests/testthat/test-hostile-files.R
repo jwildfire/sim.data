@@ -42,6 +42,8 @@ test_that("a file at the size limit is read, or refused, in seconds", {
     most_hidden_brackets = paste0("study: ['\"', ", strrep("[", marks), "'\"'", strrep("]", marks), "]"),
     brackets = fill("study: ", "["), lists = fill("study:\n  ", "- "), lines = fill("study: a", "\n b"), spaces = fill("study:", " ", "1"),
     merges = paste0(fill("study:\n  a: &a {", "k#: 1, ", "}\n", size = 2e5), fill("", "  b#: {<<: *a}\n", size = 5e5)),
+    zeros = fill("study: ", "0", "x"), short_zeros = fill("study: a", " +00-00 0"), zero_names = fill("study:\n", "  a#: 00.5\n"),
+    nulls = fill("study: [", "~ ,null,", "~ : 1]"),
     question = fill("study:\n  ", "? "), carriage = fill("study:\n", "\r"), documents = fill("study: 1\n", "---\n"), tags = fill("study: ", "!!a "),
     # This one held R for eleven minutes: a pattern began again at every !.
     comma_tags = paste0("# ", strrep(",!", 39000), strrep("x", 9e5)),

@@ -1,12 +1,13 @@
 {
   "format": "datasim-engine/1",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "root": "study",
   "params": {
     "study_id": {
       "group": "protocol",
       "type": "string",
       "default": "DS-001",
+      "label": "Study identifier",
       "description": "Study identifier, the studyid of every table."
     },
     "n_participants": {
@@ -15,6 +16,8 @@
       "default": 100,
       "min": 0,
       "max": 100000,
+      "label": "Participants screened",
+      "unit": "participants",
       "description": "Participants screened."
     },
     "n_sites": {
@@ -23,6 +26,8 @@
       "default": 10,
       "min": 1,
       "max": 5000,
+      "label": "Number of sites",
+      "unit": "sites",
       "description": "Sites."
     },
     "start_dt": {
@@ -31,6 +36,7 @@
       "default": "2024-01-01",
       "min": "1900-01-01",
       "max": "2100-12-31",
+      "label": "First day of the study",
       "description": "First day of the study."
     },
     "months": {
@@ -45,6 +51,8 @@
         },
         "sql": "SELECT min(m.n) FROM (SELECT unnest(range(1, 241)) AS n) m, params q WHERE CAST(q.start_dt + to_months(CAST(m.n AS INTEGER)) AS DATE) >=\n      CAST(q.start_dt + to_months(q.enroll_months) AS DATE)\n      + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)\n                         + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)\n                      AS INTEGER) FROM visit_plan p)"
       },
+      "label": "Length of the study",
+      "unit": "months",
       "description": "Length of the study in calendar months; the study ends the day before start_dt plus months. Worked out when study_end is last_visit."
     },
     "study_end": {
@@ -52,6 +60,7 @@
       "type": "string",
       "default": "months",
       "values": ["months", "last_visit"],
+      "label": "What ends the study",
       "description": "What ends the study: months runs it for the number of months given; last_visit runs it, in whole months, until the last participant enrolled has had the last planned visit. With a protocol the default is last_visit, unless months is given."
     },
     "enroll_months": {
@@ -61,6 +70,8 @@
       "min": 1,
       "max": 240,
       "at_most": "months",
+      "label": "Length of enrollment",
+      "unit": "months",
       "description": "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."
     },
     "screen_fail_rate": {
@@ -69,6 +80,8 @@
       "default": 0.25,
       "min": 0,
       "max": 1,
+      "label": "Share who fail screening",
+      "unit": "share",
       "description": "Share of screened participants who fail screening."
     },
     "ae_rate": {
@@ -77,6 +90,8 @@
       "default": 0.5,
       "min": 0,
       "max": 3,
+      "label": "Adverse events per participant",
+      "unit": "per 30 days",
       "description": "Adverse events per participant per 30 days on study (at most 3)."
     },
     "ae_screen_rate": {
@@ -85,6 +100,8 @@
       "default": 0,
       "min": 0,
       "max": 3,
+      "label": "Adverse events before first dose",
+      "unit": "per 30 days",
       "description": "Adverse events per screened participant per 30 days between screening and first dose (until the participant leaves, for a screen failure)."
     },
     "conmed_prob": {
@@ -93,6 +110,8 @@
       "default": 0.4,
       "min": 0,
       "max": 1,
+      "label": "Adverse events treated with medication",
+      "unit": "share",
       "description": "Chance that an adverse event is treated with concomitant medication."
     },
     "conmed_repeat_prob": {
@@ -101,6 +120,8 @@
       "default": 0.1,
       "min": 0,
       "max": 1,
+      "label": "Medications given a second time",
+      "unit": "share",
       "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
     },
     "conmed_dup_rate": {
@@ -109,6 +130,8 @@
       "default": 0,
       "min": 0,
       "max": 1,
+      "label": "Medication records entered twice",
+      "unit": "share",
       "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
     },
     "visit_gap_days": {
@@ -117,6 +140,8 @@
       "default": 28,
       "min": 1,
       "max": 365,
+      "label": "Time between scheduled visits",
+      "unit": "days",
       "description": "Days between scheduled visits; planned time on study is 7 gaps from first dose."
     },
     "entry_lag_mean": {
@@ -125,6 +150,8 @@
       "default": 4,
       "min": 0,
       "max": 365,
+      "label": "Average time to data entry",
+      "unit": "days",
       "description": "Mean days from an activity to its data entry, before the site factor."
     },
     "query_rate": {
@@ -133,6 +160,7 @@
       "default": 0.25,
       "min": 0,
       "max": 2,
+      "label": "Forms that raise a query",
       "description": "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."
     },
     "death_rate": {
@@ -141,6 +169,8 @@
       "default": 0.05,
       "min": 0,
       "max": 1,
+      "label": "Share who die on study",
+      "unit": "share",
       "description": "Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then."
     },
     "dropout_rate": {
@@ -149,6 +179,8 @@
       "default": 0.15,
       "min": 0,
       "max": 1,
+      "label": "Share who leave early",
+      "unit": "share",
       "description": "Share of enrolled participants who leave the study early."
     },
     "ie_violation_rate": {
@@ -157,6 +189,8 @@
       "default": 0.05,
       "min": 0,
       "max": 1,
+      "label": "Enrolled without meeting all criteria",
+      "unit": "share",
       "description": "Share of enrolled participants enrolled although one eligibility criterion was not met."
     },
     "pd_rate": {
@@ -165,6 +199,8 @@
       "default": 0.25,
       "min": 0,
       "max": 1,
+      "label": "Protocol deviations per participant",
+      "unit": "per 30 days",
       "description": "Protocol deviations per enrolled participant per 30 days on study (at most 1)."
     },
     "lab_high_grade_rate": {
@@ -173,6 +209,8 @@
       "default": 0.005,
       "min": 0,
       "max": 1,
+      "label": "Severe lab results",
+      "unit": "share",
       "description": "Share of lab results of grade 3 or higher, of the tests that have a grade and a result of their own; one in five of them is grade 4."
     },
     "liver_rate": {
@@ -181,6 +219,8 @@
       "default": 0,
       "min": 0,
       "max": 1,
+      "label": "Share with rising liver tests",
+      "unit": "share",
       "description": "Share of dosed participants whose ALT, AST and total bilirubin rise together after first dose, with a related adverse event; about a third show the levels of Hy's law at a visit."
     },
     "outliers": {
@@ -188,6 +228,7 @@
       "type": "string",
       "default": "none",
       "values": ["none", "few", "many"],
+      "label": "Unusual sites picked at random",
       "description": "Sites that stand out, picked at random: none, few (one in ten) or many (three in ten). They fill site_traits, where a row of your own wins."
     },
     "consent_withdrawal_share": {
@@ -196,6 +237,8 @@
       "default": 0.4,
       "min": 0,
       "max": 1,
+      "label": "Early leavers who withdraw consent",
+      "unit": "share",
       "description": "Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up."
     },
     "anticancer_prob": {
@@ -204,6 +247,8 @@
       "default": 0.5,
       "min": 0,
       "max": 1,
+      "label": "New cancer therapy before leaving",
+      "unit": "share",
       "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
     },
     "burden_missing_rate": {
@@ -212,6 +257,8 @@
       "default": 0.08,
       "min": 0,
       "max": 1,
+      "label": "Sites without active protocol count",
+      "unit": "share",
       "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
     },
     "sdr_missing_rate": {
@@ -220,6 +267,8 @@
       "default": 0.08,
       "min": 0,
       "max": 1,
+      "label": "Sites without data review workload",
+      "unit": "share",
       "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
     },
     "site_status_missing_rate": {
@@ -228,36 +277,43 @@
       "default": 0.08,
       "min": 0,
       "max": 1,
+      "label": "Sites without a status",
+      "unit": "share",
       "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
     },
     "phase": {
       "group": "protocol",
       "type": "string",
       "default": "",
+      "label": "Study phase",
       "description": "Phase on the study record, for example P2; empty draws one of P1 to P4."
     },
     "therapeutic_area": {
       "group": "protocol",
       "type": "string",
       "default": "Oncology",
+      "label": "Therapeutic area",
       "description": "Therapeutic area on the study record. A label only; it changes no rate."
     },
     "indication": {
       "group": "protocol",
       "type": "string",
       "default": "",
+      "label": "Disease or condition",
       "description": "Indication on the study record; empty draws an oncology one."
     },
     "study_title": {
       "group": "protocol",
       "type": "string",
       "default": "",
+      "label": "Protocol title",
       "description": "Protocol title on the study record; empty draws a placeholder."
     },
     "product": {
       "group": "protocol",
       "type": "string",
       "default": "",
+      "label": "Product name",
       "description": "Product name on the study record; empty draws a placeholder."
     },
     "n_planned": {
@@ -266,6 +322,8 @@
       "default": 0,
       "min": 0,
       "max": 1000000,
+      "label": "Planned enrollment",
+      "unit": "participants",
       "description": "Planned enrollment on the study record; 0 works it out from n_participants and screen_fail_rate."
     }
   },
@@ -2094,6 +2152,7 @@
       "replace": false,
       "group": null,
       "description": "How a site might write each adverse event term in its own words: six wordings per term of ae_terms, the first (word_n 1) the coded term itself, the last a misspelling. Every wording belongs to one term only. The other five were written for sim.data in plain English, without a coding dictionary or any real record. raw_ae draws one for each event.",
+      "label": null,
       "columns": [
         {
           "name": "term_n",
@@ -2658,6 +2717,7 @@
       "replace": false,
       "group": null,
       "description": "Adverse event terms, their body systems and two medications that treat each. The terms with a study_n are drawn for adverse events on study. Those with a fatal_n are drawn only for the fatal adverse event of a death caused by one, which has no medication. Those with a screen_n are drawn for events before first dose: common complaints, and what a screening visit finds or causes. Those with a liver_n are for the adverse event of a liver course (liver_course), 2 when total bilirubin reaches twice its limit.",
+      "label": null,
       "columns": [
         {
           "name": "term_n",
@@ -2904,29 +2964,36 @@
       "replace": true,
       "group": "conduct",
       "description": "What a treatment arm changes, one row per effect. Empty, as here, every arm is alike. effect_on says what: ae (how often adverse events happen after first dose; one term when effect_of names it), dropout (the share who leave early), liver (the share with a liver course, liver_rate), score, lab or ecg (the results of the score, lab test or ECG measure effect_of names). The first three take effect_times, how many times as often as the study's own rate, below 1 for fewer. An effect on ae leaves the fatal adverse event of a death (death_rate) and the event of a liver course (liver_rate) as they are. The others take effect_add, what is added to the mean, in the unit of the result: for a score, the difference in its mean change, reached as that change is; for a lab test or an ECG measure, reached in a straight line over the first 28 days after first dose, and then kept.",
+      "label": "Effects of each arm",
       "columns": [
         {
           "name": "effect_arm",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Treatment arm"
         },
         {
           "name": "effect_on",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "What changes"
         },
         {
           "name": "effect_of",
           "type": "VARCHAR",
-          "optional": true
+          "optional": true,
+          "label": "Which event or result"
         },
         {
           "name": "effect_times",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Times as often",
+          "unit": "times"
         },
         {
           "name": "effect_add",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Added to the mean"
         }
       ],
       "checks": ["SELECT 'arm_effects names the arm ' || coalesce(e.effect_arm, '(none)') ||\n       ', but the study has no arm of that name. Its arms are in the table arms, or in its protocol.' AS problem\nFROM arm_effects e WHERE NOT EXISTS (SELECT 1 FROM arms a WHERE a.arm_name = e.effect_arm) ORDER BY 1", "SELECT 'In arm_effects, effect_on must be ae, dropout, liver, score, lab or ecg, not '\n       || coalesce(e.effect_on, 'empty') || '.' AS problem\nFROM arm_effects e WHERE NOT coalesce(e.effect_on IN ('ae', 'dropout', 'liver', 'score', 'lab', 'ecg'), false) ORDER BY 1", "SELECT 'In arm_effects, the effect on ' || e.effect_on || ' of the arm ' || e.effect_arm\n       || ' needs effect_times from 0 to ' || CASE e.effect_on WHEN 'ae' THEN '10' ELSE '100' END\n       || ', and no effect_add.' AS problem\nFROM arm_effects e WHERE e.effect_on IN ('ae', 'dropout', 'liver')\n  AND NOT (coalesce(e.effect_times BETWEEN 0 AND CASE e.effect_on WHEN 'ae' THEN 10 ELSE 100 END, false)\n           AND e.effect_add IS NULL)\nORDER BY 1", "SELECT 'In arm_effects, the effect on ' || e.effect_on || ' of the arm ' || e.effect_arm\n       || ' needs effect_add from -1,000,000 to 1,000,000, and no effect_times.' AS problem\nFROM arm_effects e WHERE e.effect_on IN ('score', 'lab', 'ecg')\n  AND NOT (coalesce(e.effect_add BETWEEN -1000000 AND 1000000, false) AND e.effect_times IS NULL)\nORDER BY 1", "SELECT 'In arm_effects, the effect on ' || e.effect_on || ' of the arm ' || e.effect_arm || ' takes no effect_of.'\n       AS problem\nFROM arm_effects e WHERE e.effect_on IN ('dropout', 'liver') AND e.effect_of IS NOT NULL ORDER BY 1", "SELECT 'arm_effects names ' || x.what || ' ' || coalesce(x.effect_of, '(none)') || ', which ' || x.lost || '.' AS problem FROM (\n  SELECT e.effect_of, 'the score' AS what, 'scores does not have' AS lost FROM arm_effects e\n  WHERE e.effect_on = 'score' AND NOT EXISTS (SELECT 1 FROM scores s WHERE s.score_name = e.effect_of)\n  UNION ALL\n  SELECT e.effect_of, 'the adverse event', 'is not one of the study terms of ae_terms' FROM arm_effects e\n  WHERE e.effect_on = 'ae' AND e.effect_of IS NOT NULL\n    AND NOT EXISTS (SELECT 1 FROM ae_terms t WHERE t.term = e.effect_of AND t.study_n IS NOT NULL)\n  UNION ALL\n  SELECT e.effect_of, 'the lab test', 'lab_tests does not have with a normal range and a result of its own (no lb_from)'\n  FROM arm_effects e\n  WHERE e.effect_on = 'lab'\n    AND NOT EXISTS (SELECT 1 FROM lab_tests l WHERE l.lab_name = e.effect_of AND l.lb_lo IS NOT NULL AND l.lb_from IS NULL)\n  UNION ALL\n  SELECT e.effect_of, 'the ECG measure', 'is not QTcF Interval, Aggregate or ECG Mean Heart Rate' FROM arm_effects e\n  WHERE e.effect_on = 'ecg'\n    AND NOT EXISTS (SELECT 1 FROM ecg_measures m WHERE m.ecg_name = e.effect_of AND m.ecg_n IN (1, 3))\n) x ORDER BY 1", "SELECT 'arm_effects has more than one effect on ' || e.effect_on\n       || CASE WHEN e.effect_of IS NULL THEN '' ELSE ' (' || e.effect_of || ')' END\n       || ' for the arm ' || e.effect_arm || '.' AS problem\nFROM arm_effects e GROUP BY e.effect_arm, e.effect_on, e.effect_of HAVING count(*) > 1 ORDER BY 1", "SELECT 'arm_effects multiplies ' || r.rate || ' for the arm ' || e.effect_arm || ', but it is 0.' AS problem FROM arm_effects e CROSS JOIN params q JOIN (SELECT 'ae' AS what, 'ae_rate' AS rate UNION ALL SELECT 'dropout', 'dropout_rate'\n      UNION ALL SELECT 'liver', 'liver_rate') r ON r.what = e.effect_on\nWHERE CASE e.effect_on WHEN 'ae' THEN q.ae_rate WHEN 'dropout' THEN q.dropout_rate ELSE q.liver_rate END = 0 ORDER BY 1", "SELECT CASE e.effect_on WHEN 'dropout' THEN 'On the arm ' || e.effect_arm\n            || ', death_rate and effect_times times dropout_rate add up to more than 1.'\n            ELSE 'On the arm ' || e.effect_arm || ', effect_times times liver_rate is more than 1.' END AS problem\nFROM arm_effects e CROSS JOIN params q WHERE (e.effect_on = 'dropout' AND q.death_rate + q.dropout_rate * e.effect_times > 1 + 0.000000001)\n   OR (e.effect_on = 'liver' AND q.liver_rate * e.effect_times > 1 + 0.000000001)\nORDER BY 1"],
@@ -2938,19 +3005,23 @@
       "replace": true,
       "group": "protocol",
       "description": "The treatment arms and their randomization weights: an arm's chance is its weight over the sum of the weights, so weights 2, 1 and 1 randomize two in four participants to the first arm.",
+      "label": "Treatment arms",
       "columns": [
         {
           "name": "arm_n",
           "type": "INTEGER",
-          "number_rows": true
+          "number_rows": true,
+          "label": "Arm number"
         },
         {
           "name": "arm_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Arm name"
         },
         {
           "name": "arm_weight",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Randomization weight"
         }
       ],
       "checks": ["SELECT 'A study needs at least one arm.' AS problem FROM arms a HAVING count(*) = 0", "SELECT 'arms needs a number of its own (arm_n) for every arm.' AS problem FROM arms a HAVING count(*) > count(DISTINCT a.arm_n)", "SELECT 'Every arm needs a name.' AS problem FROM arms a WHERE trim(coalesce(a.arm_name, '')) = ''", "SELECT 'There is more than one arm called ' || a.arm_name || '.' AS problem FROM arms a GROUP BY a.arm_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The arm ' || a.arm_name || ' needs a weight above 0 and no more than 1,000,000.' AS problem FROM arms a WHERE NOT coalesce(a.arm_weight > 0 AND a.arm_weight <= 1000000, false) ORDER BY 1"],
@@ -2973,6 +3044,7 @@
       "replace": false,
       "group": null,
       "description": "What is read from an ECG: the QT interval corrected for heart rate by Fridericia's formula (QTcF) and by Bazett's (QTcB), and the heart rate.",
+      "label": null,
       "columns": [
         {
           "name": "ecg_n",
@@ -3012,6 +3084,7 @@
       "replace": false,
       "group": null,
       "description": "The form code a data entry record (Raw_DATAENT) and a data change record (Raw_DATACHG) carry for each form, in gsm.datasim's vocabulary of eight codes, form1 to form8. The ten forms share eight codes: a code is shared only by two forms that are never collected at the same visit in visit_forms (EX and DS; PK and RS), so a participant's visit never has two forms under one code apart from its adverse event forms. A form not listed here keeps its own name. The form itself stays in the record as form_domain.",
+      "label": null,
       "columns": [
         {
           "name": "code_form",
@@ -3072,6 +3145,7 @@
       "replace": false,
       "group": null,
       "description": "The data points of each form, one row per field; a form not listed here uses the fields of form \"*\".",
+      "label": null,
       "columns": [
         {
           "name": "field_form",
@@ -3176,6 +3250,7 @@
       "replace": false,
       "group": null,
       "description": "Site locations; a site draws one row.",
+      "label": null,
       "columns": [
         {
           "name": "geo_n",
@@ -3240,6 +3315,7 @@
       "replace": false,
       "group": null,
       "description": "The inclusion and exclusion criteria assessed at screening; every screened participant is assessed on every row. The codes incl1 to incl10 and excl1 to excl10 are those gsm.datasim writes.",
+      "label": null,
       "columns": [
         {
           "name": "crit_n",
@@ -3388,6 +3464,7 @@
       "replace": false,
       "group": null,
       "description": "The lab tests a protocol may ask for by name: what a protocol's schedule is matched against to fill lab_tests and visit_labs. No workflow reads it. A row of kind test has a battery, unit, usual adult range and the other columns of lab_tests; a row of kind yes_no is a test with no number to report (such as an infection test), which is left out; a row of kind panel says which battery a panel's name stands for when the protocol does not list its tests. lab_names holds the names each goes by, in lower case with spaces only, separated by |. Tests 1 to 30 are those of lab_tests, with the same units and ranges; the shares of leukocytes are lower here, so that five kinds of cell never add up to more than the total. Glucose is the fasting range. Units and ranges are generic adult values written for simulation, one range for every participant, not from a cited source or a laboratory; they are not for clinical use.",
+      "label": null,
       "columns": [
         {
           "name": "cat_n",
@@ -4400,66 +4477,83 @@
       "replace": true,
       "group": "protocol",
       "description": "The laboratory panel drawn at a lab visit: battery (CHEMISTRY PANEL or HEMATOLOGY&DIFFERENTIAL PANEL, the two battery names of gsm.datasim), test, unit, normal range, the side of the range an abnormal result falls on (H or L), the decimals reported, and the lowest and highest plausible values (lb_min and lb_max), which no result goes beyond. A test with lb_from is worked out from the result of test lb_from in the same panel, times a factor drawn from lb_ratio_lo to lb_ratio_hi: hematocrit and erythrocytes from hemoglobin, neutrophils and lymphocytes from leukocytes (their factors add up to less than 1, so the differential never exceeds the total). lb_graded is false for a test with no toxicity grading scale (total protein, blood urea nitrogen, chloride, lactate dehydrogenase, hematocrit, erythrocytes, mean corpuscular volume): its results carry a blank grade, as such results do in gsm.datasim. A test may be listed with no range at all (lb_lo to lb_max, lb_side and lb_dec empty): it is then recorded as drawn, with no result and a blank grade. Units and ranges are generic adult values written for simulation, one range for every participant, not from a cited source or a laboratory; they are not for clinical use.",
+      "label": "Lab tests",
       "columns": [
         {
           "name": "lb_test_n",
           "type": "INTEGER",
-          "number_rows": true
+          "number_rows": true,
+          "label": "Test number"
         },
         {
           "name": "lab_panel",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Lab panel"
         },
         {
           "name": "lab_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Test name"
         },
         {
           "name": "lb_unit",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Unit of the result"
         },
         {
           "name": "lb_lo",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Lower normal limit"
         },
         {
           "name": "lb_hi",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Upper normal limit"
         },
         {
           "name": "lb_side",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Side of abnormal results"
         },
         {
           "name": "lb_dec",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "label": "Decimal places"
         },
         {
           "name": "lb_min",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Lowest possible result"
         },
         {
           "name": "lb_max",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Highest possible result"
         },
         {
           "name": "lb_from",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Worked out from test"
         },
         {
           "name": "lb_ratio_lo",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Smallest factor",
+          "unit": "times"
         },
         {
           "name": "lb_ratio_hi",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Largest factor",
+          "unit": "times"
         },
         {
           "name": "lb_graded",
-          "type": "BOOLEAN"
+          "type": "BOOLEAN",
+          "label": "Has severity grades"
         }
       ],
       "checks": ["SELECT 'lab_tests needs a number of its own (lb_test_n) for every test.' AS problem FROM lab_tests t HAVING count(*) > count(DISTINCT t.lb_test_n)", "SELECT 'lab_tests needs a name (lab_name) and a battery (lab_panel) for every test.' AS problem FROM lab_tests t WHERE coalesce(t.lab_name, '') = '' OR coalesce(t.lab_panel, '') = ''", "SELECT 'lab_tests has more than one test called ' || t.lab_name || '.' AS problem FROM lab_tests t GROUP BY t.lab_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The lab test ' || t.lab_name || ' has numbers too large to work with: lb_min, lb_lo, lb_hi and lb_max go '\n       || 'from -1,000,000,000 to 1,000,000,000 and lb_ratio_lo and lb_ratio_hi up to 1,000.' AS problem\nFROM lab_tests t WHERE greatest(abs(t.lb_min), abs(t.lb_lo), abs(t.lb_hi), abs(t.lb_max)) > 1000000000\n   OR greatest(t.lb_ratio_lo, t.lb_ratio_hi) > 1000\nORDER BY 1", "SELECT 'The lab test ' || t.lab_name || ' needs lb_min, lb_lo, lb_hi and lb_max in rising order, '\n       || 'the side of an abnormal result (H or L) and the decimals reported (0 to 6), or none of them.' AS problem\nFROM lab_tests t WHERE NOT coalesce(t.lb_min <= t.lb_lo AND t.lb_lo < t.lb_hi AND t.lb_hi <= t.lb_max\n                   AND t.lb_side IN ('H', 'L') AND t.lb_dec BETWEEN 0 AND 6 AND t.lb_graded IS NOT NULL, false)\n  AND NOT (coalesce(t.lb_min, t.lb_lo, t.lb_hi, t.lb_max, t.lb_dec, t.lb_from) IS NULL\n           AND t.lb_side IS NULL AND NOT coalesce(t.lb_graded, false))\nORDER BY 1", "SELECT 'The lab test ' || t.lab_name || ' is worked out from another test, so lb_from needs the number of a '\n       || 'measured test and lb_ratio_lo and lb_ratio_hi the range of the factor.' AS problem\nFROM lab_tests t WHERE (t.lb_from IS NOT NULL OR t.lb_ratio_lo IS NOT NULL OR t.lb_ratio_hi IS NOT NULL)\n  AND NOT coalesce(t.lb_ratio_lo > 0 AND t.lb_ratio_lo <= t.lb_ratio_hi\n                   AND EXISTS (SELECT 1 FROM lab_tests b WHERE b.lb_test_n = t.lb_from AND b.lb_from IS NULL), false)\nORDER BY 1", "SELECT 'The lab test ' || t.lab_name || ' has a normal range too narrow for its decimals: a graded result would '\n       || 'be reported inside the range. Give it more decimals (lb_dec), or room beyond the range up to '\n       || 'lb_min or lb_max.' AS problem\nFROM lab_tests t WHERE t.lb_graded AND t.lb_from IS NULL\n  AND CASE WHEN t.lb_side = 'H'\n           THEN floor(least(t.lb_max, t.lb_hi + 0.1001 * (t.lb_hi - t.lb_lo)) * pow(10, t.lb_dec) + 0.499999)\n                  / pow(10, t.lb_dec) <= t.lb_hi\n           ELSE ceil(greatest(t.lb_min, t.lb_lo - 0.1001 * (t.lb_hi - t.lb_lo)) * pow(10, t.lb_dec) - 0.499999)\n                  / pow(10, t.lb_dec) >= t.lb_lo END\nORDER BY 1"],
@@ -4952,6 +5046,7 @@
       "replace": false,
       "group": null,
       "description": "Protocol deviation terms and their categories. A deviation slot draws one row with equal chance, so informed consent, missing data and study procedures come out at a third each. Inclusion and exclusion criteria deviations are not drawn here: they come only from a failed eligibility criterion (see deviations).",
+      "label": null,
       "columns": [
         {
           "name": "term_n",
@@ -5066,27 +5161,33 @@
       "replace": true,
       "group": "protocol",
       "description": "Pharmacokinetic samples of cycle 1 and the visit whose folder they are filed under (that visit also lists the PK form in visit_forms). pk_day is the day of the cycle the sample is taken, counted from 1 on the visit's day (the day of first dose for VISIT 1); pk_time is the nominal time of the sample. Three samples are taken on day 1, one each on days 2, 4, 8 and 15.",
+      "label": "Drug level samples",
       "columns": [
         {
           "name": "pk_n",
           "type": "INTEGER",
-          "number_rows": true
+          "number_rows": true,
+          "label": "Sample number"
         },
         {
           "name": "pk_visit",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Visit name"
         },
         {
           "name": "pk_day",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "label": "Day of the cycle"
         },
         {
           "name": "pk_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Sample name"
         },
         {
           "name": "pk_time",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Planned sample time"
         }
       ],
       "checks": ["SELECT 'pk_samples needs a number of its own (pk_n) for every sample.' AS problem FROM pk_samples s HAVING count(*) > count(DISTINCT s.pk_n)", "SELECT 'pk_samples needs a visit and a name (pk_name) for every sample.' AS problem FROM pk_samples s WHERE coalesce(s.pk_visit, '') = '' OR coalesce(s.pk_name, '') = ''", "SELECT 'The sample ' || s.pk_name || ' needs a day of the cycle (pk_day) from 1 to 36500.' AS problem FROM pk_samples s WHERE NOT coalesce(s.pk_day BETWEEN 1 AND 36500, false) ORDER BY 1"],
@@ -5148,6 +5249,7 @@
       "replace": false,
       "group": null,
       "description": "How many protocols a site's investigator runs at once (the active-protocol count of Raw_BURDEN), as cumulative chances: a draw u picks the smallest count whose cum_p is above u. The chances are 1 plus a negative binomial count with size 1.5 and mean 2.5, so most investigators run 1 to 5 protocols and a few run many; the tail is cut at 20.",
+      "label": null,
       "columns": [
         {
           "name": "protocol_count",
@@ -5248,53 +5350,65 @@
       "replace": true,
       "group": "conduct",
       "description": "The questionnaire and rating scores a study follows, one row per score. Empty, as here, there are none. score_base is the mean before treatment and score_base_sd its spread between participants (score_sd when empty). score_change is the mean change from there, reached in a straight line from first dose to study day score_day (empty, the last visit the score is measured at) and kept after; score_sd is the standard deviation of a participant's change around it. score_own, from 0 to 1, is the share of that spread (of its variance) that is the participant's own and the same at every visit; the rest is new at each visit. Results have score_dec decimals (0, whole numbers, when empty) and stay from score_min to score_max; near score_min that pushes the mean up, near score_max down, at every visit, also before first dose and with no change asked for. So the mean before treatment is then not score_base itself. A change, or an arm's effect, that brings the mean near a limit can come out smaller than asked for. Notes of the run name both, within 2 standard deviations of a limit, going by the full change. arm_effects can give an arm another mean change.",
+      "label": "Questionnaire and rating scores",
       "columns": [
         {
           "name": "score_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Score name"
         },
         {
           "name": "score_base",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Average before treatment"
         },
         {
           "name": "score_sd",
-          "type": "DOUBLE"
+          "type": "DOUBLE",
+          "label": "Spread of the change"
         },
         {
           "name": "score_base_sd",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Spread before treatment"
         },
         {
           "name": "score_change",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Average change"
         },
         {
           "name": "score_day",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Day the change is reached"
         },
         {
           "name": "score_own",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Participant's own share",
+          "unit": "share"
         },
         {
           "name": "score_min",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Lowest possible score"
         },
         {
           "name": "score_max",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Highest possible score"
         },
         {
           "name": "score_dec",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Decimal places"
         }
       ],
       "checks": ["SELECT 'Every score needs a name (score_name).' AS problem FROM scores s WHERE trim(coalesce(s.score_name, '')) = ''", "SELECT 'There is more than one score called ' || s.score_name || '.' AS problem FROM scores s GROUP BY s.score_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs a mean before treatment (score_base) and a standard deviation of the '\n       || 'change (score_sd).' AS problem\nFROM scores s WHERE s.score_base IS NULL OR s.score_sd IS NULL ORDER BY 1", "SELECT 'The score ' || s.score_name || ' has numbers too large to work with: they go from -1,000,000 to 1,000,000.'\n       AS problem\nFROM scores s WHERE greatest(abs(s.score_base), abs(s.score_sd), abs(s.score_base_sd), abs(s.score_change), abs(s.score_min),\n               abs(s.score_max)) > 1000000\nORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs standard deviations (score_sd, score_base_sd) of 0 or more.' AS problem FROM scores s WHERE least(s.score_sd, s.score_base_sd) < 0 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs score_own from 0 to 1.' AS problem FROM scores s WHERE s.score_own NOT BETWEEN 0 AND 1 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs a study day (score_day) from 2 to 36500 for its full change.' AS problem FROM scores s WHERE s.score_day NOT BETWEEN 2 AND 36500 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs decimals (score_dec) from 0 to 6.' AS problem FROM scores s WHERE s.score_dec NOT BETWEEN 0 AND 6 ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs score_min below score_max, and score_base between them.' AS problem FROM scores s WHERE s.score_min >= s.score_max OR s.score_base < s.score_min OR s.score_base > s.score_max ORDER BY 1", "SELECT 'The score ' || s.score_name || ' needs score_min and score_max with no more decimals than its results '\n       || '(score_dec).' AS problem\nFROM scores s WHERE abs(s.score_min * pow(10, coalesce(s.score_dec, 0)) - floor(s.score_min * pow(10, coalesce(s.score_dec, 0)) + 0.5)) > 0.000001\n   OR abs(s.score_max * pow(10, coalesce(s.score_dec, 0)) - floor(s.score_max * pow(10, coalesce(s.score_dec, 0)) + 0.5)) > 0.000001\nORDER BY 1", "SELECT 'visit_scores has rows but no visit for the score ' || s.score_name || '. List its visits, or leave '\n       || 'visit_scores empty to measure every score at every visit.' AS problem\nFROM scores s WHERE EXISTS (SELECT 1 FROM visit_scores v)\n  AND NOT EXISTS (SELECT 1 FROM visit_scores w WHERE w.score_name = s.score_name)\nORDER BY 1"],
@@ -5306,40 +5420,53 @@
       "replace": true,
       "group": "conduct",
       "description": "Sites made to differ from the others, one row per site. No row, or an empty cell, is a site as usual. trait_site is the site's number (1 is 0X001). size is how many participants the site gets beside an ordinary site's 1: of ten sites, one of size 3 expects three twelfths of them. ae_factor and pd_factor are for adverse events and protocol deviations. Below 1 the site writes down only that share of them; the others still happen and stay in the run's tables with no entry date, so no snapshot shows them. Above 1 the site has that many times as many, for deviations only of those drawn month by month (see deviations). pd_last_day is the last study day (1 is the first day of the study) on which pd_factor holds; empty, it holds throughout. lab_factor multiplies the chance that a lab result is of grade 3 or higher (lab_high_grade_rate), up to certainty. lag_factor multiplies the days from an activity to its entry, for all but serious adverse events. Each factor is weighed per event and by the event's own draws, so a later table could give a site another row from some day on without moving anything before that day. The parameter outliers adds rows for sites that have none here.",
+      "label": "Unusual sites you describe",
       "columns": [
         {
           "name": "trait_site",
-          "type": "INTEGER"
+          "type": "INTEGER",
+          "label": "Site number"
         },
         {
           "name": "size",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Size compared with other sites",
+          "unit": "times"
         },
         {
           "name": "ae_factor",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Adverse event factor",
+          "unit": "times"
         },
         {
           "name": "pd_factor",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Protocol deviation factor",
+          "unit": "times"
         },
         {
           "name": "pd_last_day",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Last day of deviation factor"
         },
         {
           "name": "lab_factor",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Severe lab result factor",
+          "unit": "times"
         },
         {
           "name": "lag_factor",
           "type": "DOUBLE",
-          "optional": true
+          "optional": true,
+          "label": "Data entry time factor",
+          "unit": "times"
         }
       ],
       "checks": ["SELECT 'site_traits has a row for site ' || coalesce(CAST(t.trait_site AS VARCHAR), '(none)')\n       || ', but the sites are numbered 1 to ' || q.n_sites || '.' AS problem\nFROM site_traits t CROSS JOIN params q WHERE NOT coalesce(t.trait_site BETWEEN 1 AND q.n_sites, false) ORDER BY t.trait_site", "SELECT 'site_traits has more than one row for site ' || t.trait_site || '.' AS problem FROM site_traits t GROUP BY t.trait_site HAVING count(*) > 1 ORDER BY t.trait_site", "SELECT 'In site_traits, ' || x.trait || ' of site ' || x.site || ' must be from 0 to ' || x.most || '.' AS problem FROM (SELECT t.trait_site AS site, 1 AS k, 'size' AS trait, t.size AS v, 100 AS most FROM site_traits t\n      UNION ALL SELECT t.trait_site, 2, 'ae_factor', t.ae_factor, 10 FROM site_traits t\n      UNION ALL SELECT t.trait_site, 3, 'pd_factor', t.pd_factor, 10 FROM site_traits t\n      UNION ALL SELECT t.trait_site, 4, 'lab_factor', t.lab_factor, 100 FROM site_traits t\n      UNION ALL SELECT t.trait_site, 5, 'lag_factor', t.lag_factor, 10 FROM site_traits t) x\nWHERE x.v NOT BETWEEN 0 AND x.most ORDER BY x.site, x.k", "SELECT 'In site_traits, pd_last_day of site ' || t.trait_site || ' must be from 1 to 36500.' AS problem FROM site_traits t WHERE t.pd_last_day NOT BETWEEN 1 AND 36500 ORDER BY t.trait_site", "SELECT 'In site_traits, pd_last_day of site ' || t.trait_site || ' needs a pd_factor to end.' AS problem FROM site_traits t WHERE t.pd_last_day IS NOT NULL AND t.pd_factor IS NULL ORDER BY t.trait_site", "SELECT 'In site_traits every site has size 0, so no site can take a participant.' AS problem FROM site_traits t CROSS JOIN params q WHERE t.size = 0 GROUP BY q.n_sites HAVING count(*) = q.n_sites"],
@@ -5351,10 +5478,12 @@
       "replace": true,
       "group": "protocol",
       "description": "The visits at which an ECG is taken, one row per visit. Empty, as here, a study has no ECG.",
+      "label": "Visits with an ECG",
       "columns": [
         {
           "name": "ecg_visit",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Visit name"
         }
       ],
       "checks": ["SELECT 'visit_ecgs names the visit ' || coalesce(e.ecg_visit, '(none)') || ', which visit_plan does not have.' AS problem FROM visit_ecgs e WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = e.ecg_visit) ORDER BY 1", "SELECT 'visit_ecgs lists the visit ' || e.ecg_visit || ' more than once.' AS problem FROM visit_ecgs e GROUP BY e.ecg_visit HAVING count(*) > 1 ORDER BY 1"],
@@ -5366,14 +5495,17 @@
       "replace": true,
       "group": "protocol",
       "description": "The forms collected at each visit. A visit writes one data entry record per form, and its lab panel, vital signs, pharmacokinetic samples and response assessment only where the matching form (LB, VS, PK, RS) is listed.",
+      "label": "Forms at each visit",
       "columns": [
         {
           "name": "form_visit",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Visit name"
         },
         {
           "name": "form",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Form code"
         }
       ],
       "checks": ["SELECT 'visit_forms has a row with no visit or no form.' AS problem FROM visit_forms f WHERE coalesce(f.form_visit, '') = '' OR coalesce(f.form, '') = ''", "SELECT 'visit_forms lists the form ' || f.form || ' more than once at the visit ' || f.form_visit || '.' AS problem FROM visit_forms f GROUP BY f.form_visit, f.form HAVING count(*) > 1 ORDER BY 1"],
@@ -5534,14 +5666,17 @@
       "replace": true,
       "group": "protocol",
       "description": "Which lab tests, by their name in lab_tests, are drawn at which visit. Empty, as here, every visit that lists the LB form in visit_forms draws every test of lab_tests; with any row in it, a visit draws the tests listed for it and no others, and a visit with none listed has no lab form.",
+      "label": "Lab tests by visit",
       "columns": [
         {
           "name": "lab_visit",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Visit name"
         },
         {
           "name": "lab_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Test name"
         }
       ],
       "checks": ["SELECT 'visit_labs names the lab test ' || coalesce(l.lab_name, '(none)')\n       || ', which lab_tests does not have.' AS problem\nFROM visit_labs l WHERE NOT EXISTS (SELECT 1 FROM lab_tests t WHERE t.lab_name = l.lab_name) ORDER BY 1", "SELECT 'visit_labs lists lab tests at the visit ' || coalesce(l.lab_visit, '(none)')\n       || ', which has no LB form in visit_forms.' AS problem\nFROM visit_labs l WHERE NOT EXISTS (SELECT 1 FROM visit_forms f WHERE f.form_visit = l.lab_visit AND f.form = 'LB') ORDER BY 1", "SELECT 'visit_labs lists the lab test ' || l.lab_name || ' more than once at the visit ' || l.lab_visit || '.' AS problem FROM visit_labs l GROUP BY l.lab_visit, l.lab_name HAVING count(*) > 1 ORDER BY 1"],
@@ -5553,45 +5688,57 @@
       "replace": true,
       "group": "protocol",
       "description": "The visit schedule, in one of two ways. By visit gaps, as here: a screening visit, then visits a whole number of visit gaps after first dose (visit_gaps; empty for screening); treatment runs five gaps and the follow-up visit comes two gaps after the end of treatment, seven gaps from first dose. Or by study day (visit_day): day 1 is the first dose and day -1 the day before it, there is no day 0, and the first visit before day 1 is the screening visit. visit_before and visit_after are the window, in days either side of the planned day. Treatment ends at the visit marked ends_treatment. The visit marked if_left_early is also held on the last day of a participant who leaves early. In a plan by study day a visit's draws follow its name, so a visit put in leaves the others as they were; in a plan by visit gaps they follow its number.",
+      "label": "Visit schedule",
       "columns": [
         {
           "name": "visit_n",
           "type": "INTEGER",
-          "number_rows": true
+          "number_rows": true,
+          "label": "Visit number"
         },
         {
           "name": "visit_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Visit name"
         },
         {
           "name": "visit_gaps",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Time after first dose",
+          "unit": "visit gaps"
         },
         {
           "name": "visit_day",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Study day"
         },
         {
           "name": "visit_before",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Time allowed before",
+          "unit": "days"
         },
         {
           "name": "visit_after",
           "type": "INTEGER",
-          "optional": true
+          "optional": true,
+          "label": "Time allowed after",
+          "unit": "days"
         },
         {
           "name": "ends_treatment",
           "type": "BOOLEAN",
-          "optional": true
+          "optional": true,
+          "label": "Ends treatment"
         },
         {
           "name": "if_left_early",
           "type": "BOOLEAN",
-          "optional": true
+          "optional": true,
+          "label": "Held when leaving early"
         }
       ],
       "checks": ["SELECT 'visit_plan needs at least one visit.' AS problem FROM visit_plan p HAVING count(*) = 0", "SELECT 'visit_plan needs a number of its own (visit_n) for every visit.' AS problem FROM visit_plan p HAVING count(*) > count(DISTINCT p.visit_n)", "SELECT 'Every visit needs a name.' AS problem FROM visit_plan p WHERE trim(coalesce(p.visit_name, '')) = ''", "SELECT 'There is more than one visit called ' || p.visit_name || '.' AS problem FROM visit_plan p GROUP BY p.visit_name HAVING count(*) > 1 ORDER BY 1", "SELECT 'The visit ' || p.visit_name || ' has no study day (visit_day); give one for every visit, '\n       || 'or visit_gaps for every visit but the screening visit.' AS problem\nFROM visit_plan p WHERE p.visit_day IS NULL\n  AND (EXISTS (SELECT 1 FROM visit_plan o WHERE o.visit_day IS NOT NULL)\n       OR (p.visit_gaps IS NULL AND p.visit_n > (SELECT min(f.visit_n) FROM visit_plan f)))\nORDER BY 1", "SELECT 'The visit ' || p.visit_name || ' has both a study day (visit_day) and visit_gaps; give one of them.' AS problem FROM visit_plan p WHERE p.visit_day IS NOT NULL AND p.visit_gaps IS NOT NULL ORDER BY 1", "SELECT 'The visit ' || p.visit_name || ' is on study day 0, which does not exist: day 1 is the day of first dose '\n       || 'and day -1 the day before it.' AS problem\nFROM visit_plan p WHERE p.visit_day = 0 ORDER BY 1", "SELECT 'The visit ' || p.visit_name || ' is planned more than 100 years from first dose.' AS problem FROM visit_plan p CROSS JOIN params q WHERE abs(CAST(coalesce(p.visit_day, 0) AS BIGINT)) > 36500\n   OR abs(CAST(coalesce(p.visit_gaps, 0) AS BIGINT) * q.visit_gap_days) > 36500\n   OR coalesce(p.visit_before, 0) > 36500 OR coalesce(p.visit_after, 0) > 36500\nORDER BY 1", "SELECT 'The visit ' || p.visit_name || ' needs a window (visit_before, visit_after) of 0 days or more.' AS problem FROM visit_plan p WHERE p.visit_before < 0 OR p.visit_after < 0 ORDER BY 1", "SELECT 'The visit ' || p.visit_name || ' needs visit_gaps of 0 or more.' AS problem FROM visit_plan p WHERE p.visit_gaps < 0 ORDER BY 1", "SELECT 'The visits must be in the order of their days, but ' || d.visit_name || ' is planned before '\n       || d.prior || '.' AS problem\nFROM (SELECT p.visit_name, p.visit_n,\n             coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1) AS dy,\n             lag(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) OVER (ORDER BY p.visit_n) AS prior_dy,\n             lag(p.visit_name) OVER (ORDER BY p.visit_n) AS prior\n      FROM visit_plan p) d\nWHERE d.dy < d.prior_dy ORDER BY d.visit_n", "SELECT 'visit_plan needs a visit on or after the day of first dose.' AS problem FROM visit_plan p HAVING max(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0", "SELECT 'Treatment must end at one visit (ends_treatment), on or after the day of first dose.' AS problem FROM visit_plan p WHERE p.ends_treatment HAVING count(*) > 1 OR min(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0", "SELECT 'Only one visit, on or after the day of first dose, can be the one held when a participant leaves early '\n       || '(if_left_early).' AS problem\nFROM visit_plan p WHERE p.if_left_early HAVING count(*) > 1 OR min(coalesce(plan_offset(p.visit_day, p.visit_gaps, 1), -1)) < 0", "SELECT 'To reach the last planned visit the study would have to run for more than 240 months. '\n       || 'Plan it earlier, or give months.' AS problem\nFROM params q WHERE q.study_end = 'last_visit'\n  AND CAST(q.start_dt + to_months(240) AS DATE) <\n      CAST(q.start_dt + to_months(q.enroll_months) AS DATE)\n      + (SELECT CAST(max(plan_offset(p.visit_day, p.visit_gaps, q.visit_gap_days) + coalesce(p.visit_after, 0)\n                         + CASE WHEN EXISTS (SELECT 1 FROM visit_plan s WHERE s.visit_day < 0) THEN 0 ELSE 7 END)\n                      AS INTEGER) FROM visit_plan p)", "SELECT 'Enrollment is too short for the screening in the visit plan: sites take up to ' || e.open_days\n       || ' days to open and screening up to ' || e.screen_days || ' days, but enrollment lasts '\n       || e.enroll_days || ' days. Make enroll_months'\n       || CASE WHEN e.capped THEN ' and months' ELSE '' END || ' longer.' AS problem\nFROM (SELECT least(90, q.enroll_months * 15) AS open_days,\n             (SELECT -p.visit_day + coalesce(p.visit_before, 0) FROM visit_plan p WHERE p.visit_day < 0\n              ORDER BY p.visit_n LIMIT 1) AS screen_days,\n             CAST(q.start_dt + to_months(q.enroll_months) AS DATE) - q.start_dt AS enroll_days,\n             q.study_end = 'months' AND q.months <= q.enroll_months AS capped\n      FROM params q) e\nWHERE e.open_days + e.screen_days >= e.enroll_days", "SELECT 'visit_forms names the visit ' || f.form_visit || ', which visit_plan does not have.' AS problem FROM visit_forms f WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = f.form_visit) ORDER BY 1", "SELECT 'pk_samples names the visit ' || s.pk_visit || ', which visit_plan does not have.' AS problem FROM pk_samples s WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = s.pk_visit) ORDER BY 1"],
@@ -5684,14 +5831,17 @@
       "replace": true,
       "group": "protocol",
       "description": "Which score (score_name of scores) is measured at which visit. Empty, as here, every score is measured at every visit; with any row in it, a score is measured at the visits listed for it and at no other. A row whose score has no settings in scores is not used: a protocol lists the scores it schedules here, and only those given settings are simulated.",
+      "label": "Scores by visit",
       "columns": [
         {
           "name": "score_visit",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Visit name"
         },
         {
           "name": "score_name",
-          "type": "VARCHAR"
+          "type": "VARCHAR",
+          "label": "Score name"
         }
       ],
       "checks": ["SELECT 'visit_scores has a row with no score (score_name).' AS problem FROM visit_scores v WHERE coalesce(v.score_name, '') = ''", "SELECT 'visit_scores names the visit ' || coalesce(v.score_visit, '(none)') || ', which visit_plan does not have.'\n       AS problem\nFROM visit_scores v WHERE NOT EXISTS (SELECT 1 FROM visit_plan p WHERE p.visit_name = v.score_visit) ORDER BY 1", "SELECT 'visit_scores lists the score ' || v.score_name || ' more than once at the visit ' || v.score_visit || '.' AS problem FROM visit_scores v GROUP BY v.score_visit, v.score_name HAVING count(*) > 1 ORDER BY 1"],
@@ -7633,6 +7783,7 @@
             "group": "protocol",
             "type": "string",
             "default": "DS-001",
+            "label": "Study identifier",
             "description": "Study identifier, the studyid of every table."
           },
           "n_participants": {
@@ -7641,6 +7792,8 @@
             "default": 100,
             "min": 0,
             "max": 100000,
+            "label": "Participants screened",
+            "unit": "participants",
             "description": "Participants screened."
           },
           "n_sites": {
@@ -7649,6 +7802,8 @@
             "default": 10,
             "min": 1,
             "max": 5000,
+            "label": "Number of sites",
+            "unit": "sites",
             "description": "Sites."
           },
           "start_dt": {
@@ -7657,6 +7812,7 @@
             "default": "2024-01-01",
             "min": "1900-01-01",
             "max": "2100-12-31",
+            "label": "First day of the study",
             "description": "First day of the study."
           },
           "months": {
@@ -7665,6 +7821,8 @@
             "default": 12,
             "min": 1,
             "max": 240,
+            "label": "Length of the study",
+            "unit": "months",
             "description": "Length of the study in calendar months; the study ends the day before start_dt plus months. Worked out when study_end is last_visit.",
             "work_out": {
               "when": {
@@ -7678,6 +7836,7 @@
             "type": "string",
             "default": "months",
             "values": ["months", "last_visit"],
+            "label": "What ends the study",
             "description": "What ends the study: months runs it for the number of months given; last_visit runs it, in whole months, until the last participant enrolled has had the last planned visit. With a protocol the default is last_visit, unless months is given."
           },
           "enroll_months": {
@@ -7687,6 +7846,8 @@
             "min": 1,
             "max": 240,
             "at_most": "months",
+            "label": "Length of enrollment",
+            "unit": "months",
             "description": "Length of the enrollment period in calendar months, no longer than months. In a study shorter than the default it is the whole study."
           },
           "screen_fail_rate": {
@@ -7695,6 +7856,8 @@
             "default": 0.25,
             "min": 0,
             "max": 1,
+            "label": "Share who fail screening",
+            "unit": "share",
             "description": "Share of screened participants who fail screening."
           },
           "ae_rate": {
@@ -7703,6 +7866,8 @@
             "default": 0.5,
             "min": 0,
             "max": 3,
+            "label": "Adverse events per participant",
+            "unit": "per 30 days",
             "description": "Adverse events per participant per 30 days on study (at most 3)."
           },
           "ae_screen_rate": {
@@ -7711,6 +7876,8 @@
             "default": 0,
             "min": 0,
             "max": 3,
+            "label": "Adverse events before first dose",
+            "unit": "per 30 days",
             "description": "Adverse events per screened participant per 30 days between screening and first dose (until the participant leaves, for a screen failure)."
           },
           "conmed_prob": {
@@ -7719,6 +7886,8 @@
             "default": 0.4,
             "min": 0,
             "max": 1,
+            "label": "Adverse events treated with medication",
+            "unit": "share",
             "description": "Chance that an adverse event is treated with concomitant medication."
           },
           "conmed_repeat_prob": {
@@ -7727,6 +7896,8 @@
             "default": 0.1,
             "min": 0,
             "max": 1,
+            "label": "Medications given a second time",
+            "unit": "share",
             "description": "Chance, from 0 to 1, that the first medication of a treated adverse event is given a second time after the first course ends. There is no second course when it would start after the participant's last day, so a little fewer are given again: 96 of every 100 drawn, in studies at the default settings."
           },
           "conmed_dup_rate": {
@@ -7735,6 +7906,8 @@
             "default": 0,
             "min": 0,
             "max": 1,
+            "label": "Medication records entered twice",
+            "unit": "share",
             "description": "Share, from 0 to 1, of medication records entered twice. The copy equals its original in every column but event_id, which ends in /dup:1, and entered_dt."
           },
           "visit_gap_days": {
@@ -7743,6 +7916,8 @@
             "default": 28,
             "min": 1,
             "max": 365,
+            "label": "Time between scheduled visits",
+            "unit": "days",
             "description": "Days between scheduled visits; planned time on study is 7 gaps from first dose."
           },
           "entry_lag_mean": {
@@ -7751,6 +7926,8 @@
             "default": 4,
             "min": 0,
             "max": 365,
+            "label": "Average time to data entry",
+            "unit": "days",
             "description": "Mean days from an activity to its data entry, before the site factor."
           },
           "query_rate": {
@@ -7759,6 +7936,7 @@
             "default": 0.25,
             "min": 0,
             "max": 2,
+            "label": "Forms that raise a query",
             "description": "Chance that an entered form raises a data query (from 1 up, every form does); a re-query follows an answer with chance query_rate / 2, so 2 is the most that makes a difference."
           },
           "death_rate": {
@@ -7767,6 +7945,8 @@
             "default": 0.05,
             "min": 0,
             "max": 1,
+            "label": "Share who die on study",
+            "unit": "share",
             "description": "Share of enrolled participants whose drawn fate is death on study; one whose death would fall after the study end is still on study then."
           },
           "dropout_rate": {
@@ -7775,6 +7955,8 @@
             "default": 0.15,
             "min": 0,
             "max": 1,
+            "label": "Share who leave early",
+            "unit": "share",
             "description": "Share of enrolled participants who leave the study early."
           },
           "ie_violation_rate": {
@@ -7783,6 +7965,8 @@
             "default": 0.05,
             "min": 0,
             "max": 1,
+            "label": "Enrolled without meeting all criteria",
+            "unit": "share",
             "description": "Share of enrolled participants enrolled although one eligibility criterion was not met."
           },
           "pd_rate": {
@@ -7791,6 +7975,8 @@
             "default": 0.25,
             "min": 0,
             "max": 1,
+            "label": "Protocol deviations per participant",
+            "unit": "per 30 days",
             "description": "Protocol deviations per enrolled participant per 30 days on study (at most 1)."
           },
           "lab_high_grade_rate": {
@@ -7799,6 +7985,8 @@
             "default": 0.005,
             "min": 0,
             "max": 1,
+            "label": "Severe lab results",
+            "unit": "share",
             "description": "Share of lab results of grade 3 or higher, of the tests that have a grade and a result of their own; one in five of them is grade 4."
           },
           "liver_rate": {
@@ -7807,6 +7995,8 @@
             "default": 0,
             "min": 0,
             "max": 1,
+            "label": "Share with rising liver tests",
+            "unit": "share",
             "description": "Share of dosed participants whose ALT, AST and total bilirubin rise together after first dose, with a related adverse event; about a third show the levels of Hy's law at a visit."
           },
           "outliers": {
@@ -7814,6 +8004,7 @@
             "type": "string",
             "default": "none",
             "values": ["none", "few", "many"],
+            "label": "Unusual sites picked at random",
             "description": "Sites that stand out, picked at random: none, few (one in ten) or many (three in ten). They fill site_traits, where a row of your own wins."
           },
           "consent_withdrawal_share": {
@@ -7822,6 +8013,8 @@
             "default": 0.4,
             "min": 0,
             "max": 1,
+            "label": "Early leavers who withdraw consent",
+            "unit": "share",
             "description": "Share of participants leaving early (other than by death) who withdraw consent; the rest are lost to follow-up."
           },
           "anticancer_prob": {
@@ -7830,6 +8023,8 @@
             "default": 0.5,
             "min": 0,
             "max": 1,
+            "label": "New cancer therapy before leaving",
+            "unit": "share",
             "description": "Chance that a dosed participant who leaves early or dies starts new anticancer therapy before leaving."
           },
           "burden_missing_rate": {
@@ -7838,6 +8033,8 @@
             "default": 0.08,
             "min": 0,
             "max": 1,
+            "label": "Sites without active protocol count",
+            "unit": "share",
             "description": "Share of sites with no active-protocol count on file for their investigator (no Raw_BURDEN row)."
           },
           "sdr_missing_rate": {
@@ -7846,6 +8043,8 @@
             "default": 0.08,
             "min": 0,
             "max": 1,
+            "label": "Sites without data review workload",
+            "unit": "share",
             "description": "Share of sites with no source data review workload on file (no Raw_SDRWORKLOAD row)."
           },
           "site_status_missing_rate": {
@@ -7854,36 +8053,43 @@
             "default": 0.08,
             "min": 0,
             "max": 1,
+            "label": "Sites without a status",
+            "unit": "share",
             "description": "Share of sites with no status on file (site_status blank in Raw_SITE)."
           },
           "phase": {
             "group": "protocol",
             "type": "string",
             "default": "",
+            "label": "Study phase",
             "description": "Phase on the study record, for example P2; empty draws one of P1 to P4."
           },
           "therapeutic_area": {
             "group": "protocol",
             "type": "string",
             "default": "Oncology",
+            "label": "Therapeutic area",
             "description": "Therapeutic area on the study record. A label only; it changes no rate."
           },
           "indication": {
             "group": "protocol",
             "type": "string",
             "default": "",
+            "label": "Disease or condition",
             "description": "Indication on the study record; empty draws an oncology one."
           },
           "study_title": {
             "group": "protocol",
             "type": "string",
             "default": "",
+            "label": "Protocol title",
             "description": "Protocol title on the study record; empty draws a placeholder."
           },
           "product": {
             "group": "protocol",
             "type": "string",
             "default": "",
+            "label": "Product name",
             "description": "Product name on the study record; empty draws a placeholder."
           },
           "n_planned": {
@@ -7892,6 +8098,8 @@
             "default": 0,
             "min": 0,
             "max": 1000000,
+            "label": "Planned enrollment",
+            "unit": "participants",
             "description": "Planned enrollment on the study record; 0 works it out from n_participants and screen_fail_rate."
           }
         },

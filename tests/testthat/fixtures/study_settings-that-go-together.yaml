@@ -1,0 +1,20 @@
+# SIMULATED DATA. Made up for sim.data's tests: a longer enrollment that needs
+# the longer study, a share of early leavers that needs few deaths, and rows
+# that are the default's own.
+format: study.portfolio/study/1
+id: settings-that-go-together
+origin: simulated
+seed: 13
+protocol:
+  arms:
+    - {arm_name: Arm A, arm_weight: 1}
+    - {arm_name: Arm B, arm_weight: 1}
+conduct:
+  months: 24
+  enroll_months: 18
+  death_rate: 0.001
+  dropout_rate: 0.96
+  site_traits:
+    - {trait_site: 2, ae_factor: 0.3333333333333333}
+findings:
+  conmed_dup_rate: 0.0000001

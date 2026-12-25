@@ -1,0 +1,22 @@
+# SIMULATED DATA. Made up for sim.data's tests: settings that change what the
+# protocol says, and settings written out that change nothing.
+format: study.portfolio/study/1
+id: changed-settings
+origin: simulated
+seed: 12
+protocol:
+  file: protocol_small.json
+  phase: P3
+  indication: Gout                 # what the protocol says
+  therapeutic_area: Rheumatology   # the protocol names none
+  visit_gap_days: 28               # the default
+  arms:                            # the protocol's own
+    - {arm_name: Placebo, arm_weight: 1}
+    - {arm_name: Low dose, arm_weight: 1}
+    - {arm_name: High dose, arm_weight: 1}
+  visit_ecgs: []
+conduct:
+  n_participants: 100              # the default, and not what the plan needs
+  months: 3                        # so study_end is months again, and enrollment shorter
+  dropout_rate: 0.15               # the default
+  outliers: few                    # sites the run picks, and no rows of site_traits

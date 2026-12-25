@@ -15,8 +15,9 @@ ds_params(workflows = ds_workflows(), tables = FALSE)
 \value{
 A data frame with columns \code{name}, \code{group}, \code{type}, \code{default}, \code{min},
 \code{max} (as text, \code{NA} for no limit), \code{values} (those allowed, for a text
-that takes only some) and \code{description}; with \code{tables}, the columns
-\code{name}, \code{group}, \code{columns} and \code{description}.
+that takes only some), \code{description}, \code{label} and \code{unit} (\code{NA} where there
+is none; a share from 0 to 1 has the unit \code{share}); with \code{tables}, the columns
+\code{name}, \code{group}, \code{columns}, \code{description} and \code{label}.
 }
 \description{
 The parameters of a run are declared in the root (study) workflow under
@@ -30,6 +31,10 @@ Every parameter, and every reference table you can fill, belongs to one
 part of a study file (\code{group}; see \code{\link[=ds_config]{ds_config()}}): \code{protocol}, what the
 protocol says; \code{conduct}, how the trial is assumed to go; \code{findings},
 problems planted on purpose.
+
+\code{label} names it in a few plain words, for a page that shows the settings, and
+\code{unit} says what its number counts. The columns of a table have a label too, and
+a unit where one holds: \code{ds_workflows()$reference$visit_plan$columns}.
 }
 \examples{
 ds_params()
