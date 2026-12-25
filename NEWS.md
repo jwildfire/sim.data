@@ -1,3 +1,28 @@
+# sim.data (development version)
+
+## Breaking changes
+
+- The same settings and seed give other vital signs than in 0.9.0: the values in
+  Raw_VS (`weight`, `sysbp`, `diabp`, `pulse`, `temp`, `resp` and `bsaentry`)
+  change in every study. `height`, the visits, their dates and which vital signs
+  were not done stay the same, and so does every other table.
+- `raw_vs` run on its own with `ds_run_workflow()` needs one more event column,
+  `first_dose_dt`.
+
+## Vital signs that stay a person's own
+
+- Each participant now has a blood pressure, pulse, temperature and breathing rate
+  of their own, and each visit varies a little around them. Before, every visit was
+  drawn as if it were another person's. Across participants the mean and spread
+  stay about as they were.
+- Systolic and diastolic pressure now go up and down together.
+- Weight varies by a few tenths of a kilogram from one day to the next, where it
+  could jump by several. From first dose on it also gains or loses slowly, by a
+  few kilograms over six months, in a direction of the participant's own. Body
+  surface area follows from it.
+- The sizes of these changes are written for simulation, not taken from a source.
+  The description of `raw_vs` gives them.
+
 # sim.data 0.9.0
 
 A snapshot can now have the names the workflows of gsm's packages read, so its tables
