@@ -219,6 +219,44 @@ test_that("visit forms are entered with the tables they record", {
 
 ds_close(run)
 
+test_that("vital signs stay a participant's own from visit to visit", {
+  # Visits a day apart, so that most pairs of visits are within 2 days.
+  r <- ds_run(list(n_participants = 200, visit_gap_days = 1), seed = 3)
+  on.exit(ds_close(r))
+  every <- ds_table(r, "raw_vs")
+  x <- every[every$vsperf_std == "Y", ]
+  x <- x[order(x$subjid, x$vs_dt, x$event_id), ]
+  n <- nrow(x)
+  same <- x$subjid[-1] == x$subjid[-n]
+  for (m in c("sysbp", "diabp", "pulse", "temp", "resp")) {
+    expect_gt(cor(x[[m]][-1][same], x[[m]][-n][same]), 0.5, label = m)
+  }
+  expect_gt(cor(x$sysbp, x$diabp), 0.4)
+  expect_true(all(x$sysbp - x$diabp >= 20))
+  near <- same & x$vs_dt[-1] - x$vs_dt[-n] <= 2
+  expect_gt(sum(near), 500)
+  expect_lt(max(abs(diff(x$weight))[near]), 1.5)
+  expect_true(all(tapply(x$height, x$subjid, function(h) length(unique(h))) == 1))
+  # Over the months of the default study weight moves, up for some and down for others.
+  d <- vs[vs$vsperf_std == "Y", ]
+  d <- d[order(d$subjid, d$vs_dt), ]
+  moved <- tapply(d$weight, d$subjid, function(w) w[length(w)] - w[1])
+  expect_gt(max(moved), 1.5)
+  expect_lt(min(moved), -1.5)
+  expect_lt(max(abs(moved)), 15)
+  # One visit on its own gives the row it has in the study.
+  one <- every[grepl("/visit:5$", every$event_id) & every$vsperf_std == "Y", ][1, ]
+  s <- ds_table(r, "raw_subj")
+  ev <- data.frame(
+    event_id = one$event_id, parent_id = sub("/visit:5$", "", one$event_id), subjid = one$subjid,
+    study_id = one$project, visit_name = one$foldername, event_dt = one$vs_dt,
+    first_dose_dt = s$firstdosedate[s$subjid == one$subjid], entry_lag = as.integer(one$entered_dt - one$vs_dt)
+  )
+  alone <- ds_run_workflow("raw_vs", ev, seed = 3)
+  on.exit(ds_close(alone), add = TRUE)
+  expect_equal(ds_table(alone, "raw_vs"), one, ignore_attr = "row.names")
+})
+
 test_that("a short study keeps every visit inside it", {
   r <- ds_run(list(n_participants = 60, n_sites = 4, months = 3, enroll_months = 2, visit_gap_days = 14), seed = 5)
   on.exit(ds_close(r))

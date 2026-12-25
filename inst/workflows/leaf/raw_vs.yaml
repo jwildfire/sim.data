@@ -2,11 +2,23 @@ meta:
   Type: leaf
   ID: raw_vs
   Description: >-
-    Vital signs (Raw_VS), one row per visit. Each measure is a normal draw
-    kept within plausible limits; diastolic pressure is at least 20 mmHg
-    below systolic. Height and the weight baseline are drawn once per
-    participant. About 5% of visits have vital signs not done (vsperf_std
-    N, measures empty). Columns are in gsm.datasim's order.
+    Vital signs (Raw_VS), one row per visit. Each participant has a level of
+    their own in every measure, and each visit varies a little around it,
+    within plausible limits. Standard deviations between participants and
+    from visit to visit: systolic pressure 13.5 and 6.5 mmHg (mean 125),
+    pulse 10.5 and 6 beats per minute (mean 72), temperature 0.32 and 0.24
+    degrees (mean 36.8), breathing 2.4 and 1.8 breaths per minute (mean 16).
+    Diastolic pressure (mean 80) moves 0.4 mmHg for each mmHg of systolic,
+    with 7 and 4 mmHg of its own, and is at least 20 mmHg below systolic.
+    Height is one value per participant (mean 170 cm, standard deviation
+    10). Weight starts at a level of the participant's own (75 and 12 kg)
+    and varies by 0.2 kg from visit to visit. From first dose it also gains
+    or loses in a straight line over 180 days, by an amount of the
+    participant's own (mean 0, standard deviation 3 kg), and then holds.
+    Body surface area follows from height and weight. The numbers are
+    written for simulation, not taken from a source. About 5% of visits have
+    vital signs not done (vsperf_std N, measures empty). Columns are in
+    gsm.datasim's order.
   Reads: [ev]
   Appends: [raw_vs]
   Calls: []
@@ -39,10 +51,17 @@ steps:
           CASE WHEN v.done THEN round(v.ht, 1) END AS height,
           CASE WHEN v.done THEN v.sys END AS sysbp,
           CASE WHEN v.done
-               THEN least(v.sys - 20, greatest(45, round(u_norm(v.event_id, 'diabp', 80, 10)))) END AS diabp,
-          CASE WHEN v.done THEN greatest(45, least(150, round(u_norm(v.event_id, 'pulse', 72, 12)))) END AS pulse,
-          CASE WHEN v.done THEN greatest(35.5, least(39.5, round(u_norm(v.event_id, 'temp', 36.8, 0.4), 1))) END AS temp,
-          CASE WHEN v.done THEN greatest(10, least(30, round(u_norm(v.event_id, 'resp', 16, 3)))) END AS resp,
+               THEN least(v.sys - 20, greatest(45, round(
+                      80 + 0.4 * (v.sys - 125) + u_norm(v.parent_id, 'diabp', 0, 7) + u_norm(v.event_id, 'diabp', 0, 4)))) END AS diabp,
+          CASE WHEN v.done
+               THEN greatest(45, least(150, round(
+                      u_norm(v.parent_id, 'pulse', 72, 10.5) + u_norm(v.event_id, 'pulse', 0, 6)))) END AS pulse,
+          CASE WHEN v.done
+               THEN greatest(35.5, least(39.5, round(
+                      u_norm(v.parent_id, 'temp', 36.8, 0.32) + u_norm(v.event_id, 'temp', 0, 0.24), 1))) END AS temp,
+          CASE WHEN v.done
+               THEN greatest(10, least(30, round(
+                      u_norm(v.parent_id, 'resp', 16, 2.4) + u_norm(v.event_id, 'resp', 0, 1.8)))) END AS resp,
           CASE WHEN v.done THEN round(sqrt(v.ht * v.wt / 3600.0), 2) END AS bsaentry,
           v.subjid, v.foldername,
           v.event_id,
@@ -55,10 +74,13 @@ steps:
             ev.event_dt AS vs_dt,
             u(ev.event_id, 'vs_done') >= 0.05 AS done,
             CASE WHEN u(ev.event_id, 'vs_done') >= 0.05 THEN 'Y' ELSE 'N' END AS vsperf_std,
-            greatest(40.0, u_norm(ev.parent_id, 'weight_base', 75, 12) + u_norm(ev.event_id, 'weight', 0, 1.5)) AS wt,
+            greatest(40.0, u_norm(ev.parent_id, 'weight_base', 75, 12) + u_norm(ev.event_id, 'weight', 0, 0.2)
+                           + ramp(ev.event_dt - ev.first_dose_dt, 180) * u_norm(ev.parent_id, 'weight_change', 0, 3)) AS wt,
             greatest(140.0, u_norm(ev.parent_id, 'height', 170, 10)) AS ht,
-            greatest(85, least(200, round(u_norm(ev.event_id, 'sysbp', 125, 15)))) AS sys,
+            greatest(85, least(200, round(
+              u_norm(ev.parent_id, 'sysbp', 125, 13.5) + u_norm(ev.event_id, 'sysbp', 0, 6.5)))) AS sys,
             ev.event_id,
+            ev.parent_id,
             ev.event_dt + ev.entry_lag AS entered_dt
           FROM ev
         ) v
