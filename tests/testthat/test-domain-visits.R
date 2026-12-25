@@ -294,7 +294,8 @@ test_that("nobody sits on a limit of a vital sign at visit after visit", {
   x <- ds_table(r, "raw_vs")
   x <- x[x$vsperf_std == "Y", ]
   x <- x[order(x$subjid, x$vs_dt), ]
-  limits <- list(sysbp = c(85, 200), diabp = 45, pulse = c(45, 150), temp = c(35.5, 39.5), resp = c(10, 30), weight = 40)
+  x$between <- x$sysbp - x$diabp
+  limits <- list(sysbp = c(85, 200), diabp = 45, between = 20, pulse = c(45, 150), temp = c(35.5, 39.5), resp = c(10, 30), weight = 40)
   for (m in names(limits)) {
     in_a_row <- tapply(x[[m]] %in% limits[[m]], x$subjid, function(on) with(rle(on), max(0, lengths[values])))
     expect_lt(max(in_a_row), 4, label = m)
