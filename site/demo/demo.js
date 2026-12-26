@@ -246,6 +246,15 @@ const DB_SETTINGS = [
   "SET lock_configuration = true",
 ];
 
+// A browser lets a page without an origin (one in a locked frame) start no
+// worker from an address, only from a copy in the page's memory. The copy is
+// of the same file, and it fetches the engine from this site as before.
+async function copyInMemory(address) {
+  const res = await fetch(address);
+  if (!res.ok) throw staged("load", new Error("Could not load " + address + " (" + res.status + ")"));
+  return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: "text/javascript" }));
+}
+
 async function openDuckDb() {
   if (typeof WebAssembly !== "object") throw new Error("This browser does not support WebAssembly.");
   const bundles = {
@@ -264,8 +273,11 @@ async function openDuckDb() {
     const res = await fetch(f, { method: "HEAD" });
     if (!res.ok) throw staged("load", new Error("Could not load " + f + " (" + res.status + ")"));
   }
-  const worker = new Worker(bundle.mainWorker);
+  const locked = self.origin === "null";
+  const script = locked ? await copyInMemory(bundle.mainWorker) : bundle.mainWorker;
+  let worker = null;
   try {
+    worker = new Worker(script);
     const duck = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
     await guarded(duck.instantiate(bundle.mainModule, bundle.pthreadWorker), worker, START_TIMEOUT_MS, "Starting DuckDB");
     const conn = await guarded(duck.connect(), worker, START_TIMEOUT_MS, "Connecting to DuckDB");
@@ -275,8 +287,10 @@ async function openDuckDb() {
     for (const sql of DB_SETTINGS.slice(1)) await conn.query(sql);
     return { duck, worker, conn, api: dbApi.wrapConnection(conn) };
   } catch (e) {
-    worker.terminate();
+    if (worker) worker.terminate();
     throw staged("start", e);
+  } finally {
+    if (locked) URL.revokeObjectURL(script);
   }
 }
 

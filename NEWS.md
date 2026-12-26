@@ -72,6 +72,12 @@ In a study of 1,000 participants, 20 sites and seed 1, with most visits 28 days 
 - A protocol's planned age and eligibility criteria. Ages and criteria are the same
   in every study, whatever its protocol.
 
+## Fixed
+
+- The Demo page could not start its database engine inside a locked frame, one that
+  gives the page no origin, and showed the pre-built study in place of a live run. It
+  now runs there too.
+
 # sim.data 0.9.0
 
 A snapshot can now have the names the workflows of gsm's packages read, so its tables
