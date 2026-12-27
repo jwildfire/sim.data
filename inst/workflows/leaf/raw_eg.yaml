@@ -5,13 +5,14 @@ meta:
     One measure read from the ECG of one visit (Raw_EG): QTcF, QTcB or heart
     rate, in whole numbers. Each participant has a heart rate and a QTcF of
     their own (means 70 beats per minute and 410 msec, standard deviations 8
-    and 15), and each visit varies around them (5 and 8), within 40 to 130
-    and 340 to 600. QTcB is worked out from the other two: both formulas
-    correct the same QT interval, so QTcB is QTcF times the sixth root of
-    heart rate over 60. arm_effects can move an arm's mean heart rate or
-    QTcF, in a straight line over the first 28 days after first dose. The
-    numbers are written for simulation, not taken from a source. The heart
-    rate is not tied to the pulse in Raw_VS.
+    and 15), and each visit varies around them (5 and 8), within 40 to 130 and
+    340 to 600. QTcB is worked out from the other two: both formulas correct
+    the same QT interval, so QTcB is QTcF times the sixth root of heart rate
+    over 60. arm_effects can move an arm's mean heart rate or QTcF, in a
+    straight line over the first 28 days after first dose. The numbers are
+    written for simulation, not taken from a source. The pulse in Raw_VS uses
+    the draw of a participant's own heart rate too; the change at each visit
+    is drawn apart.
   Reads: [arm_effects, ecg_measures, ev]
   Appends: [raw_eg]
   Calls: []
